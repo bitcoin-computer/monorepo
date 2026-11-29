@@ -23,7 +23,7 @@ import { fileURLToPath } from 'url'
 import { Commodity, config, type CommodityConstructorParams } from '../src/commodity.js'
 import { CommodityHelper } from '../src/helper.js'
 import { Sha256 } from '../src/sha256.js'
-import { issuanceModule } from './issuance-module.js'
+import { deployCommodity as deployOpenCommodity, OpenCommodity } from './deploy-commodity.js'
 
 const envPaths = [
   path.resolve(process.cwd(), './packages/node/.env'),
@@ -144,11 +144,12 @@ function subsidyAt(blockHeight: number): bigint {
   return Commodity.getSubsidy(blockHeight - issuanceStart)
 }
 
-/** The suite shares one module whose subsidy window is already open. */
+/** Deploy a test module whose window is open. The real source still waits 18000 blocks. */
 async function deployCommodity(computer: Computer): Promise<string> {
-  const found = await issuanceModule(computer)
-  issuanceStart = found.start
-  return found.mod
+  const mod = await deployOpenCommodity(computer)
+  await mineBlocks(computer, 1)
+  issuanceStart = await computer.txIdToBlockHeight(mod.split(':')[0].toLowerCase())
+  return mod
 }
 
 /**
@@ -160,7 +161,7 @@ async function createMint(
   modSpec: string,
   salt = `salt-${Math.random().toString(36).slice(2)}`,
 ): Promise<SmartContract<typeof Commodity>> {
-  return computer.new(Commodity, [{ to: computer.getPublicKey(), salt, amount: 0n }], modSpec)
+  return computer.new(OpenCommodity, [{ to: computer.getPublicKey(), salt, amount: 0n }], modSpec)
 }
 
 /**
@@ -275,7 +276,6 @@ describe('Commodity – Canonical Min-Revision Digital Commodity', function () {
   let mod: string
 
   before(async function () {
-    this.timeout(2_400_000)
     miner = new Computer({ url, chain, network })
     alice = new Computer({ url, chain, network })
     bob = new Computer({ url, chain, network })
@@ -808,7 +808,7 @@ describe('Commodity – Canonical Min-Revision Digital Commodity', function () {
       const modSpec = await deployCommodity(computer)
       await mineBlocks(computer, 1)
       const mint = await computer.new(
-        Commodity,
+        OpenCommodity,
         [
           {
             to: computer.getPublicKey(),
@@ -1190,7 +1190,7 @@ describe('Commodity – Canonical Min-Revision Digital Commodity', function () {
 
       const salt = `grind-${Date.now()}`
       const mint = await local.new(
-        Commodity,
+        OpenCommodity,
         [{ to: local.getPublicKey(), salt, amount: 0n }],
         localMod,
       )
@@ -1301,14 +1301,18 @@ describe('Commodity – Canonical Min-Revision Digital Commodity', function () {
 
     it('a second deployment is a different token and cannot claim before its own start', async () => {
       const computer = await fundedComputer()
-      const first = await deployCommodity(computer)
+      const first = await new CommodityHelper(computer).deploy()
       await ensureFunds(computer, 3e8)
       const second = await new CommodityHelper(computer).deploy()
       expect(second).to.not.eq(first)
       expect(Commodity.isThisRev(first, second)).to.eq(false)
 
       await mineBlocks(computer, 1)
-      const mint = await createMint(computer, second, 'other-rev')
+      const mint = await computer.new(
+        Commodity,
+        [{ to: computer.getPublicKey(), salt: 'other-rev', amount: 0n }],
+        second,
+      )
       const height = await confirmMint(computer, mint, second)
       const deployHeight = await computer.txIdToBlockHeight(second.split(':')[0].toLowerCase())
       const start = deployHeight + Commodity.START_DELAY

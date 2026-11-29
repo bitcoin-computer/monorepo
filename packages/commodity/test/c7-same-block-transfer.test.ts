@@ -8,7 +8,7 @@ import { Computer, SmartContract } from '@bitcoin-computer/lib'
 import dotenv from 'dotenv'
 import path from 'path'
 import { Commodity, config } from '../src/commodity.js'
-import { issuanceModule, mineBlocks } from './issuance-module.js'
+import { deployCommodity, OpenCommodity } from './deploy-commodity.js'
 
 for (const envPath of [
   path.resolve(process.cwd(), './packages/node/.env'),
@@ -23,10 +23,11 @@ const chain = process.env.BCN_CHAIN ?? config.DEFAULT_CHAIN
 const network = process.env.BCN_NETWORK ?? config.DEFAULT_NETWORK
 const MAX_TRANSFERS = 20
 
+const MINE_SINK_ADDRESS = 'mrpdUjdfFZQWRYaqgqjgoXTJqn5rwahTHr'
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 async function mine(computer: Computer): Promise<void> {
-  await mineBlocks(computer, 1)
+  await computer.rpc('generateToAddress', `1 ${MINE_SINK_ADDRESS}`)
   await sleep(2000)
 }
 
@@ -40,32 +41,33 @@ async function waitConfirmed(computer: Computer, rev: string): Promise<void> {
 }
 
 describe('C7: same-block transfer vs. commodity block winner', function () {
-  this.timeout(2_400_000)
+  this.timeout(600_000)
 
   it('a genuine mint still claims when a lower-sorting transfer rev shares its block', async function () {
-    this.timeout(2_400_000)
+    this.timeout(600_000)
     // Fund everything up front: faucet() mines, which would split the target block.
     const computer = new Computer({ url, chain, network })
     const bob = new Computer({ url, chain, network })
     for (let i = 0; i < 4; i++) await computer.faucet(5e8)
     for (let i = 0; i < 2; i++) await bob.faucet(5e8)
 
-    // Shared in-window module. A fresh deploy cannot claim until start.
-    const { mod, start } = await issuanceModule(computer)
+    // Test module: the on-chain delay is patched to 0. A real deploy cannot claim yet.
+    const mod = await deployCommodity(computer)
 
     // An older object of the same module, confirmed in an earlier block.
     const other = (await computer.new(
-      Commodity,
+      OpenCommodity,
       [{ to: computer.getPublicKey(), salt: 'older', amount: 0n }],
       mod,
     )) as SmartContract<typeof Commodity>
     await mine(computer)
     await computer.waitForIndexed(other._rev)
+    const start = await computer.txIdToBlockHeight(mod.split(':')[0].toLowerCase())
 
     // Target block: the only creation is mint M. Then ordinary whole-balance
     // transfers of `other` until one of their revs sorts below M._id.
     const mint = (await computer.new(
-      Commodity,
+      OpenCommodity,
       [{ to: computer.getPublicKey(), salt: 'target', amount: 0n }],
       mod,
     )) as SmartContract<typeof Commodity>

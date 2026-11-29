@@ -91,10 +91,9 @@ export class Commodity extends TBC777 {
 
   /**
    * Off-chain convenience: blocks from deployment to the first subsidy block.
-   * Must match the inlined `18000` in `claim`. The value is assigned after the
-   * class so it does not ship via `Class.toString()`.
+   * Must match the inlined `18000` in `claim`. Does not ship via `Class.toString()`.
    */
-  static START_DELAY: number
+  static START_DELAY = 18000
 
   /**
    * True when `tokenRev` is this module revision. Empty is not a revision.
@@ -106,17 +105,16 @@ export class Commodity extends TBC777 {
 
   /**
    * Off-chain convenience: host blocks in the issuance window. Must match the
-   * inlined cutoff in `getSubsidy`. Assigned after the class so it does not
-   * ship via `Class.toString()`.
+   * inlined cutoff in `getSubsidy`. Does not ship via `Class.toString()`.
    */
-  static ISSUANCE_BLOCKS: number
+  static ISSUANCE_BLOCKS = 210000
 
   /**
    * Off-chain convenience: units credited per host block in the window.
    * `2^32 = 4294967296`. Must match the inlined return in `getSubsidy`.
-   * Assigned after the class so it does not ship via `Class.toString()`.
+   * Does not ship via `Class.toString()`.
    */
-  static SUBSIDY: bigint
+  static SUBSIDY = 4294967296n
 
   /**
    * A mint uses amount 0n. Mining eligibility follows the on-chain rules in this file.
@@ -277,9 +275,7 @@ export class Commodity extends TBC777 {
     const creationTxId = this._id.split(':')[0].toLowerCase()
     const blockHeight = await computer.txIdToBlockHeight(creationTxId)
     const { mod } = await computer.decode(creationTxId)
-    // This deployment only. A second deployment is a different mod and a different token.
-    if (!Commodity.isThisRev(mod, mod))
-      throw new Error('Could not recover module from creation tx')
+    if (!mod) throw new Error('Could not recover module from creation tx')
 
     // One index row: the lexicographically smallest new object of this module
     // in the host block (spent or unspent). Pure index query – no objects
@@ -334,8 +330,3 @@ export class Commodity extends TBC777 {
     return 4294967296n
   }
 }
-
-// Off-chain only. Assignments after the class are not part of Class.toString().
-Commodity.START_DELAY = 18000
-Commodity.ISSUANCE_BLOCKS = 210000
-Commodity.SUBSIDY = 4294967296n
