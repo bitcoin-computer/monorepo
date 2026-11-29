@@ -1,79 +1,17 @@
 /**
- * Digital Commodity Standard on Bitcoin Computer
+ * Digital commodity on Bitcoin Computer.
  *
- * Commodity is a functional utility standard for digital-commodity issuance on
- * the Bitcoin Computer. It carries no governance rights, no claim on protocol
- * or interface revenue, and no expectation of profits from the efforts of BCDB
- * or others. Supply integrity is enforced by the deterministic min-revision
- * selection rule, the immutable `_root` genuineness check, and module-level
- * fungibility (`mod` / `root`).
+ * This module is software people may run. It is not an offering of securities
+ * by BCDB Inc. There is no promise of profit, dividend, or repurchase. BCDB
+ * Inc. does not custody user keys or user inventory in this module. Mining
+ * eligibility follows the on-chain rules in this file (start delay, subsidy,
+ * genuineness). MIT License.
  *
- * Issuance is bound 1:1 to host-chain blocks (LTC, BTC, …). At most one subsidy
- * is issued per host block. The unique winner for height H is the genuine mint
- * whose creation revision is the lexicographically smallest among all smart
- * objects of this module created inside that block.
- *
- * Only pure mints (constructor called with non-empty salt) may claim. Transfer
- * and split children are permanently ineligible, even at creation.
- *
- * The sole “work” is grinding a salt until the mint’s creation produces a
- * competitively small revision, then obtaining inclusion of that transaction in
- * a host block. claim() awards the subsidy only when this object holds the
- * absolute minimum creation revision of a genuine mint root.
- *
- * Design points
- * - Issuance inherits the host’s difficulty adjustment, heaviest-chain rule,
- *   finality, and sequential linking of mints.
- * - Canonical selection uses only cheap, deterministic InnerComputer queries
- *   (txIdToBlockHeight, decode, getOTXOs). No candidate objects are ever
- *   materialised or synced; claim() is history-independent and identical for
- *   every validator.
- * - Genuineness is enforced by the framework’s immutable `_root`.
- *   isGenuine() checks that the mint root carries a non-empty salt.
- * - Fungibility is the deployed module specifier, stored as `mod` and
- *   exposed as `root`. `claim()` stamps `mod` from the creation tx; every
- *   genuine mint of the same module is one token.
- * - claim() may succeed only on a mint’s creation revision (_rev === _root).
- *   Any subsequent update spends that UTXO; children are permanently ineligible
- *   because their _root points to the original mint.
- *
- * Host-miner inclusion Host miners decide which mint creations are included in
- * a block and can therefore favour their own. Competitive minting activity can
- * generate additional fee demand that helps secure the host chain. Ordinary
- * transfers and splits have no MEV surface with respect to the subsidy.
- *
- * Sticky subsidies Once claim() has succeeded the credited amount is not
- * revoked by a later reorg that would have selected a different winner
- * (provided the claimed object itself is not orphaned). Clients may wait for
- * extra host confirmations before claiming (analogous to coinbase maturity).
- *
- * Mining / claiming workflow
- * 1. Off-chain: grind a salt for a fresh mint until the creation revision is
- *    competitively small.
- * 2. Broadcast the mint transaction.
- * 3. Once confirmed, call await mint.claim() while still at the creation
- *    revision (_rev === _root). Succeeds only if it is the canonical min for
- *    its host block.
- *
- * Commodity is experimental open-source software. Participation involves
- * material risks, including smart-contract vulnerabilities, user or wallet
- * errors that may result in permanent loss of funds, blockchain
- * reorganizations, and regulatory change. BCDB Inc. does not endorse any
- * particular use of Commodity. Creators and participants are solely responsible
- * for compliance with the laws of their jurisdiction, including securities laws
- * (Howey analysis), sanctions, tax, and any applicable state or local rules. Do
- * your own research. Only use funds you can afford to lose.
- *
- * The Protocol remains fully accessible through multiple independent methods,
- * including the open @bitcoin-computer libraries together with a local node,
- * direct object ID navigation, raw transactions, and community or self-hosted
- * renderers.
- *
- * @see https://docs.bitcoincomputer.io
- * @see
- * https://github.com/bitcoin-computer/monorepo/blob/staging/packages/docs-2/docs/intro.md
- * @see
- * https://medium.com/@clemensley/how-to-build-a-token-on-bitcoin-in-javascript-c2439cf1b273
+ * One module revision is one token. At most one subsidy is issued per host
+ * block, to the genuine mint whose creation revision is the lexicographically
+ * smallest new object of this revision in that block. The subsidy window is
+ * counted from the module start, which is 18000 blocks after deployment.
+ * Only a mint still at its creation revision can claim. A transfer cannot.
  */
 
 import type { TBC20 } from '@bitcoin-computer/TBC20'
@@ -122,32 +60,13 @@ export const config = {
 }
 
 /**
- * Canonical min-revision digital commodity.
+ * One module revision is one token. claim() credits the block subsidy when
+ * this mint is the smallest new object of this revision in its host block.
+ * Heights are counted from the module start. Mining eligibility follows the
+ * on-chain rules in this file.
  *
- * Commodity is a functional utility standard for digital-commodity issuance. It
- * carries no governance rights, no claim on protocol or interface revenue, and
- * no expectation of profits from the efforts of BCDB or others. Supply
- * integrity is enforced by the min-revision selection rule, the `_root`
- * genuineness check, and module-level fungibility (`mod` / `root`).
- *
- * One subsidy is issued for every host-chain block that contains a successful
- * mint. The winner is the genuine mint whose creation revision is the
- * lexicographically smallest module creation in that block. claim() performs
- * the selection and credits only the winner.
- *
- * The Bitcoin Computer framework guarantees every transfer/split child inherits
- * the same `_root` as the original mint. Consequently isGenuine() only needs to
- * verify that the root itself is a genuine mint (non-empty salt). Fungibility
- * across mints of the same module is `mod` (the module specifier), stamped by
- * `claim()` and exposed as `root`.
- *
- * Eligibility: claim() succeeds only while the object is still at its mint
- * creation revision (_rev === _root). After any mutation that UTXO is spent.
- * Transfer/split children are permanently ineligible.
- *
- * Extends TBC777 so modules can reuse escrow-capable token machinery. Deployed
- * modules must export the full inheritance chain (TBC20, EscrowAuditor, TBC777,
- * Commodity) — see the package tests for the canonical deploy helper.
+ * Extends TBC777. A deployed module exports TBC20, EscrowAuditor, TBC777, and
+ * Commodity.
  */
 export class Commodity extends TBC777 {
   amount!: bigint
@@ -171,18 +90,37 @@ export class Commodity extends TBC777 {
   mod!: string
 
   /**
-   * Off-chain convenience: host blocks in the issuance window. Must match the
-   * inlined cutoff in `getSubsidy`. Does not ship via `Class.toString()`.
+   * Off-chain convenience: blocks from deployment to the first subsidy block.
+   * Must match the inlined `18000` in `claim`. The value is assigned after the
+   * class so it does not ship via `Class.toString()`.
    */
-  static ISSUANCE_BLOCKS = 210000
+  static START_DELAY: number
+
+  /**
+   * True when `tokenRev` is this module revision. Empty is not a revision.
+   * One module revision is one token type.
+   */
+  static isThisRev(moduleRev: string, tokenRev: string): boolean {
+    return typeof moduleRev === 'string' && moduleRev !== '' && moduleRev === tokenRev
+  }
+
+  /**
+   * Off-chain convenience: host blocks in the issuance window. Must match the
+   * inlined cutoff in `getSubsidy`. Assigned after the class so it does not
+   * ship via `Class.toString()`.
+   */
+  static ISSUANCE_BLOCKS: number
 
   /**
    * Off-chain convenience: units credited per host block in the window.
    * `2^32 = 4294967296`. Must match the inlined return in `getSubsidy`.
+   * Assigned after the class so it does not ship via `Class.toString()`.
    */
-  static SUBSIDY = 4294967296n
+  static SUBSIDY: bigint
 
   /**
+   * A mint uses amount 0n. Mining eligibility follows the on-chain rules in this file.
+   *
    * Two construction paths (via a single params object, same shape as TBC777):
    *
    * 1. Mining / minting (salt non-empty):
@@ -265,7 +203,7 @@ export class Commodity extends TBC777 {
    */
   protected async isFungibleWith(other: TBC20): Promise<boolean> {
     const o = other as Commodity
-    if (!this.mod || this.mod !== o.mod) return false
+    if (!Commodity.isThisRev(this.mod, o.mod)) return false
     if (!(await this.isGenuine())) return false
     const root = o._root === o._rev ? o : await computer.sync<typeof Commodity>(o._root)
     const desc = Object.getOwnPropertyDescriptor(root, 'salt')
@@ -279,7 +217,8 @@ export class Commodity extends TBC777 {
   /**
    * Claim the block subsidy if and only if this smart object is a genuine mint
    * whose creation revision is the canonical (lexicographically smallest)
-   * creation revision of the module in its host block.
+   * creation revision of this module revision in its host block. Mining
+   * eligibility follows the on-chain rules in this file.
    *
    * Eligibility: may be called successfully only while the object is still at
    * its mint creation revision (_rev === _root). After any mutation the
@@ -301,9 +240,8 @@ export class Commodity extends TBC777 {
    *    creations stay in the index, so a validator that re-evaluates claim()
    *    after the winner is spent still sees the same row.
    * 6. That revision is the winner.
-   * 7. If it equals this object’s _id, credit the subsidy (via getSubsidy)
-   *    unless the issuance window is closed (subsidy 0n → throw); otherwise
-   *    throw.
+   * 7. If it equals this object’s _id, credit getSubsidy(blockHeight - start).
+   *    start is the deployment height plus 18000. Subsidy 0n throws.
    * 8. Confirm lineage authenticity with the cheap isGenuine() check (only the
    *    short root is synced).
    *
@@ -339,7 +277,9 @@ export class Commodity extends TBC777 {
     const creationTxId = this._id.split(':')[0].toLowerCase()
     const blockHeight = await computer.txIdToBlockHeight(creationTxId)
     const { mod } = await computer.decode(creationTxId)
-    if (!mod) throw new Error('Could not recover module from creation tx')
+    // This deployment only. A second deployment is a different mod and a different token.
+    if (!Commodity.isThisRev(mod, mod))
+      throw new Error('Could not recover module from creation tx')
 
     // One index row: the lexicographically smallest new object of this module
     // in the host block (spent or unspent). Pure index query – no objects
@@ -366,30 +306,36 @@ export class Commodity extends TBC777 {
     if (!(await this.isGenuine()))
       throw new Error('Only objects belonging to a genuine mint lineage may claim the subsidy')
 
+    const deployHeight = await computer.txIdToBlockHeight(mod.split(':')[0].toLowerCase())
+    // One start height: deployment block plus 18000. Inlined so the delay ships.
+    const start = deployHeight + 18000
     this.mod = mod
-    const subsidy = Commodity.getSubsidy(blockHeight)
+    const subsidy = Commodity.getSubsidy(blockHeight - start)
     if (subsidy === 0n) throw new Error('Issuance window closed')
     this.amount = subsidy
   }
 
   /**
-   * Flat subsidy for the first 210000 host-chain blocks, then 0n. Each in-window
-   * block credits 4294967296n units (2^32). Calibrated to Litecoin (~2.5 min
-   * blocks → ~364.6 days). Returns 0n for negative heights and at/after the
-   * cutoff. Units are the host chain’s base unit (satoshis / litoshis / …).
+   * Subsidy for a height counted from the module start. Pass
+   * `blockHeight - start`, where start is the deployment height plus 18000.
+   * The first 210000 blocks from that start pay 4294967296n. Every other
+   * height, including before the start, pays 0n. Mining eligibility follows
+   * the on-chain rules in this file.
    *
    * Literals are inlined (no numeric separators, no static-field reads) so
    * `Class.toString()` / `CommodityHelper.moduleSource()` is the on-chain
-   * schedule. Statics exist for UI/tests and must match these literals.
-   *
-   * The schedule is fully public and independently checkable; it forms part of
-   * the deterministic issuance parameters of this utility standard.
+   * schedule. Statics exist for UI and tests and must match these literals.
    */
-  static getSubsidy(hostBlockHeight: number): bigint {
+  static getSubsidy(heightFromStart: number): bigint {
     // Inlined, no numeric separators: Class.toString() / moduleSource() grep.
-    // Do not read Commodity.ISSUANCE_BLOCKS / SUBSIDY from here.
-    if (hostBlockHeight < 0) return 0n
-    if (hostBlockHeight >= 210000) return 0n
+    // Do not read Commodity.ISSUANCE_BLOCKS / SUBSIDY / START_DELAY from here.
+    if (heightFromStart < 0) return 0n
+    if (heightFromStart >= 210000) return 0n
     return 4294967296n
   }
 }
+
+// Off-chain only. Assignments after the class are not part of Class.toString().
+Commodity.START_DELAY = 18000
+Commodity.ISSUANCE_BLOCKS = 210000
+Commodity.SUBSIDY = 4294967296n

@@ -5,10 +5,10 @@
  */
 import { expect } from 'chai'
 import { Computer, SmartContract } from '@bitcoin-computer/lib'
-import { EscrowAuditor, TBC20, TBC777 } from '@bitcoin-computer/TBC777'
 import dotenv from 'dotenv'
 import path from 'path'
 import { Commodity, config } from '../src/commodity.js'
+import { issuanceModule, mineBlocks } from './issuance-module.js'
 
 for (const envPath of [
   path.resolve(process.cwd(), './packages/node/.env'),
@@ -21,23 +21,12 @@ for (const envPath of [
 const url = process.env.BCN_URL ?? config.DEFAULT_URL
 const chain = process.env.BCN_CHAIN ?? config.DEFAULT_CHAIN
 const network = process.env.BCN_NETWORK ?? config.DEFAULT_NETWORK
-const MINE_SINK_ADDRESS = 'mrpdUjdfFZQWRYaqgqjgoXTJqn5rwahTHr'
 const MAX_TRANSFERS = 20
-
-function stripComments(source: string): string {
-  return source
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/\/\/.*$/gm, '')
-    .split('\n')
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0)
-    .join('\n')
-}
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 async function mine(computer: Computer): Promise<void> {
-  await computer.rpc('generateToAddress', `1 ${MINE_SINK_ADDRESS}`)
+  await mineBlocks(computer, 1)
   await sleep(2000)
 }
 
@@ -51,22 +40,18 @@ async function waitConfirmed(computer: Computer, rev: string): Promise<void> {
 }
 
 describe('C7: same-block transfer vs. commodity block winner', function () {
-  this.timeout(600_000)
+  this.timeout(2_400_000)
 
   it('a genuine mint still claims when a lower-sorting transfer rev shares its block', async function () {
+    this.timeout(2_400_000)
     // Fund everything up front: faucet() mines, which would split the target block.
     const computer = new Computer({ url, chain, network })
     const bob = new Computer({ url, chain, network })
     for (let i = 0; i < 4; i++) await computer.faucet(5e8)
     for (let i = 0; i < 2; i++) await bob.faucet(5e8)
 
-    const mod = await computer.deploy(`
-      export ${stripComments(TBC20.toString())}
-      export ${stripComments(EscrowAuditor.toString())}
-      export ${stripComments(TBC777.toString())}
-      export ${stripComments(Commodity.toString())}
-    `)
-    await mine(computer)
+    // Shared in-window module. A fresh deploy cannot claim until start.
+    const { mod, start } = await issuanceModule(computer)
 
     // An older object of the same module, confirmed in an earlier block.
     const other = (await computer.new(
@@ -114,12 +99,12 @@ describe('C7: same-block transfer vs. commodity block winner', function () {
     expect(revs).to.include(lowest) // the index ranks transfer revs alongside creations
 
     await mint.claim()
-    expect(mint.amount).to.eq(Commodity.getSubsidy(height))
+    expect(mint.amount).to.eq(Commodity.getSubsidy(height - start))
 
     // A fresh validator replays claim() when syncing the claimed revision.
     await mine(computer)
     await waitConfirmed(computer, mint._rev)
     const replayed = await new Computer({ url, chain, network }).sync<typeof Commodity>(mint._rev)
-    expect(replayed.amount).to.eq(Commodity.getSubsidy(height))
+    expect(replayed.amount).to.eq(Commodity.getSubsidy(height - start))
   })
 })
