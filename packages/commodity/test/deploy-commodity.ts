@@ -1,4 +1,4 @@
-import { Computer } from '@bitcoin-computer/lib'
+import { Computer, SmartContract } from '@bitcoin-computer/lib'
 import { Commodity } from '../src/commodity.js'
 import { CommodityHelper } from '../src/helper.js'
 
@@ -11,43 +11,18 @@ export async function deployCommodity(computer: Computer): Promise<string> {
 }
 
 /**
- * The creator's claim() runs this class, not the stored module.
- * Same rules as Commodity, with the delay the test deploy writes on chain.
+ * Mint from the deployed module so claim() is the stored function.
+ * `computer.new` would run the local class instead.
  */
-export class OpenCommodity extends Commodity {
-  async claim() {
-    if (this._rev !== this._root)
-      throw new Error('claim() can only be called on the mint creation revision of an object')
-    const creationTxId = this._id.split(':')[0].toLowerCase()
-    const blockHeight = await computer.txIdToBlockHeight(creationTxId)
-    const { mod } = await computer.decode(creationTxId)
-    if (!mod) throw new Error('Could not recover module from creation tx')
-    const [winnerRev] = await computer.getOTXOs({
-      mod,
-      blockHeight,
-      previous: 'NULL',
-      order: 'ASC',
-      limit: 1,
-    })
-    if (!winnerRev) throw new Error(`No objects of this module found for block ${blockHeight}`)
-    if (this._id !== winnerRev)
-      throw new Error(`Object ${this._id} is not canonical for host block ${blockHeight}. `)
-    if (!(await this.isGenuine()))
-      throw new Error('Only objects belonging to a genuine mint lineage may claim the subsidy')
-    const deployHeight = await computer.txIdToBlockHeight(mod.split(':')[0].toLowerCase())
-    const start = deployHeight + 0
-    this.mod = mod
-    const subsidy = Commodity.getSubsidy(blockHeight - start)
-    if (subsidy === 0n) throw new Error('Issuance window closed')
-    this.amount = subsidy
-  }
-}
-
-CommodityHelper.prototype.mint = async function (to, salt, name = '', symbol = '') {
-  if (!this.mod) throw new Error('Commodity module specifier is not set')
-  return this.computer.new(
-    OpenCommodity,
-    [{ to, salt, amount: 0n, name, symbol }],
-    this.mod,
-  )
+export async function mintCommodity(
+  computer: Computer,
+  mod: string,
+  salt: string,
+): Promise<SmartContract<typeof Commodity>> {
+  const exp = `new Commodity({ to: '${computer.getPublicKey()}', salt: '${salt}', amount: 0n })`
+  const { tx, effect } = await computer.encode({ exp, mod })
+  await computer.broadcast(tx)
+  await computer.waitForIndexed(tx.getId())
+  const created = effect.res as SmartContract<typeof Commodity>
+  return computer.sync<typeof Commodity>(created._rev)
 }

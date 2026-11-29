@@ -23,7 +23,7 @@ import { fileURLToPath } from 'url'
 import { Commodity, config, type CommodityConstructorParams } from '../src/commodity.js'
 import { CommodityHelper } from '../src/helper.js'
 import { Sha256 } from '../src/sha256.js'
-import { deployCommodity as deployOpenCommodity, OpenCommodity } from './deploy-commodity.js'
+import { deployCommodity as deployOpenCommodity, mintCommodity } from './deploy-commodity.js'
 
 const envPaths = [
   path.resolve(process.cwd(), './packages/node/.env'),
@@ -161,7 +161,7 @@ async function createMint(
   modSpec: string,
   salt = `salt-${Math.random().toString(36).slice(2)}`,
 ): Promise<SmartContract<typeof Commodity>> {
-  return computer.new(OpenCommodity, [{ to: computer.getPublicKey(), salt, amount: 0n }], modSpec)
+  return mintCommodity(computer, modSpec, salt)
 }
 
 /**
@@ -807,18 +807,7 @@ describe('Commodity – Canonical Min-Revision Digital Commodity', function () {
       const computer = await fundedComputer()
       const modSpec = await deployCommodity(computer)
       await mineBlocks(computer, 1)
-      const mint = await computer.new(
-        OpenCommodity,
-        [
-          {
-            to: computer.getPublicKey(),
-            salt: 'lie',
-            amount: 0n,
-            mod: 'deadbeefdeadbeef:0',
-          },
-        ],
-        modSpec,
-      )
+      const mint = await mintCommodity(computer, modSpec, 'lie')
       expect(mint.mod).to.eq('')
       await confirmMint(computer, mint, modSpec)
       await mint.claim()
@@ -946,9 +935,8 @@ describe('Commodity – Canonical Min-Revision Digital Commodity', function () {
     it('deploy + mint leaves mod empty until claim', async () => {
       const computer = await fundedComputer()
       const modSpec = await deployCommodity(computer)
-      const helper = new CommodityHelper(computer, modSpec)
       await mineBlocks(computer, 1)
-      const mint = await helper.mint(computer.getPublicKey(), 'helper-salt')
+      const mint = await mintCommodity(computer, modSpec, 'helper-salt')
       expect(mint.mod).to.eq('')
       expect(mint.root).to.eq('')
       expect(mint.amount).to.eq(0n)
@@ -962,15 +950,14 @@ describe('Commodity – Canonical Min-Revision Digital Commodity', function () {
     it('balanceOf sums genuine bags of the module across mint roots', async () => {
       const computer = await fundedComputer(4)
       const modSpec = await deployCommodity(computer)
-      const helper = new CommodityHelper(computer, modSpec)
       await mineBlocks(computer, 1)
 
-      const a = await helper.mint(computer.getPublicKey(), 'bal-a')
+      const a = await mintCommodity(computer, modSpec, 'bal-a')
       const heightA = await confirmMint(computer, a, modSpec)
       await a.claim()
       await mineBlocks(computer, 1)
 
-      const b = await helper.mint(computer.getPublicKey(), 'bal-b')
+      const b = await mintCommodity(computer, modSpec, 'bal-b')
       const heightB = await confirmMint(computer, b, modSpec)
       await b.claim()
       await mineBlocks(computer, 1)
@@ -1189,11 +1176,7 @@ describe('Commodity – Canonical Min-Revision Digital Commodity', function () {
       await mineBlocks(local, 1)
 
       const salt = `grind-${Date.now()}`
-      const mint = await local.new(
-        OpenCommodity,
-        [{ to: local.getPublicKey(), salt, amount: 0n }],
-        localMod,
-      )
+      const mint = await mintCommodity(local, localMod, salt)
       expect(mint.amount).to.eq(0n)
       expect(mint._rev).to.eq(mint._root)
 

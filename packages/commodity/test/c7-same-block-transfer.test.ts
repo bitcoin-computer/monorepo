@@ -4,11 +4,11 @@
  * in the block, and a transfer is an update, not a creation.
  */
 import { expect } from 'chai'
-import { Computer, SmartContract } from '@bitcoin-computer/lib'
+import { Computer } from '@bitcoin-computer/lib'
 import dotenv from 'dotenv'
 import path from 'path'
 import { Commodity, config } from '../src/commodity.js'
-import { deployCommodity, OpenCommodity } from './deploy-commodity.js'
+import { deployCommodity, mintCommodity } from './deploy-commodity.js'
 
 for (const envPath of [
   path.resolve(process.cwd(), './packages/node/.env'),
@@ -55,22 +55,14 @@ describe('C7: same-block transfer vs. commodity block winner', function () {
     const mod = await deployCommodity(computer)
 
     // An older object of the same module, confirmed in an earlier block.
-    const other = (await computer.new(
-      OpenCommodity,
-      [{ to: computer.getPublicKey(), salt: 'older', amount: 0n }],
-      mod,
-    )) as SmartContract<typeof Commodity>
+    const other = await mintCommodity(computer, mod, 'older')
     await mine(computer)
     await computer.waitForIndexed(other._rev)
     const start = await computer.txIdToBlockHeight(mod.split(':')[0].toLowerCase())
 
     // Target block: the only creation is mint M. Then ordinary whole-balance
     // transfers of `other` until one of their revs sorts below M._id.
-    const mint = (await computer.new(
-      OpenCommodity,
-      [{ to: computer.getPublicKey(), salt: 'target', amount: 0n }],
-      mod,
-    )) as SmartContract<typeof Commodity>
+    const mint = await mintCommodity(computer, mod, 'target')
     // A self-transfer changes no state and broadcasts nothing, so pass `other`
     // back and forth between two wallets.
     let lowest = ''
