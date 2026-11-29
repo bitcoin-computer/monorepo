@@ -126,3 +126,7 @@ test-results.json
 pr-context/
 commit-context/
 release-context/
+
+# Minisign release keys. Never commit these.
+minisign.key
+minisign.pub
