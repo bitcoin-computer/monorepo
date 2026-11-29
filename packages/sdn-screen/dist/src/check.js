@@ -1,0 +1,99 @@
+export const SOURCE_URL = 'https://www.treasury.gov/ofac/downloads/sanctions/1.0/sdn_advanced.xml';
+/** One missed daily refresh still screens. Two missed days refuse. */
+export const DEFAULT_MAX_AGE_MS = 48 * 60 * 60 * 1000;
+/** Same tickers as the vendored parser's POSSIBLE_ASSETS. LTC is required. */
+export const OFAC_ASSETS = [
+    'XBT',
+    'ETH',
+    'XMR',
+    'LTC',
+    'ZEC',
+    'DASH',
+    'BTG',
+    'ETC',
+    'BSV',
+    'BCH',
+    'XVG',
+    'USDT',
+    'XRP',
+    'ARB',
+    'BSC',
+    'USDC',
+    'TRX',
+    'SOL',
+];
+const HEX_ASSETS = new Set(['ETH', 'ETC', 'ARB', 'BSC', 'USDC', 'USDT']);
+export class SdnScreenError extends Error {
+    code;
+    constructor(message, code) {
+        super(message);
+        this.name = 'SdnScreenError';
+        this.code = code;
+    }
+}
+/** OFAC records Bitcoin as XBT. Project chain codes pass through otherwise. */
+export function ofacAsset(chain) {
+    const upper = chain.trim().toUpperCase();
+    return upper === 'BTC' ? 'XBT' : upper;
+}
+export function normalizeAddress(address, asset) {
+    const trimmed = address.trim();
+    if (HEX_ASSETS.has(asset) || trimmed.startsWith('0x') || trimmed.startsWith('0X')) {
+        return trimmed.toLowerCase();
+    }
+    return trimmed;
+}
+export function parseList(value) {
+    if (!value || typeof value !== 'object')
+        return null;
+    const record = value;
+    if (typeof record.sourceUrl !== 'string' || typeof record.sha256 !== 'string')
+        return null;
+    if (typeof record.refreshedAt !== 'string' || typeof record.ok !== 'boolean')
+        return null;
+    if (!(record.publishDate === null || typeof record.publishDate === 'string'))
+        return null;
+    if (!record.chains || typeof record.chains !== 'object')
+        return null;
+    const chains = {};
+    for (const [asset, addresses] of Object.entries(record.chains)) {
+        if (!Array.isArray(addresses) || addresses.some((item) => typeof item !== 'string'))
+            return null;
+        chains[asset] = addresses;
+    }
+    const maxAgeMs = typeof record.maxAgeMs === 'number' && Number.isInteger(record.maxAgeMs) && record.maxAgeMs > 0
+        ? record.maxAgeMs
+        : DEFAULT_MAX_AGE_MS;
+    return {
+        sourceUrl: record.sourceUrl,
+        publishDate: record.publishDate,
+        sha256: record.sha256,
+        refreshedAt: record.refreshedAt,
+        maxAgeMs,
+        ok: record.ok,
+        error: typeof record.error === 'string' ? record.error : undefined,
+        chains,
+    };
+}
+export function assertUsable(list, now, maxAgeMs) {
+    if (!list.ok) {
+        const detail = list.error ? `: ${list.error}` : '';
+        throw new SdnScreenError(`OFAC SDN: sanctions list refresh failed${detail}`, 'refresh-failed');
+    }
+    const refreshedAt = Date.parse(list.refreshedAt);
+    if (!Number.isFinite(refreshedAt) || now - refreshedAt > maxAgeMs) {
+        throw new SdnScreenError('OFAC SDN: sanctions list is stale', 'stale');
+    }
+}
+export function listedIn(list, address, chain) {
+    const asset = ofacAsset(chain);
+    const addresses = list.chains[asset] ?? [];
+    return addresses.includes(normalizeAddress(address, asset));
+}
+export function assertClear(list, address, chain, now, maxAgeMs) {
+    assertUsable(list, now, maxAgeMs);
+    if (listedIn(list, address, chain)) {
+        throw new SdnScreenError(`OFAC SDN: address is listed (${chain})`, 'listed');
+    }
+}
+//# sourceMappingURL=check.js.map

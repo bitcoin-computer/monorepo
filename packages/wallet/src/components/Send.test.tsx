@@ -1,7 +1,13 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { UtilsContext } from '@bitcoin-computer/components'
 import { Computer } from '@bitcoin-computer/lib'
+import { assertNotListed, loadList } from '@bitcoin-computer/sdn-screen'
 import { SendForm } from './Send'
+
+vi.mock('@bitcoin-computer/sdn-screen', () => ({
+  loadList: vi.fn(),
+  assertNotListed: vi.fn(),
+}))
 
 function renderForm(fee: string) {
   const computer = {
@@ -22,6 +28,13 @@ function renderForm(fee: string) {
 }
 
 describe('SendForm fee', () => {
+  beforeEach(() => {
+    vi.mocked(loadList).mockReset()
+    vi.mocked(loadList).mockReturnValue({} as never)
+    vi.mocked(assertNotListed).mockReset()
+    vi.mocked(assertNotListed).mockImplementation(() => undefined)
+  })
+
   it.each(['abc', '', '0', '-1', 'Infinity', '1e3', '1E6', '0x10', '1000000', '  ', '+2'])(
     'Should reject the fee %j without changing the computer fee or sending',
     async (fee) => {
@@ -43,5 +56,25 @@ describe('SendForm fee', () => {
     const computer = renderForm(fee)
     await vi.waitFor(() => expect(computer.send).toHaveBeenCalled())
     expect(computer.setFee).toHaveBeenCalledWith(Number(fee))
+  })
+
+  it('Should refuse a listed recipient before sending', async () => {
+    vi.mocked(assertNotListed).mockImplementation(() => {
+      throw new Error('OFAC SDN: address is listed (LTC)')
+    })
+    const computer = renderForm('2')
+    expect(await screen.findByRole('alert')).toHaveTextContent('address is listed')
+    expect(computer.setFee).not.toHaveBeenCalled()
+    expect(computer.send).not.toHaveBeenCalled()
+  })
+
+  it('Should refuse the send when the sanctions list is stale or missing', async () => {
+    vi.mocked(loadList).mockImplementation(() => {
+      throw new Error('OFAC SDN: sanctions list is stale')
+    })
+    const computer = renderForm('2')
+    expect(await screen.findByRole('alert')).toHaveTextContent('sanctions list is stale')
+    expect(computer.setFee).not.toHaveBeenCalled()
+    expect(computer.send).not.toHaveBeenCalled()
   })
 })
