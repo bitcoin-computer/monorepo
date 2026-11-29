@@ -1,0 +1,50 @@
+import { createRequire } from 'node:module'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+
+const require = createRequire(import.meta.url)
+const { handler } = require(
+  join(dirname(fileURLToPath(import.meta.url)), '../cloudfront/geoblock.js'),
+) as {
+  handler: (event: { request: { headers: Record<string, { value: string }> } }) => {
+    statusCode?: number
+    body?: string
+    headers?: Record<string, { value: string }>
+  }
+}
+
+function event(country?: string, region?: string) {
+  const headers: Record<string, { value: string }> = {}
+  if (country) headers['cloudfront-viewer-country'] = { value: country }
+  if (region) headers['cloudfront-viewer-country-region'] = { value: region }
+  return { request: { method: 'GET', uri: '/', headers } }
+}
+
+describe('CloudFront residency function', () => {
+  it('blocks California', () => {
+    const result = handler(event('US', 'CA'))
+    expect(result.statusCode).toBe(403)
+    expect(result.body).toContain('not available in your region')
+    expect(result.body).not.toMatch(/<script|mnemonic|account/i)
+  })
+
+  it('allows Texas', () => {
+    const input = event('US', 'TX')
+    expect(handler(input)).toBe(input.request)
+  })
+
+  it('blocks Iran', () => {
+    expect(handler(event('IR')).statusCode).toBe(403)
+  })
+
+  it('blocks UA-43 Crimea', () => {
+    // CloudFront-Viewer-Country-Region is the subdivision code, not "UA-43".
+    expect(handler(event('UA', '43')).statusCode).toBe(403)
+  })
+
+  it('allows a request when the viewer headers are missing', () => {
+    const input = event()
+    expect(handler(input)).toBe(input.request)
+  })
+})

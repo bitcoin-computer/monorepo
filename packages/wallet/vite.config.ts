@@ -4,22 +4,12 @@ import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import { nodePolyfills } from 'vite-plugin-node-polyfills'
 import path from 'path'
-import { createCompliancePlugin, envFlag } from '../components/src/compliance/plugin'
 
-// Vite externalizes package imports while loading this file. The relative
-// source import keeps the gate in @bitcoin-computer/components.
-export default defineConfig(async ({ mode }) => {
+export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
-  const datasetPath = env.VITE_GEO_DATASET
-    ? path.resolve(process.cwd(), env.VITE_GEO_DATASET)
-    : path.resolve(__dirname, '../components/data/blocked-ranges.txt.gz')
   return {
     plugins: [
       react(),
-      await createCompliancePlugin({
-        geoblock: envFlag(env.VITE_GEOBLOCK, mode === 'production'),
-        datasetPath,
-      }),
       nodePolyfills({
         globals: {
           Buffer: true,

@@ -6,10 +6,7 @@ import './index.css'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <ResidencyGate
-      geoblock={envFlag(import.meta.env.VITE_GEOBLOCK, import.meta.env.PROD)}
-      attestation={envFlag(import.meta.env.VITE_ATTESTATION, import.meta.env.PROD)}
-    >
+    <ResidencyGate attestation={envFlag(import.meta.env.VITE_ATTESTATION, import.meta.env.PROD)}>
       <App />
     </ResidencyGate>
   </StrictMode>,

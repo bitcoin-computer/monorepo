@@ -1,7 +1,5 @@
 import { type ReactNode } from 'react';
-export declare function ResidencyGate({ geoblock, attestation, children, resolveBlocked, }: {
-    geoblock: boolean;
+export declare function ResidencyGate({ attestation, children, }: {
     attestation: boolean;
     children: ReactNode;
-    resolveBlocked?: () => Promise<boolean>;
 }): string | number | boolean | import("react").JSX.Element | Iterable<ReactNode> | null | undefined;

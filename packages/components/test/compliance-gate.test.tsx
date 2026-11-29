@@ -13,29 +13,18 @@ describe('ResidencyGate', () => {
   beforeEach(() => localStorage.clear())
   afterEach(cleanup)
 
-  it('shows the block page for a blocked IP and does not render the app', async () => {
+  it('renders the app when attestation is off', () => {
     render(
-      <ResidencyGate geoblock attestation={false} resolveBlocked={async () => true}>
+      <ResidencyGate attestation={false}>
         <Secret />
       </ResidencyGate>,
     )
-    expect(await screen.findByRole('heading', { name: /not available in your region/i })).toBeTruthy()
-    expect(screen.queryByText('account-balance-secret')).toBeNull()
-    expect(document.querySelector('input')).toBeNull()
+    expect(screen.getByText('account-balance-secret')).toBeTruthy()
   })
 
-  it('renders the app for an allowed IP when attestation is off', async () => {
-    render(
-      <ResidencyGate geoblock attestation={false} resolveBlocked={async () => false}>
-        <Secret />
-      </ResidencyGate>,
-    )
-    expect(await screen.findByText('account-balance-secret')).toBeTruthy()
-  })
-
-  it('asks for the attestation once, then not on the next load', async () => {
+  it('asks for the attestation once, then not on the next load', () => {
     const { unmount } = render(
-      <ResidencyGate geoblock={false} attestation>
+      <ResidencyGate attestation>
         <Secret />
       </ResidencyGate>,
     )
@@ -53,7 +42,7 @@ describe('ResidencyGate', () => {
 
     unmount()
     render(
-      <ResidencyGate geoblock={false} attestation>
+      <ResidencyGate attestation>
         <Secret />
       </ResidencyGate>,
     )
@@ -63,7 +52,7 @@ describe('ResidencyGate', () => {
 
   it('does not grant use when the attestation is declined', () => {
     render(
-      <ResidencyGate geoblock={false} attestation>
+      <ResidencyGate attestation>
         <Secret />
       </ResidencyGate>,
     )
@@ -79,21 +68,11 @@ describe('ResidencyGate', () => {
       JSON.stringify({ version: '1999-01-01', timestamp: '2026-11-29T00:00:00.000Z' }),
     )
     render(
-      <ResidencyGate geoblock={false} attestation>
+      <ResidencyGate attestation>
         <Secret />
       </ResidencyGate>,
     )
     expect(screen.getByRole('button', { name: 'I confirm' })).toBeTruthy()
-    expect(screen.queryByText('account-balance-secret')).toBeNull()
-  })
-
-  it('does not show the app while the region check is still pending', () => {
-    render(
-      <ResidencyGate geoblock attestation={false} resolveBlocked={() => new Promise(() => {})}>
-        <Secret />
-      </ResidencyGate>,
-    )
-    expect(screen.getByRole('heading', { name: /checking access/i })).toBeTruthy()
     expect(screen.queryByText('account-balance-secret')).toBeNull()
   })
 })
