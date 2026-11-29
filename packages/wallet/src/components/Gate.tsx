@@ -57,14 +57,20 @@ export function Gate({
   const [confirmed, setConfirmed] = useState(false)
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
-  const [passkey, setPasskey] = useState(false)
-  const [kdf, setKdf] = useState<'scrypt' | 'webauthn-prf' | null>(null)
+  const [passkeyAvailable, setPasskeyAvailable] = useState(false)
+  const [hasPasskey, setHasPasskey] = useState(false)
+  const [removed, setRemoved] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
-    passkeySupported().then(setPasskey).catch(() => setPasskey(false))
-    if (locked) keystore.kdf().then(setKdf).catch(() => setKdf(null))
+    passkeySupported().then(setPasskeyAvailable).catch(() => setPasskeyAvailable(false))
+    if (locked) {
+      keystore
+        .read()
+        .then((record) => setHasPasskey(Boolean(record?.credentialId)))
+        .catch(() => setHasPasskey(false))
+    }
   }, [keystore, locked])
 
   function fail(caught: unknown, fallback: string) {
@@ -116,9 +122,13 @@ export function Gate({
       setError('Write down the phrase and confirm it.')
       return
     }
+    if (!password || password !== confirmPassword) {
+      setError(password ? 'Passwords do not match.' : 'Enter a password.')
+      return
+    }
     setBusy(true)
     try {
-      const session = await keystore.createWithPasskey(phrase)
+      const session = await keystore.createWithPasskey(phrase, password)
       setPhrase('')
       onUnlocked(session)
     } catch (caught) {
@@ -179,42 +189,54 @@ export function Gate({
     }
   }
 
-  if (locked) {
+  async function forgetWallet() {
+    const ok = window.confirm(
+      'Forget this wallet on this device? The recovery phrase is needed to restore it.',
+    )
+    if (!ok) return
+    setError(null)
+    setBusy(true)
+    try {
+      await keystore.forget()
+      setPassword('')
+      setRemoved(true)
+    } catch (caught) {
+      fail(caught, 'Could not forget the wallet.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (locked && !removed) {
     return (
       <Shell config={config}>
         <form onSubmit={unlockPassword} className="space-y-4">
-          {kdf !== 'webauthn-prf' && (
-            <label className="block text-sm font-medium text-gray-900 dark:text-white">
-              Password
-              <input
-                type="password"
-                autoComplete="current-password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                className={field}
-              />
-            </label>
-          )}
-          {kdf === 'webauthn-prf' && !passkey && (
-            <p className="text-sm text-gray-700 dark:text-gray-300">
-              This wallet was saved with a passkey, which this browser does not support.
-            </p>
-          )}
+          <label className="block text-sm font-medium text-gray-900 dark:text-white">
+            Password
+            <input
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              className={field}
+            />
+          </label>
           {error && (
             <p className="text-sm text-red-600 dark:text-red-400" role="alert">
               {error}
             </p>
           )}
-          {kdf !== 'webauthn-prf' && (
-            <button type="submit" className={button} disabled={busy || password.length === 0}>
-              Unlock
-            </button>
-          )}
-          {kdf === 'webauthn-prf' && passkey && (
+          <button type="submit" className={button} disabled={busy || password.length === 0}>
+            Unlock
+          </button>
+          {hasPasskey && passkeyAvailable && (
             <button type="button" className={button} disabled={busy} onClick={unlockPasskey}>
               Unlock with a passkey
             </button>
           )}
+          <button type="button" className={button} disabled={busy} onClick={forgetWallet}>
+            Forget this wallet on this device
+          </button>
         </form>
       </Shell>
     )
@@ -270,11 +292,11 @@ export function Gate({
           >
             Save wallet
           </button>
-          {passkey && (
+          {passkeyAvailable && (
             <button
               type="button"
               className={button}
-              disabled={!confirmed || busy}
+              disabled={!confirmed || busy || password.length === 0 || confirmPassword.length === 0}
               onClick={savePasskey}
             >
               Save with a passkey

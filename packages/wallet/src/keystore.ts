@@ -11,14 +11,18 @@ export type ScryptParams = { N: number; r: number; p: number; dkLen: number }
 
 export type VaultRecord = {
   v: 1
-  kdf: 'scrypt' | 'webauthn-prf'
+  kdf: 'scrypt'
   salt: string
   iv: string
   ciphertext: string
-  kdfParams?: ScryptParams
+  kdfParams: ScryptParams
   address: string
   publicKey: string
+  /** Set when the same mnemonic is also sealed with a passkey PRF. */
   credentialId?: string
+  passkeySalt?: string
+  passkeyIv?: string
+  passkeyCiphertext?: string
   chain: string
   network: string
   path: string
@@ -34,6 +38,9 @@ export const VAULT_FIELDS = [
   'address',
   'publicKey',
   'credentialId',
+  'passkeySalt',
+  'passkeyIv',
+  'passkeyCiphertext',
   'chain',
   'network',
   'path',
@@ -55,6 +62,7 @@ export class UnlockError extends Error {
 export interface VaultStore {
   read(): Promise<VaultRecord | undefined>
   write(record: VaultRecord): Promise<void>
+  clear(): Promise<void>
 }
 
 const DB_NAME = 'bc-wallet'
@@ -155,6 +163,9 @@ export function memoryStore(): VaultStore {
     async write(next) {
       record = structuredClone(next)
     },
+    async clear() {
+      record = undefined
+    },
   }
 }
 
@@ -203,6 +214,21 @@ export function indexedDbStore(): VaultStore {
         db.close()
       }
     },
+    async clear() {
+      const db = await openDb()
+      try {
+        await new Promise<void>((resolve, reject) => {
+          const request = db
+            .transaction(STORE_NAME, 'readwrite')
+            .objectStore(STORE_NAME)
+            .delete(RECORD_KEY)
+          request.onsuccess = () => resolve()
+          request.onerror = () => reject(request.error ?? new Error('IndexedDB failed'))
+        })
+      } finally {
+        db.close()
+      }
+    },
   }
 }
 
@@ -210,12 +236,12 @@ export type Keystore = {
   lock(): void
   current(): Session | null
   hasVault(): Promise<boolean>
-  kdf(): Promise<VaultRecord['kdf'] | null>
   read(): Promise<VaultRecord | undefined>
   createWithPassword(mnemonic: string, password: string, params?: ScryptParams): Promise<Session>
-  createWithPasskey(mnemonic: string): Promise<Session>
+  createWithPasskey(mnemonic: string, password: string, params?: ScryptParams): Promise<Session>
   unlockWithPassword(password: string): Promise<Session>
   unlockWithPasskey(): Promise<Session>
+  forget(): Promise<void>
 }
 
 export function openKeystore(
@@ -235,6 +261,47 @@ export function openKeystore(
     return session
   }
 
+  async function seal(
+    mnemonic: string,
+    password: string,
+    params: ScryptParams,
+    withPasskey: boolean,
+  ): Promise<Session> {
+    if (!password) throw new Error('Enter a password')
+    await requireEmpty()
+    const computer = openComputer(mnemonic, config)
+    const salt = crypto.getRandomValues(new Uint8Array(16))
+    const key = await scryptKey(password, salt, params)
+    const sealed = await encryptSecret(key, mnemonic)
+    const next = sessionFrom(computer)
+    const record: VaultRecord = {
+      v: 1,
+      kdf: 'scrypt',
+      salt: bytesToBase64(salt),
+      iv: sealed.iv,
+      ciphertext: sealed.ciphertext,
+      kdfParams: { N: params.N, r: params.r, p: params.p, dkLen: params.dkLen },
+      address: next.address,
+      publicKey: next.publicKey,
+      chain: config.chain,
+      network: config.network,
+      path: computer.getPath(),
+    }
+    if (withPasskey) {
+      const passkeySalt = crypto.getRandomValues(new Uint8Array(32))
+      const created = await passkeys.register(relyingPartyId(config.walletOrigin), passkeySalt)
+      if (created.prf.byteLength !== 32) throw new Error('Could not create the passkey')
+      const passkeySealed = await encryptSecret(created.prf, mnemonic)
+      record.credentialId = bytesToBase64(created.credentialId)
+      record.passkeySalt = bytesToBase64(passkeySalt)
+      record.passkeyIv = passkeySealed.iv
+      record.passkeyCiphertext = passkeySealed.ciphertext
+    }
+    await store.write(record)
+    session = next
+    return next
+  }
+
   return {
     lock() {
       session = null
@@ -245,63 +312,22 @@ export function openKeystore(
     async hasVault() {
       return (await store.read()) !== undefined
     },
-    async kdf() {
-      return (await store.read())?.kdf ?? null
-    },
     read() {
       return store.read()
     },
-    async createWithPassword(mnemonic, password, params = SCRYPT_PARAMS) {
-      if (!password) throw new Error('Enter a password')
-      await requireEmpty()
-      const computer = openComputer(mnemonic, config)
-      const salt = crypto.getRandomValues(new Uint8Array(16))
-      const key = await scryptKey(password, salt, params)
-      const sealed = await encryptSecret(key, mnemonic)
-      const next = sessionFrom(computer)
-      await store.write({
-        v: 1,
-        kdf: 'scrypt',
-        salt: bytesToBase64(salt),
-        iv: sealed.iv,
-        ciphertext: sealed.ciphertext,
-        kdfParams: { N: params.N, r: params.r, p: params.p, dkLen: params.dkLen },
-        address: next.address,
-        publicKey: next.publicKey,
-        chain: config.chain,
-        network: config.network,
-        path: computer.getPath(),
-      })
-      session = next
-      return next
+    async forget() {
+      session = null
+      await store.clear()
     },
-    async createWithPasskey(mnemonic) {
-      await requireEmpty()
-      const computer = openComputer(mnemonic, config)
-      const salt = crypto.getRandomValues(new Uint8Array(32))
-      const created = await passkeys.register(relyingPartyId(config.walletOrigin), salt)
-      if (created.prf.byteLength !== 32) throw new Error('Could not create the passkey')
-      const sealed = await encryptSecret(created.prf, mnemonic)
-      const next = sessionFrom(computer)
-      await store.write({
-        v: 1,
-        kdf: 'webauthn-prf',
-        salt: bytesToBase64(salt),
-        iv: sealed.iv,
-        ciphertext: sealed.ciphertext,
-        address: next.address,
-        publicKey: next.publicKey,
-        credentialId: bytesToBase64(created.credentialId),
-        chain: config.chain,
-        network: config.network,
-        path: computer.getPath(),
-      })
-      session = next
-      return next
+    async createWithPassword(mnemonic, password, params = SCRYPT_PARAMS) {
+      return seal(mnemonic, password, params, false)
+    },
+    async createWithPasskey(mnemonic, password, params = SCRYPT_PARAMS) {
+      return seal(mnemonic, password, params, true)
     },
     async unlockWithPassword(password) {
       const record = await store.read()
-      if (!record || record.kdf !== 'scrypt' || !record.kdfParams) throw new UnlockError()
+      if (!record?.kdfParams) throw new UnlockError()
       const key = await scryptKey(password, base64ToBytes(record.salt), record.kdfParams)
       const mnemonic = await decryptSecret(key, record.iv, record.ciphertext)
       try {
@@ -319,13 +345,15 @@ export function openKeystore(
     },
     async unlockWithPasskey() {
       const record = await store.read()
-      if (!record || record.kdf !== 'webauthn-prf' || !record.credentialId) throw new UnlockError()
+      if (!record?.credentialId || !record.passkeySalt || !record.passkeyIv || !record.passkeyCiphertext) {
+        throw new UnlockError()
+      }
       let prf: Uint8Array
       try {
         prf = await passkeys.authenticate(
           relyingPartyId(config.walletOrigin),
           base64ToBytes(record.credentialId),
-          base64ToBytes(record.salt),
+          base64ToBytes(record.passkeySalt),
         )
       } catch {
         session = null
@@ -336,7 +364,7 @@ export function openKeystore(
         session = null
         throw new UnlockError()
       }
-      const mnemonic = await decryptSecret(prf, record.iv, record.ciphertext)
+      const mnemonic = await decryptSecret(prf, record.passkeyIv, record.passkeyCiphertext)
       try {
         const next = remember(mnemonic, record.chain, record.network)
         if (next.address !== record.address) {

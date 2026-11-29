@@ -35,11 +35,11 @@ cd packages/wallet
 
 ## Usage
 
-The wallet is an origin of its own. It keeps the seed in an encrypted IndexedDB vault on that origin. A password unlock uses scrypt and AES-GCM. A passkey unlock is offered when the browser supports WebAuthn PRF. The relying party id is the wallet host.
+The wallet is an origin of its own. It keeps the seed in an encrypted IndexedDB vault on that origin. Creating a wallet always requires a password (scrypt and AES-GCM). When the browser supports WebAuthn PRF, the same seed can also be stored as a passkey copy. Unlock always offers the password, and offers the passkey when this device has one. The relying party id is the wallet host.
 
 ### Local development
 
-Run the commands below and open [http://localhost:1033](http://localhost:1033). Port 1033 is the wallet. The DEX in this repo uses 1032.
+Run the commands below and open [http://localhost:1033](http://localhost:1033). Port 1033 is the wallet. Port 1032 is the explorer in development and the BTC regtest node's host port.
 
 <font size=1>
 

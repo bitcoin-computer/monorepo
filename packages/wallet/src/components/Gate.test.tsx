@@ -79,6 +79,22 @@ describe('Gate', () => {
     expect(document.body.textContent?.includes(PHRASE)).toBe(false)
   })
 
+  it('forgets the wallet on this device and shows create', async () => {
+    const store = memoryStore()
+    const keystore = openKeystore(config, store)
+    await keystore.createWithPassword(PHRASE, 'right-password')
+    keystore.lock()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    render(<Gate config={config} keystore={keystore} locked onUnlocked={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Forget this wallet on this device' }))
+    expect(confirm).toHaveBeenCalledWith(
+      'Forget this wallet on this device? The recovery phrase is needed to restore it.',
+    )
+    expect(await screen.findByRole('button', { name: 'Create a wallet' })).toBeInTheDocument()
+    expect(await keystore.read()).toBeUndefined()
+    confirm.mockRestore()
+  })
+
   it('offers a passkey and a password when the browser supports PRF', async () => {
     vi.stubGlobal('PublicKeyCredential', {
       getClientCapabilities: async () => ({ prf: true }),
