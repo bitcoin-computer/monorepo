@@ -127,6 +127,5 @@ pr-context/
 commit-context/
 release-context/
 
-# Minisign release keys. Never commit these.
+# Minisign secret key. Never commit this. The public key is minisign.pub.
 minisign.key
-minisign.pub

@@ -4,18 +4,21 @@
  * and the hosted apps.
  *
  * This repository has no other release-signing method. Checksums are signed
- * with minisign (https://jedisct1.github.io/minisign/). No key is stored here.
+ * with minisign (https://jedisct1.github.io/minisign/).
+ *
+ * The public key is minisign.pub at the monorepo root. The committed file is
+ * a placeholder until Clemens replaces it with the real public key. Each
+ * release attaches minisign.pub, SHA256SUMS, and SHA256SUMS.minisig.
  *
  * The release process expects one long-lived unencrypted minisign secret key,
  * created outside the repository and passed by path:
  *
- *   minisign -G -W -s /secure/bc-release.key -p /secure/bc-release.pub
+ *   minisign -G -W -s /secure/bc-release.key -p minisign.pub
  *   MINISIGN_SECRET_KEY=/secure/bc-release.key npm run release:checksums
  *
- * Publish bc-release.pub with the release. Do not commit the secret key or
- * the public key. Verifiers run:
+ * Do not commit the secret key. Verifiers run:
  *
- *   minisign -Vm SHA256SUMS -p bc-release.pub -x SHA256SUMS.minisig
+ *   minisign -Vm SHA256SUMS -p minisign.pub -x SHA256SUMS.minisig
  *
  * Password-encrypted keys are not used. minisign reads that password from a
  * terminal, and a release build is not interactive. Generate the key with -W
@@ -69,14 +72,14 @@ function secretKeyPath() {
   const fromEnv = process.env.MINISIGN_SECRET_KEY;
   if (!fromEnv) {
     fail(
-      "MINISIGN_SECRET_KEY is not set. The release process expects the path of an unencrypted minisign secret key created outside the repo (minisign -G -W). No key is stored in this repository.",
+      "MINISIGN_SECRET_KEY is not set. The release process expects the path of an unencrypted minisign secret key created outside the repo (minisign -G -W). The secret key is not stored in this repository.",
     );
   }
   const resolved = path.resolve(fromEnv);
   for (const root of repoRoots()) {
     if (isInside(resolved, root)) {
       fail(
-        `Refusing to sign with a key inside the repository (${resolved}). MINISIGN_SECRET_KEY must be a path outside the repo. No key is committed.`,
+        `Refusing to sign with a key inside the repository (${resolved}). MINISIGN_SECRET_KEY must be a path outside the repo. The secret key is not committed.`,
       );
     }
   }
