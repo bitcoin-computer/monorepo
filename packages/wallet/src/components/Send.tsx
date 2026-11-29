@@ -78,12 +78,14 @@ export function SendForm({ computer }: { computer: Computer }) {
       setFormError(`Enter a fee of at most ${MAX_SAT_PER_BYTE} satoshis per byte`)
       return
     }
-    try {
-      await loadList(import.meta.env.VITE_SDN_LIST_URL || '/sdn-list.json')
-      assertNotListed(to.trim(), computer.getChain())
-    } catch (err) {
-      setFormError(err instanceof Error ? err.message : 'Address screening failed')
-      return
+    if (computer.getNetwork() === 'mainnet') {
+      try {
+        await loadList(import.meta.env.VITE_SDN_LIST_URL || '/sdn-list.json')
+        assertNotListed(to.trim(), computer.getChain())
+      } catch (err) {
+        setFormError(err instanceof Error ? err.message : 'Address screening failed')
+        return
+      }
     }
     computer.setFee(satPerByte)
     try {

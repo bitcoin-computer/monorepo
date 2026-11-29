@@ -25,6 +25,8 @@ assertNotListed(address, 'LTC')
 
 `isListed(address, chain)` returns `true` when the address is on the loaded list. It throws when the list is missing, older than the configured max age, or the last refresh failed. Callers must treat a throw as a refusal. That is fail-closed: the send, broadcast, or collect does not continue.
 
+The node, `collect.ts`, and the wallet call this only when their network is `mainnet` (`BCN_NETWORK`, `NETWORK`, or `computer.getNetwork()`). Regtest and testnet skip the check, so they need no list and do not fail closed. There is no separate switch.
+
 OFAC labels Bitcoin as `XBT`. `isListed(address, 'BTC')` reads the `XBT` set. Other chain codes are matched as written (`LTC`, `ETH`, …). Chains the file does not mention are not listed, once a fresh successful list is loaded.
 
 Litecoin is required. The parser also extracts XBT, ETH, XMR, ZEC, DASH, BTG, ETC, BSV, BCH, XVG, USDT, XRP, ARB, BSC, USDC, TRX, and SOL when those feature types are present.
@@ -105,12 +107,14 @@ jobs:
           path: sdn-list.json
 ```
 
-Copy `sdn-list.json` onto the host that runs the node, and into the wallet's static files as `sdn-list.json` (served at `/sdn-list.json`). The wallet loads that file in the browser before it sends. If the file is missing, stale, or marked failed, the send form stops.
+Copy `sdn-list.json` onto the mainnet host that runs the node, and into the wallet's static files as `sdn-list.json` (served at `/sdn-list.json`). On mainnet the wallet loads that file before it sends. If the file is missing, stale, or marked failed, the send form stops. Regtest and testnet do not load it.
 
 ## Where it is called
 
+Mainnet only. Regtest and testnet do not call the package.
+
 - Node `POST /tx/post` and an allowlisted `sendrawtransaction` refuse a transaction whose output address is listed, and refuse every broadcast when the list cannot be used.
-- `packages/payment/src/collect.ts` checks the fee-collection address before it builds or broadcasts.
-- The wallet send form checks the recipient, then sends only when the check returns.
+- `packages/payment/src/collect.ts` checks the fee-collection address before it builds or broadcasts, when `NETWORK` is `mainnet`.
+- The wallet send form checks the recipient when `computer.getNetwork()` is `mainnet`, then sends only when the check returns.
 
 Non-address outputs (OP_RETURN and contract scripts) have no address to screen and are left as they are. A standard output to a listed address is rejected.

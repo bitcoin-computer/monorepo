@@ -9,9 +9,10 @@ vi.mock('@bitcoin-computer/sdn-screen', () => ({
   assertNotListed: vi.fn(),
 }))
 
-function renderForm(fee: string) {
+function renderForm(fee: string, network = 'mainnet') {
   const computer = {
     getChain: () => 'LTC',
+    getNetwork: () => network,
     setFee: vi.fn(),
     send: vi.fn().mockResolvedValue('ab'.repeat(32)),
   }
@@ -77,4 +78,17 @@ describe('SendForm fee', () => {
     expect(computer.setFee).not.toHaveBeenCalled()
     expect(computer.send).not.toHaveBeenCalled()
   })
+
+  it.each(['regtest', 'testnet'])(
+    'Should send on %s without a sanctions list',
+    async (network) => {
+      vi.mocked(loadList).mockImplementation(() => {
+        throw new Error('OFAC SDN: sanctions list is missing')
+      })
+      const computer = renderForm('2', network)
+      await vi.waitFor(() => expect(computer.send).toHaveBeenCalled())
+      expect(loadList).not.toHaveBeenCalled()
+      expect(assertNotListed).not.toHaveBeenCalled()
+    },
+  )
 })
