@@ -10,7 +10,11 @@ export default function Transactions() {
   const [txs, setTxs] = useState<TableTxs>({ sentTxs: [], receivedTxs: [] })
 
   const updateTxs = useCallback(async () => {
-    setTxs(await computer.listTxs())
+    try {
+      setTxs(await computer.listTxs())
+    } catch {
+      setTxs({ sentTxs: [], receivedTxs: [] })
+    }
   }, [computer])
 
   useEffect(() => {

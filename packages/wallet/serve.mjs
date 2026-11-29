@@ -1,0 +1,106 @@
+import { createServer } from 'node:http'
+import { readFile } from 'node:fs/promises'
+import { existsSync, readFileSync } from 'node:fs'
+import { extname, join, normalize, sep } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import {
+  DEFAULT_PORT,
+  configFrom,
+  contentSecurityPolicy,
+  publicConfigScript,
+} from './src/wallet-env.ts'
+
+const here = fileURLToPath(new URL('.', import.meta.url))
+
+function loadEnvFile(file) {
+  if (!existsSync(file)) return
+  for (const line of readFileSync(file, 'utf8').split('\n')) {
+    const trimmed = line.trim()
+    if (!trimmed || trimmed.startsWith('#')) continue
+    const eq = trimmed.indexOf('=')
+    if (eq <= 0) continue
+    const key = trimmed.slice(0, eq).trim()
+    let value = trimmed.slice(eq + 1).trim()
+    if (
+      (value.startsWith('"') && value.endsWith('"')) ||
+      (value.startsWith("'") && value.endsWith("'"))
+    ) {
+      value = value.slice(1, -1)
+    }
+    if (process.env[key] === undefined) process.env[key] = value
+  }
+}
+
+loadEnvFile(join(here, '.env'))
+
+const root = join(here, 'dist')
+const port = Number(process.env.WALLET_PORT || process.env.VITE_PORT) || DEFAULT_PORT
+const config = configFrom({
+  env: process.env,
+  pageOrigin: process.env.WALLET_ORIGIN || `http://localhost:${port}`,
+  dev: false,
+})
+const csp = contentSecurityPolicy(config)
+const script = publicConfigScript(config)
+
+const types = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.json': 'application/json',
+  '.woff2': 'font/woff2',
+  '.ico': 'image/x-icon',
+}
+
+function fileFor(urlPath) {
+  const decoded = decodeURIComponent(urlPath.split('?')[0])
+  const relative = normalize(decoded).replace(/^(\.\.(\/|\\|$))+/, '')
+  const full = join(root, relative)
+  if (full !== root && !full.startsWith(root + sep)) return undefined
+  return full
+}
+
+const server = createServer(async (req, res) => {
+  res.setHeader('Content-Security-Policy', csp)
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin')
+  res.setHeader('X-Content-Type-Options', 'nosniff')
+  const url = req.url || '/'
+  if (url.split('?')[0] === '/config.js') {
+    res.setHeader('Content-Type', 'application/javascript; charset=utf-8')
+    res.setHeader('Cache-Control', 'no-store')
+    res.end(script)
+    return
+  }
+  const full = fileFor(url)
+  if (!full) {
+    res.statusCode = 403
+    res.end('Forbidden')
+    return
+  }
+  const ext = extname(full)
+  try {
+    const data = await readFile(full)
+    res.setHeader('Content-Type', types[ext] || 'application/octet-stream')
+    res.end(data)
+  } catch {
+    if (ext && ext !== '.html') {
+      res.statusCode = 404
+      res.end('Not found')
+      return
+    }
+    try {
+      const html = await readFile(join(root, 'index.html'))
+      res.setHeader('Content-Type', 'text/html; charset=utf-8')
+      res.end(html)
+    } catch {
+      res.statusCode = 500
+      res.end('Build the wallet first: npm run build:prod')
+    }
+  }
+})
+
+server.listen(port, '0.0.0.0', () => {
+  console.log(`wallet ${config.walletOrigin} listening on ${port}, node ${config.nodeUrl}`)
+})

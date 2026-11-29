@@ -1,0 +1,100 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { Gate } from './Gate'
+import { memoryStore, openKeystore } from '../keystore'
+import type { WalletConfig } from '../wallet-env'
+
+const PHRASE =
+  'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about'
+const REGTEST_ADDRESS = 'mmeJodQkoN5u1W2XGYkbY9bjGeEn3q5pvD'
+
+const config: WalletConfig = {
+  chain: 'LTC',
+  network: 'regtest',
+  nodeUrl: 'http://127.0.0.1:1031',
+  walletOrigin: 'http://localhost:1033',
+  frameAncestors: 'http://localhost:1032',
+  dev: true,
+}
+
+function phraseOnScreen(): string {
+  return screen
+    .getAllByRole('listitem')
+    .map((item) => item.textContent?.replace(/^\d+\.\s*/, '') ?? '')
+    .join(' ')
+}
+
+describe('Gate', () => {
+  it('shows the phrase once and requires confirmation before hiding it', async () => {
+    const keystore = openKeystore(config, memoryStore())
+    const onUnlocked = vi.fn()
+    render(<Gate config={config} keystore={keystore} locked={false} onUnlocked={onUnlocked} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Create a wallet' }))
+    const phrase = phraseOnScreen()
+    expect(phrase.split(' ')).toHaveLength(12)
+    expect(screen.getByRole('button', { name: 'Save wallet' })).toBeDisabled()
+    expect(screen.getByLabelText(/^Password$/)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('checkbox', { name: /written down/i }))
+    fireEvent.change(screen.getByLabelText(/^Password$/), { target: { value: 'secret-password' } })
+    fireEvent.change(screen.getByLabelText('Confirm password'), {
+      target: { value: 'secret-password' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Save wallet' }))
+
+    await waitFor(() => expect(onUnlocked).toHaveBeenCalled())
+    expect(screen.getByTestId('recovery-phrase').textContent?.trim()).toBe('')
+    expect(document.body.textContent?.includes(phrase)).toBe(false)
+    expect(JSON.stringify(await keystore.read()).includes(phrase)).toBe(false)
+    expect(localStorage.getItem('BIP_39_KEY')).toBeNull()
+  })
+
+  it('restores a BIP39 phrase the user types', async () => {
+    const keystore = openKeystore(config, memoryStore())
+    const onUnlocked = vi.fn()
+    render(<Gate config={config} keystore={keystore} locked={false} onUnlocked={onUnlocked} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Restore a wallet' }))
+    fireEvent.change(screen.getByLabelText('Recovery phrase'), { target: { value: PHRASE } })
+    fireEvent.change(screen.getByLabelText(/^Password$/), { target: { value: 'secret-password' } })
+    fireEvent.change(screen.getByLabelText('Confirm password'), {
+      target: { value: 'secret-password' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Restore wallet' }))
+    await waitFor(() => expect(onUnlocked).toHaveBeenCalled())
+    expect(onUnlocked.mock.calls[0][0].address).toBe(REGTEST_ADDRESS)
+    expect(JSON.stringify(await keystore.read()).includes(PHRASE)).toBe(false)
+  })
+
+  it('does not reveal the seed when unlock fails', async () => {
+    const store = memoryStore()
+    const keystore = openKeystore(config, store)
+    await keystore.createWithPassword(PHRASE, 'right-password')
+    keystore.lock()
+    const onUnlocked = vi.fn()
+    render(<Gate config={config} keystore={keystore} locked onUnlocked={onUnlocked} />)
+    fireEvent.change(screen.getByLabelText(/^Password$/), { target: { value: 'wrong-password' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Unlock' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not unlock the wallet.')
+    expect(onUnlocked).not.toHaveBeenCalled()
+    expect(keystore.current()).toBeNull()
+    expect(document.body.textContent?.includes(PHRASE)).toBe(false)
+  })
+
+  it('offers a passkey and a password when the browser supports PRF', async () => {
+    vi.stubGlobal('PublicKeyCredential', {
+      getClientCapabilities: async () => ({ prf: true }),
+    })
+    render(
+      <Gate
+        config={config}
+        keystore={openKeystore(config, memoryStore())}
+        locked={false}
+        onUnlocked={vi.fn()}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Create a wallet' }))
+    expect(await screen.findByRole('button', { name: 'Save with a passkey' })).toBeInTheDocument()
+    expect(screen.getByLabelText(/^Password$/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Save wallet' })).toBeInTheDocument()
+    vi.unstubAllGlobals()
+  })
+})

@@ -3,18 +3,26 @@ import { Computer } from '@bitcoin-computer/lib'
 import { HiRefresh } from 'react-icons/hi'
 import { initFlowbite } from 'flowbite'
 import { useCallback, useContext, useEffect, useState } from 'react'
-import { Auth, ComputerContext, bigIntToStr } from '@bitcoin-computer/components'
+import { ComputerContext, bigIntToStr } from '@bitcoin-computer/components'
 
 function Balance({ computer }: { computer: Computer }) {
   const [balance, setBalance] = useState(0n)
 
   const updateBalance = useCallback(async () => {
-    if (Auth.isLoggedIn()) setBalance((await computer.getBalance()).balance)
+    try {
+      setBalance((await computer.getBalance()).balance)
+    } catch {
+      setBalance(0n)
+    }
   }, [computer])
 
   const fund = async () => {
-    await computer.faucet(1e8)
-    setBalance((await computer.getBalance()).balance)
+    try {
+      await computer.faucet(1e8)
+      setBalance((await computer.getBalance()).balance)
+    } catch {
+      setBalance(0n)
+    }
   }
 
   useEffect(() => {
@@ -51,7 +59,7 @@ function Balance({ computer }: { computer: Computer }) {
   )
 }
 
-export function SideBar() {
+export function SideBar({ onLock }: { onLock: () => void }) {
   const computer = useContext(ComputerContext)
 
   return (
@@ -86,6 +94,10 @@ export function SideBar() {
       >
         <div className="h-full px-3 py-4 overflow-y-auto bg-gray-50 dark:bg-gray-800">
           <Balance computer={computer} />
+          <p className="px-2 mb-4 font-mono text-xs break-all text-gray-600 dark:text-gray-300">
+            <span className="block text-[10px] uppercase tracking-wide mb-1">Address</span>
+            {computer.getAddress()}
+          </p>
           <ul className="space-y-2 font-medium">
             <li>
               <Link
@@ -157,9 +169,10 @@ export function SideBar() {
               </Link>
             </li>
             <li>
-              <div
-                onClick={Auth.logout}
-                className="hover:cursor-pointer flex items-center p-2 text-gray-900 rounded-lg dark:text-white hover:bg-gray-100 dark:hover:bg-gray-700 group"
+              <button
+                type="button"
+                onClick={onLock}
+                className="w-full hover:cursor-pointer flex items-center p-2 text-gray-900 rounded-lg dark:text-white hover:bg-gray-100 dark:hover:bg-gray-700 group"
               >
                 <svg
                   className="flex-shrink-0 w-5 h-5 text-gray-500 transition duration-75 dark:text-gray-400 group-hover:text-gray-900 dark:group-hover:text-white"
@@ -170,8 +183,8 @@ export function SideBar() {
                 >
                   <path d="M17 5.923A1 1 0 0 0 16 5h-3V4a4 4 0 1 0-8 0v1H2a1 1 0 0 0-1 .923L.086 17.846A2 2 0 0 0 2.08 20h13.84a2 2 0 0 0 1.994-2.153L17 5.923ZM7 9a1 1 0 0 1-2 0V7h2v2Zm0-5a2 2 0 1 1 4 0v1H7V4Zm6 5a1 1 0 1 1-2 0V7h2v2Z" />
                 </svg>
-                <span className="flex-1 ms-3 whitespace-nowrap">Logout</span>
-              </div>
+                <span className="flex-1 ms-3 whitespace-nowrap text-left">Lock</span>
+              </button>
             </li>
           </ul>
         </div>
