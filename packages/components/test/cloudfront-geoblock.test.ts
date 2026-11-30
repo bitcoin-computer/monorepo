@@ -34,13 +34,18 @@ describe('CloudFront residency function', () => {
     expect(handler(input)).toBe(input.request)
   })
 
-  it('blocks Iran', () => {
-    expect(handler(event('IR')).statusCode).toBe(403)
-  })
-
-  it('blocks UA-43 Crimea', () => {
+  it.each([
+    ['IR', undefined],
+    ['CU', undefined],
+    ['KP', undefined],
+    ['US', 'NY'],
+    ['UA', '43'],
+    ['UA', '40'],
+    ['UA', '14'],
+    ['UA', '09'],
+  ])('blocks %s %s', (country, region) => {
     // CloudFront-Viewer-Country-Region is the subdivision code, not "UA-43".
-    expect(handler(event('UA', '43')).statusCode).toBe(403)
+    expect(handler(event(country, region)).statusCode).toBe(403)
   })
 
   it('allows a request when the viewer headers are missing', () => {

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { ACK_STORAGE_KEY } from '../src/compliance/ack'
+import { ACK_STORAGE_KEY, readAck, writeAck } from '../src/compliance/ack'
 import { ATTESTATION_VERSION } from '../src/compliance/copy'
 import { ResidencyGate } from '../src/compliance/ResidencyGate'
 
@@ -60,6 +60,60 @@ describe('ResidencyGate', () => {
     expect(screen.getByText(/cannot use this application/i)).toBeTruthy()
     expect(screen.queryByText('account-balance-secret')).toBeNull()
     expect(localStorage.getItem(ACK_STORAGE_KEY)).toBeNull()
+  })
+
+  it('still shows the confirm page when storage is blocked', () => {
+    const storage = Object.getOwnPropertyDescriptor(window, 'localStorage')
+    Object.defineProperty(window, 'localStorage', {
+      configurable: true,
+      get() {
+        throw new DOMException('The operation is insecure.', 'SecurityError')
+      },
+    })
+    try {
+      render(
+        <ResidencyGate attestation>
+          <Secret />
+        </ResidencyGate>,
+      )
+      expect(screen.getByRole('button', { name: 'I confirm' })).toBeTruthy()
+      fireEvent.click(screen.getByRole('button', { name: 'I confirm' }))
+      expect(screen.getByText('account-balance-secret')).toBeTruthy()
+    } finally {
+      if (storage) Object.defineProperty(window, 'localStorage', storage)
+    }
+  })
+
+  it('still opens the app when saving the acknowledgement throws', () => {
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('The operation is insecure.', 'SecurityError')
+    })
+    try {
+      render(
+        <ResidencyGate attestation>
+          <Secret />
+        </ResidencyGate>,
+      )
+      fireEvent.click(screen.getByRole('button', { name: 'I confirm' }))
+      expect(screen.getByText('account-balance-secret')).toBeTruthy()
+    } finally {
+      setItem.mockRestore()
+    }
+  })
+
+  it('treats a throwing store as no acknowledgement', () => {
+    const storage = {
+      getItem() {
+        throw new Error('blocked')
+      },
+      setItem() {
+        throw new Error('blocked')
+      },
+    }
+    expect(readAck(storage)).toBeNull()
+    expect(() =>
+      writeAck({ version: ATTESTATION_VERSION, timestamp: '2026-11-30T00:00:00.000Z' }, storage),
+    ).not.toThrow()
   })
 
   it('asks again when the stored text version is old', () => {
