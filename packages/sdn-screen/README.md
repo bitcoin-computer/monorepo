@@ -23,7 +23,9 @@ if (isListed(address, 'LTC')) {
 assertNotListed(address, 'LTC')
 ```
 
-`isListed(address, chain)` returns `true` when the address is on the loaded list. It throws when the list is missing, older than the configured max age, or the last refresh failed. Callers must treat a throw as a refusal. That is fail-closed: the send, broadcast, or collect does not continue.
+`isListed(address, chain)` returns `true` when the address is on the loaded list. It throws when the list is missing, empty, older than the configured max age, dated in the future, or the last refresh failed. Callers must treat a throw as a refusal. That is fail-closed: the send, broadcast, or collect does not continue.
+
+Matching compares output scripts, not only the address text. An older Litecoin `3…` address and the current `M…` form of the same script match. Uppercase and lowercase segwit match. `0x` addresses are compared in lowercase.
 
 The node, `collect.ts`, and the wallet call this only when their network is `mainnet` (`BCN_NETWORK`, `NETWORK`, or `computer.getNetwork()`). Regtest and testnet skip the check, so they need no list and do not fail closed. There is no separate switch.
 
@@ -35,12 +37,15 @@ Litecoin is required. The parser also extracts XBT, ETH, XMR, ZEC, DASH, BTG, ET
 
 Python 3 is required on the machine that refreshes. Tests and `isListed` do not download anything.
 
+Build once. Refresh does not delete `dist`.
+
 ```bash
 cd monorepo/packages/sdn-screen
-npm run refresh
+npm run build
+SDN_LIST_PATH=../node/sdn/sdn-list.json npm run refresh
 ```
 
-`npm run refresh` downloads the official XML, runs the vendored parser, and writes `data/sdn-list.json` (or `SDN_LIST_PATH`). The file stores:
+`npm run refresh` is `node dist/src/refresh.js`. It downloads the official XML, runs the vendored parser, and writes `SDN_LIST_PATH` (default `data/sdn-list.json`, which is also outside `dist`). The file stores:
 
 - `sourceUrl` — the Treasury URL above
 - `publishDate` — `DateOfIssue` from the XML (`YYYY-MM-DD`)
@@ -70,10 +75,16 @@ Point the node, `collect`, and this package at the same `SDN_LIST_PATH`.
 ### Daily cron
 
 ```cron
-0 6 * * * cd /opt/bitcoin-computer/monorepo/packages/sdn-screen && SDN_LIST_PATH=/var/lib/bcn/sdn-list.json /usr/bin/npm run refresh >> /var/log/sdn-refresh.log 2>&1
+0 6 * * * cd /opt/bitcoin-computer/monorepo/packages/sdn-screen && SDN_LIST_PATH=/opt/bitcoin-computer/monorepo/packages/node/sdn/sdn-list.json /usr/bin/node dist/src/refresh.js >> /var/log/sdn-refresh.log 2>&1
 ```
 
-Run the node and collect with `SDN_LIST_PATH=/var/lib/bcn/sdn-list.json`. A list older than 48 hours, or a refresh that failed, stops broadcasts and fee collection.
+That path is outside `dist`. Replacing the file is the update. No package rebuild and no image rebuild.
+
+Compose mounts `packages/node/sdn` (or `SDN_LIST_DIR`) at `/var/lib/bcn` and sets `SDN_LIST_PATH=/var/lib/bcn/sdn-list.json` on the `bcn` service. The node reads that file on each mainnet broadcast. `collect.ts` on the host needs the same file: `SDN_LIST_PATH=/opt/bitcoin-computer/monorepo/packages/node/sdn/sdn-list.json`.
+
+The wallet dev server and `vite preview` serve that same file at `/sdn-list.json`. They do not copy it into `wallet/dist`. A static host should alias `/sdn-list.json` to `packages/node/sdn/sdn-list.json` instead of putting the file in `dist`. Set `SDN_LIST_FILE` when the file lives somewhere else.
+
+A list older than 48 hours, dated in the future, empty, or marked failed, stops mainnet broadcasts and fee collection. Regtest and testnet do not read it.
 
 ### GitHub Actions example
 
@@ -107,14 +118,14 @@ jobs:
           path: sdn-list.json
 ```
 
-Copy `sdn-list.json` onto the mainnet host that runs the node, and into the wallet's static files as `sdn-list.json` (served at `/sdn-list.json`). On mainnet the wallet loads that file before it sends. If the file is missing, stale, or marked failed, the send form stops. Regtest and testnet do not load it.
+The artifact is the list file. On the host, put it at `packages/node/sdn/sdn-list.json` as above. On mainnet the wallet loads `/sdn-list.json` before it unlocks and before it sends. If the file is missing, empty, stale, dated in the future, or marked failed, the wallet stops. Regtest and testnet do not load it.
 
 ## Where it is called
 
 Mainnet only. Regtest and testnet do not call the package.
 
-- Node `POST /tx/post` and an allowlisted `sendrawtransaction` refuse a transaction whose output address is listed, and refuse every broadcast when the list cannot be used.
+- Node `POST /tx/post` and an allowlisted `sendrawtransaction` refuse a transaction whose output pays a listed address, and refuse every broadcast when the list cannot be used. That includes a transaction whose only outputs are bare multisig or P2PK.
 - `packages/payment/src/collect.ts` checks the fee-collection address before it builds or broadcasts, when `NETWORK` is `mainnet`.
-- The wallet send form checks the recipient when `computer.getNetwork()` is `mainnet`, then sends only when the check returns.
+- The wallet checks its own address when it unlocks, and checks the recipient before it sends, when `computer.getNetwork()` is `mainnet`. A listed wallet address is blocked.
 
-Non-address outputs (OP_RETURN and contract scripts) have no address to screen and are left as they are. A standard output to a listed address is rejected.
+Bare multisig and P2PK outputs are screened by the P2PKH and P2WPKH addresses of their public keys. OP_RETURN outputs have no payment address and are left as they are. A standard output to a listed address is rejected.

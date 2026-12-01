@@ -1,3 +1,5 @@
+import { address as bAddress, networks, payments } from '@bitcoin-computer/nakamotojs'
+
 export const SOURCE_URL = 'https://www.treasury.gov/ofac/downloads/sanctions/1.0/sdn_advanced.xml'
 
 /** One missed daily refresh still screens. Two missed days refuse. */
@@ -95,21 +97,62 @@ export function parseList(value: unknown): SdnList | null {
   }
 }
 
+/** Output script for a payment address. Null when the chain has no script form. */
+export function outputScript(address: string, asset: string): Buffer | null {
+  if (HEX_ASSETS.has(asset)) return null
+  const chain = asset === 'XBT' ? 'BTC' : asset
+  let network: ReturnType<typeof networks.getNetwork>
+  try {
+    network = networks.getNetwork(chain, 'mainnet')
+  } catch {
+    return null
+  }
+  try {
+    return bAddress.toOutputScript(address, network)
+  } catch {
+    // Litecoin P2SH used version 0x05 (`3…`) before the current `M…` form.
+  }
+  if (network.scriptHash !== 0x32) return null
+  try {
+    const decoded = bAddress.fromBase58Check(address)
+    if (decoded.version !== 0x05) return null
+    return payments.p2sh({ hash: decoded.hash }).output ?? null
+  } catch {
+    return null
+  }
+}
+
+function sameScript(left: string, right: string, asset: string): boolean {
+  const a = outputScript(left, asset)
+  const b = outputScript(right, asset)
+  return a !== null && b !== null && a.equals(b)
+}
+
 export function assertUsable(list: SdnList, now: number, maxAgeMs: number): void {
   if (!list.ok) {
     const detail = list.error ? `: ${list.error}` : ''
     throw new SdnScreenError(`OFAC SDN: sanctions list refresh failed${detail}`, 'refresh-failed')
   }
   const refreshedAt = Date.parse(list.refreshedAt)
-  if (!Number.isFinite(refreshedAt) || now - refreshedAt > maxAgeMs) {
+  if (!Number.isFinite(refreshedAt) || refreshedAt > now) {
+    throw new SdnScreenError('OFAC SDN: sanctions list is dated in the future', 'stale')
+  }
+  if (now - refreshedAt > maxAgeMs) {
     throw new SdnScreenError('OFAC SDN: sanctions list is stale', 'stale')
+  }
+  const addressCount = Object.values(list.chains).reduce((sum, addresses) => sum + addresses.length, 0)
+  if (addressCount === 0) {
+    throw new SdnScreenError('OFAC SDN: sanctions list is empty', 'refresh-failed')
   }
 }
 
 export function listedIn(list: SdnList, address: string, chain: string): boolean {
   const asset = ofacAsset(chain)
   const addresses = list.chains[asset] ?? []
-  return addresses.includes(normalizeAddress(address, asset))
+  const normalized = normalizeAddress(address, asset)
+  return addresses.some(
+    (item) => normalizeAddress(item, asset) === normalized || sameScript(item, address, asset),
+  )
 }
 
 export function assertClear(list: SdnList, address: string, chain: string, now: number, maxAgeMs: number): void {

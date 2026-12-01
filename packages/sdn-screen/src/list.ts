@@ -147,6 +147,8 @@ export async function refresh(options: RefreshOptions = {}): Promise<SdnList> {
     if (!Object.prototype.hasOwnProperty.call(chains, 'LTC')) {
       throw new Error('OFAC SDN: parser failed: Digital Currency Address - LTC is missing')
     }
+    const addressCount = Object.values(chains).reduce((sum, addresses) => sum + addresses.length, 0)
+    if (addressCount === 0) throw new Error('OFAC SDN: sanctions list is empty')
     const list: SdnList = {
       sourceUrl: SOURCE_URL,
       publishDate: publishDateFromXml(bytes.toString('utf8')),

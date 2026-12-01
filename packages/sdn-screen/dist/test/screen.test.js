@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { address as bAddress, networks, payments } from '@bitcoin-computer/nakamotojs';
 import * as chai from 'chai';
 import { SOURCE_URL, assertNotListed, isListed, refresh } from '../src/index.js';
 import { assertNotListed as browserAssertNotListed, isListed as browserIsListed, loadList, } from '../src/browser.js';
@@ -72,6 +73,61 @@ describe('sdn-screen', () => {
         }
         expect(listFile().ok).to.equal(false);
         expect(() => isListed('LtcListedFixtureAddress', 'LTC')).to.throw(/refresh failed/);
+    });
+    it('matches an address by output script, including an older Litecoin form and segwit case', async () => {
+        const net = networks.getNetwork('LTC', 'mainnet');
+        const key = Buffer.from('0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798', 'hex');
+        const hash = Buffer.alloc(20, 7);
+        const older = bAddress.toBase58Check(hash, 0x05);
+        const newer = bAddress.toBase58Check(hash, net.scriptHash);
+        const seg = payments.p2wpkh({ pubkey: key, network: net }).address;
+        if (!seg)
+            throw new Error('address');
+        const list = {
+            sourceUrl: SOURCE_URL,
+            publishDate: '2026-01-02',
+            sha256: 'abc',
+            refreshedAt: new Date().toISOString(),
+            maxAgeMs: 48 * 60 * 60 * 1000,
+            ok: true,
+            chains: { LTC: [older, seg] },
+        };
+        writeFileSync(process.env.SDN_LIST_PATH, JSON.stringify(list));
+        expect(isListed(newer, 'LTC')).to.equal(true);
+        expect(isListed(seg.toUpperCase(), 'LTC')).to.equal(true);
+        expect(isListed('LtcRandomUnusedAddress', 'LTC')).to.equal(false);
+    });
+    it('refuses an empty list and a list dated in the future', async () => {
+        const xml = readFileSync(fixture, 'utf8').replace(/<DistinctParties>[\s\S]*<\/DistinctParties>/, '<DistinctParties></DistinctParties>');
+        const emptyXml = path.join(dir, 'empty.xml');
+        writeFileSync(emptyXml, xml);
+        try {
+            await refresh({ xmlPath: emptyXml, assets: ['LTC', 'ETH', 'XBT'] });
+            expect.fail('empty refresh should refuse');
+        }
+        catch (error) {
+            expect(error.message).to.match(/empty/);
+        }
+        expect(listFile().ok).to.equal(false);
+        const list = {
+            sourceUrl: SOURCE_URL,
+            publishDate: '2099-01-02',
+            sha256: 'abc',
+            refreshedAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+            maxAgeMs: 48 * 60 * 60 * 1000,
+            ok: true,
+            chains: { LTC: ['LtcListedFixtureAddress'] },
+        };
+        writeFileSync(process.env.SDN_LIST_PATH, JSON.stringify(list));
+        expect(() => isListed('LtcListedFixtureAddress', 'LTC')).to.throw(/future/);
+        list.refreshedAt = new Date().toISOString();
+        list.publishDate = '2099-01-02';
+        writeFileSync(process.env.SDN_LIST_PATH, JSON.stringify(list));
+        expect(isListed('LtcRandomUnusedAddress', 'LTC')).to.equal(false);
+        list.refreshedAt = new Date().toISOString();
+        list.chains = { LTC: [], ETH: [], XBT: [] };
+        writeFileSync(process.env.SDN_LIST_PATH, JSON.stringify(list));
+        expect(() => assertNotListed('LtcRandomUnusedAddress', 'LTC')).to.throw(/empty/);
     });
 });
 describe('browser list', () => {

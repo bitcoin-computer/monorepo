@@ -22,6 +22,8 @@ export declare class SdnScreenError extends Error {
 export declare function ofacAsset(chain: string): string;
 export declare function normalizeAddress(address: string, asset: string): string;
 export declare function parseList(value: unknown): SdnList | null;
+/** Output script for a payment address. Null when the chain has no script form. */
+export declare function outputScript(address: string, asset: string): Buffer | null;
 export declare function assertUsable(list: SdnList, now: number, maxAgeMs: number): void;
 export declare function listedIn(list: SdnList, address: string, chain: string): boolean;
 export declare function assertClear(list: SdnList, address: string, chain: string, now: number, maxAgeMs: number): void;

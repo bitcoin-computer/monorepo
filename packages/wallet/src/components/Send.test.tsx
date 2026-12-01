@@ -1,10 +1,10 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { UtilsContext } from '@bitcoin-computer/components'
 import { Computer } from '@bitcoin-computer/lib'
-import { assertNotListed, loadList } from '@bitcoin-computer/sdn-screen'
+import { assertNotListed, loadList } from '@bitcoin-computer/sdn-screen/browser'
 import { SendForm } from './Send'
 
-vi.mock('@bitcoin-computer/sdn-screen', () => ({
+vi.mock('@bitcoin-computer/sdn-screen/browser', () => ({
   loadList: vi.fn(),
   assertNotListed: vi.fn(),
 }))
