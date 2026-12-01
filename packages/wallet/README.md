@@ -35,7 +35,7 @@ cd packages/wallet
 
 ## Usage
 
-The wallet is an origin of its own. It keeps the seed in an encrypted IndexedDB vault on that origin. Creating a wallet always requires a password (scrypt and AES-GCM). When the browser supports WebAuthn PRF, the same seed can also be stored as a passkey copy. Unlock always offers the password, and offers the passkey when this device has one. The relying party id is the wallet host.
+The wallet is an origin of its own. It keeps the seed in an encrypted IndexedDB vault on that origin. Creating a wallet always requires a password of at least 8 characters (scrypt and AES-GCM). When the browser supports WebAuthn PRF, the same seed can also be stored as a passkey copy. Unlock always offers the password, and offers the passkey when this device has one. The relying party id is the wallet host. Smart objects do not run on this page.
 
 ### Local development
 

@@ -4,8 +4,10 @@ import { scryptAsync } from '@noble/hashes/scrypt'
 import { browserPasskey, type PasskeyClient } from './passkey'
 import { relyingPartyId, type WalletConfig } from './wallet-env'
 
-/** Interactive scrypt (RFC 7914): 32 MiB with r = 8. */
-export const SCRYPT_PARAMS = { N: 2 ** 15, r: 8, p: 1, dkLen: 32 } as const
+/** Interactive scrypt (RFC 7914): N = 2^15, r = 8, p = 3. */
+export const SCRYPT_PARAMS = { N: 2 ** 15, r: 8, p: 3, dkLen: 32 } as const
+
+export const MIN_PASSWORD_LENGTH = 8
 
 export type ScryptParams = { N: number; r: number; p: number; dkLen: number }
 
@@ -161,6 +163,7 @@ export function memoryStore(): VaultStore {
       return record === undefined ? undefined : structuredClone(record)
     },
     async write(next) {
+      if (record !== undefined) throw new Error('A wallet already exists on this origin')
       record = structuredClone(next)
     },
     async clear() {
@@ -203,12 +206,27 @@ export function indexedDbStore(): VaultStore {
       const db = await openDb()
       try {
         await new Promise<void>((resolve, reject) => {
-          const request = db
-            .transaction(STORE_NAME, 'readwrite')
-            .objectStore(STORE_NAME)
-            .put(record, RECORD_KEY)
-          request.onsuccess = () => resolve()
-          request.onerror = () => reject(request.error ?? new Error('IndexedDB failed'))
+          let settled = false
+          const fail = (error: unknown) => {
+            if (settled) return
+            settled = true
+            const name =
+              error && typeof error === 'object' && 'name' in error ? String(error.name) : ''
+            if (name === 'ConstraintError') {
+              reject(new Error('A wallet already exists on this origin'))
+              return
+            }
+            reject(error instanceof Error ? error : new Error('IndexedDB failed'))
+          }
+          const tx = db.transaction(STORE_NAME, 'readwrite')
+          tx.objectStore(STORE_NAME).add(record, RECORD_KEY)
+          tx.oncomplete = () => {
+            if (settled) return
+            settled = true
+            resolve()
+          }
+          tx.onerror = () => fail(tx.error)
+          tx.onabort = () => fail(tx.error ?? new Error('IndexedDB failed'))
         })
       } finally {
         db.close()
@@ -268,6 +286,7 @@ export function openKeystore(
     withPasskey: boolean,
   ): Promise<Session> {
     if (!password) throw new Error('Enter a password')
+    if (password.length < MIN_PASSWORD_LENGTH) throw new Error('Use at least 8 characters.')
     await requireEmpty()
     const computer = openComputer(mnemonic, config)
     const salt = crypto.getRandomValues(new Uint8Array(16))

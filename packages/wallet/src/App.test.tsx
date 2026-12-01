@@ -19,4 +19,17 @@ describe('App', () => {
     expect(await screen.findByRole('button', { name: 'Create a wallet' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Restore a wallet' })).toBeInTheDocument()
   })
+
+  it('ignores a legacy plaintext BIP_39_KEY', async () => {
+    const phrase =
+      'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about'
+    localStorage.setItem('BIP_39_KEY', phrase)
+    const getItem = vi.spyOn(Storage.prototype, 'getItem')
+    render(<App config={config} keystore={openKeystore(config, memoryStore())} />)
+    expect(await screen.findByRole('button', { name: 'Create a wallet' })).toBeInTheDocument()
+    expect(getItem.mock.calls.some((call) => call[0] === 'BIP_39_KEY')).toBe(false)
+    expect(document.body.textContent?.includes(phrase)).toBe(false)
+    getItem.mockRestore()
+    localStorage.removeItem('BIP_39_KEY')
+  })
 })

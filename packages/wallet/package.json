@@ -18,7 +18,7 @@
     "preview": "vite preview",
     "serve": "node --experimental-strip-types --disable-warning=ExperimentalWarning serve.mjs",
     "start": "vite",
-    "test:unit": "vitest run",
+    "test:unit": "vitest run && node --test test/*.test.mjs",
     "types": "tsc --noEmit"
   },
   "dependencies": {

@@ -104,6 +104,10 @@ export function Gate({
       setError('Passwords do not match.')
       return
     }
+    if (password.length < 8) {
+      setError('Use at least 8 characters.')
+      return
+    }
     setBusy(true)
     try {
       const session = await keystore.createWithPassword(phrase, password)
@@ -126,6 +130,10 @@ export function Gate({
       setError(password ? 'Passwords do not match.' : 'Enter a password.')
       return
     }
+    if (password.length < 8) {
+      setError('Use at least 8 characters.')
+      return
+    }
     setBusy(true)
     try {
       const session = await keystore.createWithPasskey(phrase, password)
@@ -144,6 +152,10 @@ export function Gate({
     const mnemonic = typed.trim().replace(/\s+/g, ' ')
     if (password !== confirmPassword) {
       setError('Passwords do not match.')
+      return
+    }
+    if (password.length < 8) {
+      setError('Use at least 8 characters.')
       return
     }
     setBusy(true)

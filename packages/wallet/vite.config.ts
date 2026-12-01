@@ -51,7 +51,6 @@ export default defineConfig(({ mode }) => {
     'Cross-Origin-Embedder-Policy': 'require-corp',
   }
   return {
-    envPrefix: ['VITE_', 'WALLET_', 'NODE_', 'FRAME_', 'CHAIN', 'NETWORK'],
     plugins: [
       react(),
       configScriptPlugin(publicConfigScript(config)),

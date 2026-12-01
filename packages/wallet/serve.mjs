@@ -55,7 +55,12 @@ const types = {
 }
 
 function fileFor(urlPath) {
-  const decoded = decodeURIComponent(urlPath.split('?')[0])
+  let decoded
+  try {
+    decoded = decodeURIComponent(urlPath.split('?')[0])
+  } catch {
+    throw new Error('Bad request URL')
+  }
   const relative = normalize(decoded).replace(/^(\.\.(\/|\\|$))+/, '')
   const full = join(root, relative)
   if (full !== root && !full.startsWith(root + sep)) return undefined
@@ -73,7 +78,14 @@ const server = createServer(async (req, res) => {
     res.end(script)
     return
   }
-  const full = fileFor(url)
+  let full
+  try {
+    full = fileFor(url)
+  } catch (error) {
+    res.statusCode = 400
+    res.end(error instanceof Error ? error.message : 'Bad request URL')
+    return
+  }
   if (!full) {
     res.statusCode = 403
     res.end('Forbidden')

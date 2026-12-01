@@ -186,4 +186,53 @@ describe('keystore', () => {
     await fresh.forget()
     expect(await indexedDbStore().read()).toBeUndefined()
   })
+
+  it('refuses a password shorter than 8 characters', async () => {
+    const store = memoryStore()
+    const keystore = openKeystore(cfg(), store)
+    await expect(keystore.createWithPassword(PHRASE, 'short')).rejects.toThrow(
+      'Use at least 8 characters.',
+    )
+    expect(keystore.current()).toBeNull()
+    expect(await store.read()).toBeUndefined()
+  })
+
+  it('does not let a second tab replace the wallet', async () => {
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.deleteDatabase('bc-wallet')
+      request.onsuccess = () => resolve()
+      request.onerror = () => reject(request.error)
+    })
+    const tab1 = openKeystore(cfg(), indexedDbStore())
+    const tab2 = openKeystore(cfg(), indexedDbStore())
+    const results = await Promise.allSettled([
+      tab1.createWithPassword(PHRASE, 'password-one'),
+      tab2.createWithPassword(PHRASE, 'password-two'),
+    ])
+    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1)
+    const winner = tab1.current() ? tab1 : tab2
+    const loser = winner === tab1 ? tab2 : tab1
+    expect(winner.current()?.address).toBe(REGTEST_ADDRESS)
+    expect(loser.current()).toBeNull()
+    const password = winner === tab1 ? 'password-one' : 'password-two'
+    const other = winner === tab1 ? 'password-two' : 'password-one'
+    const reader = openKeystore(cfg(), indexedDbStore())
+    expect((await reader.unlockWithPassword(password)).address).toBe(REGTEST_ADDRESS)
+    reader.lock()
+    await expect(reader.unlockWithPassword(other)).rejects.toBeInstanceOf(UnlockError)
+  })
+
+  it('unlocks in two tabs without sharing lock state', async () => {
+    const store = memoryStore()
+    const created = openKeystore(cfg(), store)
+    await created.createWithPassword(PHRASE, PASSWORD)
+    created.lock()
+    const tab1 = openKeystore(cfg(), store)
+    const tab2 = openKeystore(cfg(), store)
+    await tab1.unlockWithPassword(PASSWORD)
+    await tab2.unlockWithPassword(PASSWORD)
+    tab1.lock()
+    expect(tab1.current()).toBeNull()
+    expect(tab2.current()?.address).toBe(REGTEST_ADDRESS)
+  })
 })

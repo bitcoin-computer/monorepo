@@ -42,6 +42,7 @@ describe('wallet env', () => {
     expect(csp).toContain("connect-src 'self' http://127.0.0.1:1031 ws://127.0.0.1:1031")
     expect(csp).toContain(`frame-ancestors ${ancestors}`)
     expect(csp).toContain("object-src 'none'")
+    expect(csp).not.toContain('unsafe-eval')
 
     const dev = contentSecurityPolicy({
       nodeUrl: 'http://127.0.0.1:1031',
@@ -52,6 +53,7 @@ describe('wallet env', () => {
     expect(dev.split('; ').find((part) => part.startsWith('script-src'))).toBe(
       "script-src 'self' 'unsafe-inline'",
     )
+    expect(dev).not.toContain('unsafe-eval')
   })
 
   it('uses the wallet host as the relying party id', () => {

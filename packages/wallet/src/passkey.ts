@@ -63,12 +63,14 @@ export function browserPasskey(): PasskeyClient {
   return {
     async supported() {
       const creds = globalThis.PublicKeyCredential as
-        | { getClientCapabilities?: () => Promise<{ prf?: boolean }> }
+        | {
+            getClientCapabilities?: () => Promise<{ prf?: boolean; 'extension:prf'?: boolean }>
+          }
         | undefined
       if (!creds || typeof creds.getClientCapabilities !== 'function') return false
       try {
         const caps = await creds.getClientCapabilities()
-        return caps.prf === true
+        return caps['extension:prf'] === true || caps.prf === true
       } catch {
         return false
       }

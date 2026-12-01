@@ -97,7 +97,7 @@ describe('Gate', () => {
 
   it('offers a passkey and a password when the browser supports PRF', async () => {
     vi.stubGlobal('PublicKeyCredential', {
-      getClientCapabilities: async () => ({ prf: true }),
+      getClientCapabilities: async () => ({ 'extension:prf': true }),
     })
     render(
       <Gate
