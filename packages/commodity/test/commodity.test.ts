@@ -1619,6 +1619,10 @@ describe('Commodity.getSubsidy(hostBlockHeight)', () => {
     expect(src).to.include('4294967296n')
     expect(src).to.not.include('START_DELAY')
     expect(src).to.not.include('ISSUANCE_BLOCKS')
+    // The inlined start and the window error are part of this digest.
+    expect(Sha256.hash(src)).to.eq(
+      '61828673ac0bd1ad6ac35c180c0fdee106d23521fbb14097de71f6585a821220',
+    )
   })
 
   it('is zero before the start, the subsidy at the start, and zero after the window', () => {
