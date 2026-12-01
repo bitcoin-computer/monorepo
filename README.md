@@ -194,10 +194,12 @@ packages.
 This software is licensed under the **MIT License**. See
 [LICENSE.md](LICENSE.md).
 
-Each release attaches `minisign.pub`, `SHA256SUMS`, and `SHA256SUMS.minisig`.
+Each release attaches `minisign.pub` and, for each app,
+`<app>-<version>-SHA256SUMS` and `<app>-<version>-SHA256SUMS.minisig`.
+The checksum file and its signature name that app and release version.
 `minisign.pub` at the repository root is the verification key. The committed
 file is a placeholder until it is replaced with the real public key. Verifiers
-run `minisign -Vm SHA256SUMS -p minisign.pub -x SHA256SUMS.minisig`.
+run `minisign -Vm <app>-<version>-SHA256SUMS -p minisign.pub -x <app>-<version>-SHA256SUMS.minisig`.
 
 The software includes patented technology (U.S. Patent Nos. 11,188,911 and
 11,694,197 and related family members).  
