@@ -19,7 +19,7 @@ import { Computer, Contract, Id, SmartContract } from '@bitcoin-computer/lib'
 import dotenv from 'dotenv'
 import path from 'path'
 import { Commodity, config, type CommodityConstructorParams } from '../src/commodity.js'
-import { CommodityHelper } from '../src/helper.js'
+import { CommodityHelper, bagIsGenuine } from '../src/helper.js'
 import { Sha256 } from '../src/sha256.js'
 
 const envPaths = [
@@ -1326,6 +1326,241 @@ describe('Commodity – Canonical Min-Revision Digital Commodity', function () {
         /claim\(\) can only be called on the mint creation revision/,
       )
     })
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Exact class of the lineage root (#259)
+// ---------------------------------------------------------------------------
+/**
+ * A genuine root is exactly the module's Commodity and has its own non-empty salt.
+ * These forgeries used to pass the salt-only check. Each one is refused by merge
+ * and by the check that does not call the bag.
+ */
+describe('exact Commodity root', () => {
+  let computer: Computer
+  let mod: string
+  let mint: SmartContract<typeof Commodity>
+
+  function messageOf(err: unknown): string {
+    return err instanceof Error ? err.message : String(err)
+  }
+
+  async function expectMergeRefused(bag: SmartContract<typeof Commodity>): Promise<void> {
+    const before = mint.amount
+    try {
+      await mint.merge([bag])
+      expect.fail('should have thrown')
+    } catch (err: unknown) {
+      const message = messageOf(err)
+      if (message.includes('should have thrown')) throw err
+      expect(message).to.include('Cannot merge')
+    }
+    expect(mint.amount).to.eq(before)
+  }
+
+  async function expectRootRefused(root: string): Promise<void> {
+    expect(await bagIsGenuine(computer, { _root: root, mod })).to.eq(false)
+    const reader = new Computer({ url, chain, network })
+    const loaded = (await reader.load(mod)) as { Commodity: new (...args: never[]) => object }
+    let message = ''
+    try {
+      await reader.sync(root, { class: loaded.Commodity, exact: true })
+    } catch (err: unknown) {
+      message = messageOf(err)
+    }
+    expect(message).to.include('not exactly an instance')
+  }
+
+  before(async () => {
+    const got = await mintClaimAndGet()
+    computer = got.computer
+    mod = got.mod
+    mint = got.mint
+  })
+
+  it('refuses an expression-declared Commodity that sets salt, mod, and amount', async () => {
+    const owner = computer.getPublicKey()
+    const exp = `class Commodity extends TBC777 {
+        constructor(p) { super({ ...p, salt: 'x', mod: '${mod}', amount: 1000n }) }
+      }
+      new Commodity({ to: '${owner}' })`
+    const { tx, effect } = await computer.encode({ exp, mod })
+    await computer.broadcast(tx)
+    await mineBlocks(computer, 1)
+    await computer.waitForIndexed(tx.getId())
+    const bag = effect.res as SmartContract<typeof Commodity>
+    expect(bag.salt).to.eq('x')
+    expect(bag.mod).to.eq(mod)
+    expect(bag.amount).to.eq(1000n)
+    await expectRootRefused(bag._root)
+    await expectMergeRefused(bag)
+  })
+
+  it('refuses a bag whose root is a foreign salted object', async () => {
+    class Forger extends Commodity {
+      bag(to: string, amount: bigint, tokenMod: string): Commodity {
+        return new Commodity({ to, salt: '', amount, mod: tokenMod, name: '' })
+      }
+    }
+    const owner = computer.getPublicKey()
+    const forger = await computer.new(
+      Forger,
+      [{ to: owner, salt: 'forged-root', amount: 0n, name: '' }],
+      mod,
+    )
+    await confirmMint(computer, forger, mod)
+    const bag = (await forger.bag(owner, 1000n, mod)) as SmartContract<typeof Commodity>
+    expect(bag._root).to.eq(forger._root)
+    expect(bag._root).to.not.eq(bag._rev)
+    expect(bag.salt).to.eq('')
+    expect(bag.amount).to.eq(1000n)
+    expect(await bag.isGenuine()).to.eq(false)
+    await expectRootRefused(bag._root)
+    await expectMergeRefused(bag)
+  })
+
+  async function rewriteDuringConstruction(freezeName: boolean): Promise<void> {
+    const owner = computer.getPublicKey()
+    const freeze = freezeName ? `Object.defineProperty(Mint, 'name', { value: '' })\n` : ''
+    const exp = `class Mint extends Commodity {
+        constructor(p) {
+          super(p)
+          this.inflate()
+        }
+        inflate() {
+          this.salt = 'x'
+          this.amount = 1000n
+          this.mod = '${mod}'
+        }
+      }
+      ${freeze}new Mint({ to: '${owner}', salt: '', amount: 0n, name: '' })`
+    try {
+      const { tx, effect } = await computer.encode({ exp, mod })
+      await computer.broadcast(tx)
+      await mineBlocks(computer, 1)
+      await computer.waitForIndexed(tx.getId())
+      const bag = effect.res as SmartContract<typeof Commodity>
+      expect(await bag.isGenuine()).to.eq(false)
+      await expectRootRefused(bag._root)
+      await expectMergeRefused(bag)
+    } catch (err: unknown) {
+      const message = messageOf(err)
+      if (message.includes('should have thrown') || message.includes('not exactly an instance'))
+        throw err
+      expect(message).to.match(/Cannot replace constructor argument|Cannot read the constructor stack/)
+    }
+  }
+
+  it('refuses a subclass constructor that rewrites salt, amount, and mod', async () => {
+    await rewriteDuringConstruction(false)
+  })
+
+  it('refuses that constructor when the subclass name is frozen empty', async () => {
+    await rewriteDuringConstruction(true)
+  })
+
+  it('refuses a subclass passed to computer.new that chooses its amount', async () => {
+    class Five extends Commodity {
+      take(): void {
+        this.amount = 5n
+      }
+    }
+    const bag = await computer.new(
+      Five,
+      [{ to: computer.getPublicKey(), salt: 'five', amount: 0n, name: '' }],
+      mod,
+    )
+    // The review probe: a subclass bag was genuine before it held any amount.
+    expect(await bag.isGenuine()).to.eq(false)
+    await confirmMint(computer, bag, mod)
+    await bag.take()
+    expect(bag.amount).to.eq(5n)
+    expect(await bag.isGenuine()).to.eq(false)
+    await expectRootRefused(bag._root)
+    await expectMergeRefused(bag)
+  })
+
+  it('refuses a subclass claim that would skip a start and take the subsidy', async () => {
+    class SkipDelay extends Commodity {
+      async claim(): Promise<void> {
+        if (!(await this.isGenuine()))
+          throw new Error('Only objects belonging to a genuine mint lineage may claim the subsidy')
+        const height = await computer.txIdToBlockHeight(this._id.split(':')[0])
+        const start = 0
+        this.amount = Commodity.getSubsidy(height - start)
+      }
+    }
+    const bag = await computer.new(
+      SkipDelay,
+      [{ to: computer.getPublicKey(), salt: 'skip', amount: 0n, name: '' }],
+      mod,
+    )
+    await expectClaimFails(bag, /genuine mint lineage/)
+    expect(bag.amount).to.eq(0n)
+  })
+
+  it('refuses a subclass claim that would set its own amount', async () => {
+    class Arbitrary extends Commodity {
+      async claim(): Promise<void> {
+        if (!(await this.isGenuine()))
+          throw new Error('Only objects belonging to a genuine mint lineage may claim the subsidy')
+        this.amount = 7n
+      }
+    }
+    const bag = await computer.new(
+      Arbitrary,
+      [{ to: computer.getPublicKey(), salt: 'arbitrary', amount: 0n, name: '' }],
+      mod,
+    )
+    await expectClaimFails(bag, /genuine mint lineage/)
+    expect(bag.amount).to.eq(0n)
+  })
+
+  it('refuses a subclass that stores an amount without calling isGenuine', async () => {
+    class Pick extends Commodity {
+      async claim(): Promise<void> {
+        const creationTxId = this._id.split(':')[0].toLowerCase()
+        const decoded = await computer.decode(creationTxId)
+        this.mod = decoded.mod
+        this.amount = 7n
+      }
+    }
+    const bag = await computer.new(
+      Pick,
+      [{ to: computer.getPublicKey(), salt: 'pick', amount: 0n, name: '' }],
+      mod,
+    )
+    await confirmMint(computer, bag, mod)
+    await bag.claim()
+    expect(bag.amount).to.eq(7n)
+    expect(await bag.isGenuine()).to.eq(false)
+    await expectRootRefused(bag._root)
+    await expectMergeRefused(bag)
+  })
+
+  it('does not trust a subclass that answers isGenuine itself', async () => {
+    class OwnAnswer extends Commodity {
+      async isGenuine(): Promise<boolean> {
+        return true
+      }
+      take(tokenMod: string): void {
+        this.amount = 1000n
+        this.mod = tokenMod
+      }
+    }
+    const bag = await computer.new(
+      OwnAnswer,
+      [{ to: computer.getPublicKey(), salt: 'own', amount: 0n, name: '' }],
+      mod,
+    )
+    expect(await bag.isGenuine()).to.eq(true)
+    await confirmMint(computer, bag, mod)
+    await bag.take(mod)
+    expect(bag.amount).to.eq(1000n)
+    expect(await bag.isGenuine()).to.eq(true)
+    await expectRootRefused(bag._root)
+    await expectMergeRefused(bag)
   })
 })
 
