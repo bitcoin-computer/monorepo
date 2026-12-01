@@ -17,10 +17,13 @@
 import { expect } from 'chai'
 import { Computer, Contract, Id, SmartContract } from '@bitcoin-computer/lib'
 import dotenv from 'dotenv'
-import path from 'path'
+import path, { dirname, join, resolve } from 'path'
+import { readFileSync } from 'fs'
+import { fileURLToPath } from 'url'
 import { Commodity, config, type CommodityConstructorParams } from '../src/commodity.js'
-import { CommodityHelper } from '../src/helper.js'
+import { CommodityHelper, bagIsGenuine } from '../src/helper.js'
 import { Sha256 } from '../src/sha256.js'
+import { deployCommodity as deployOpenCommodity, mintCommodity } from './deploy-commodity.js'
 
 const envPaths = [
   path.resolve(process.cwd(), './packages/node/.env'),
@@ -135,9 +138,18 @@ async function waitForMintInBlockIndex(
  * module so `class Commodity extends TBC777` can resolve at load time.
  * EscrowAuditor is referenced from TBC777 methods (withdraw / getBalance).
  */
+let issuanceStart = 0
+
+function subsidyAt(blockHeight: number): bigint {
+  return Commodity.getSubsidy(blockHeight - issuanceStart)
+}
+
+/** Deploy a test module whose window is open. The real source still waits 18000 blocks. */
 async function deployCommodity(computer: Computer): Promise<string> {
-  await ensureFunds(computer, 3e8)
-  return new CommodityHelper(computer).deploy()
+  const mod = await deployOpenCommodity(computer)
+  await mineBlocks(computer, 1)
+  issuanceStart = await computer.txIdToBlockHeight(mod.split(':')[0].toLowerCase())
+  return mod
 }
 
 /**
@@ -149,7 +161,7 @@ async function createMint(
   modSpec: string,
   salt = `salt-${Math.random().toString(36).slice(2)}`,
 ): Promise<SmartContract<typeof Commodity>> {
-  return computer.new(Commodity, [{ to: computer.getPublicKey(), salt, amount: 0n }], modSpec)
+  return mintCommodity(computer, modSpec, salt)
 }
 
 /**
@@ -172,7 +184,9 @@ async function mintClaimAndGet(opts?: { computer?: Computer; salt?: string }): P
   const mint = await createMint(computer, modSpec, opts?.salt)
   const height = await confirmMint(computer, mint, modSpec)
   await mint.claim()
-  const subsidy = Commodity.getSubsidy(height)
+  const subsidy = Commodity.getSubsidy(height - issuanceStart)
+  expect(height).to.be.at.least(issuanceStart)
+  expect(subsidy).to.eq(Commodity.SUBSIDY)
   expect(mint.amount).to.eq(subsidy)
   // Confirm the claim so the next operation does not sit on a long mempool chain.
   await mineBlocks(computer, 1)
@@ -261,7 +275,7 @@ describe('Commodity – Canonical Min-Revision Digital Commodity', function () {
   /** Shared module for non-claim / constructor-style tests only. */
   let mod: string
 
-  before(async () => {
+  before(async function () {
     miner = new Computer({ url, chain, network })
     alice = new Computer({ url, chain, network })
     bob = new Computer({ url, chain, network })
@@ -627,7 +641,7 @@ describe('Commodity – Canonical Min-Revision Digital Commodity', function () {
       expect(await a.isEqualTo(b)).to.eq(true)
 
       const sum = a.amount + b.amount
-      expect(sum).to.eq(Commodity.getSubsidy(heightA) + Commodity.getSubsidy(heightB))
+      expect(sum).to.eq(subsidyAt(heightA) + subsidyAt(heightB))
       await a.merge([b])
       expect(a.amount).to.eq(sum)
       expect(b.amount).to.eq(0n)
@@ -793,18 +807,7 @@ describe('Commodity – Canonical Min-Revision Digital Commodity', function () {
       const computer = await fundedComputer()
       const modSpec = await deployCommodity(computer)
       await mineBlocks(computer, 1)
-      const mint = await computer.new(
-        Commodity,
-        [
-          {
-            to: computer.getPublicKey(),
-            salt: 'lie',
-            amount: 0n,
-            mod: 'deadbeefdeadbeef:0',
-          },
-        ],
-        modSpec,
-      )
+      const mint = await mintCommodity(computer, modSpec, 'lie')
       expect(mint.mod).to.eq('')
       await confirmMint(computer, mint, modSpec)
       await mint.claim()
@@ -931,10 +934,9 @@ describe('Commodity – Canonical Min-Revision Digital Commodity', function () {
   describe('CommodityHelper', () => {
     it('deploy + mint leaves mod empty until claim', async () => {
       const computer = await fundedComputer()
-      const helper = new CommodityHelper(computer)
-      const modSpec = await helper.deploy()
+      const modSpec = await deployCommodity(computer)
       await mineBlocks(computer, 1)
-      const mint = await helper.mint(computer.getPublicKey(), 'helper-salt')
+      const mint = await mintCommodity(computer, modSpec, 'helper-salt')
       expect(mint.mod).to.eq('')
       expect(mint.root).to.eq('')
       expect(mint.amount).to.eq(0n)
@@ -942,26 +944,25 @@ describe('Commodity – Canonical Min-Revision Digital Commodity', function () {
       await mint.claim()
       expect(mint.mod).to.eq(modSpec)
       expect(mint.root).to.eq(modSpec)
-      expect(mint.amount).to.eq(Commodity.getSubsidy(height))
+      expect(mint.amount).to.eq(subsidyAt(height))
     })
 
     it('balanceOf sums genuine bags of the module across mint roots', async () => {
       const computer = await fundedComputer(4)
-      const helper = new CommodityHelper(computer)
-      const modSpec = await helper.deploy()
+      const modSpec = await deployCommodity(computer)
       await mineBlocks(computer, 1)
 
-      const a = await helper.mint(computer.getPublicKey(), 'bal-a')
+      const a = await mintCommodity(computer, modSpec, 'bal-a')
       const heightA = await confirmMint(computer, a, modSpec)
       await a.claim()
       await mineBlocks(computer, 1)
 
-      const b = await helper.mint(computer.getPublicKey(), 'bal-b')
+      const b = await mintCommodity(computer, modSpec, 'bal-b')
       const heightB = await confirmMint(computer, b, modSpec)
       await b.claim()
       await mineBlocks(computer, 1)
 
-      const expected = Commodity.getSubsidy(heightA) + Commodity.getSubsidy(heightB)
+      const expected = subsidyAt(heightA) + subsidyAt(heightB)
       const helperBound = new CommodityHelper(computer, modSpec)
       expect(await helperBound.balanceOf(computer.getPublicKey())).to.eq(expected)
     })
@@ -1066,7 +1067,7 @@ describe('Commodity – Canonical Min-Revision Digital Commodity', function () {
       const height = await confirmMint(local, mint, localMod)
       await mint.claim()
 
-      expect(mint.amount).to.eq(Commodity.getSubsidy(height))
+      expect(mint.amount).to.eq(subsidyAt(height))
     })
 
     it('throws if this object’s creation revision is not the lexicographically smallest in its host block', async () => {
@@ -1089,7 +1090,7 @@ describe('Commodity – Canonical Min-Revision Digital Commodity', function () {
       const parent = await createMint(local, localMod, 'parent-for-split')
       const parentHeight = await confirmMint(local, parent, localMod)
       await parent.claim()
-      expect(parent.amount).to.eq(Commodity.getSubsidy(parentHeight))
+      expect(parent.amount).to.eq(subsidyAt(parentHeight))
       await mineBlocks(local, 1)
 
       // Split + competitor without faucet between (keep them in the same block).
@@ -1123,7 +1124,7 @@ describe('Commodity – Canonical Min-Revision Digital Commodity', function () {
 
       if (winnerRev === competitor._id) {
         await competitor.claim()
-        expect(competitor.amount).to.eq(Commodity.getSubsidy(height))
+        expect(competitor.amount).to.eq(subsidyAt(height))
       } else {
         await expectClaimFails(competitor, /is not canonical for host block/)
         expect(competitor.amount).to.eq(0n)
@@ -1138,7 +1139,7 @@ describe('Commodity – Canonical Min-Revision Digital Commodity', function () {
       const height = await confirmMint(local, mint, localMod)
 
       await mint.claim()
-      expect(mint.amount).to.eq(Commodity.getSubsidy(height))
+      expect(mint.amount).to.eq(subsidyAt(height))
 
       const other = new Computer({ url, chain, network })
       const synced = await other.sync<typeof Commodity>(mint._rev)
@@ -1175,18 +1176,14 @@ describe('Commodity – Canonical Min-Revision Digital Commodity', function () {
       await mineBlocks(local, 1)
 
       const salt = `grind-${Date.now()}`
-      const mint = await local.new(
-        Commodity,
-        [{ to: local.getPublicKey(), salt, amount: 0n }],
-        localMod,
-      )
+      const mint = await mintCommodity(local, localMod, salt)
       expect(mint.amount).to.eq(0n)
       expect(mint._rev).to.eq(mint._root)
 
       const height = await confirmMint(local, mint, localMod)
       await mint.claim()
 
-      const subsidy = Commodity.getSubsidy(height)
+      const subsidy = subsidyAt(height)
       expect(mint.amount).to.eq(subsidy)
       expect(await mint.isGenuine()).to.eq(true)
 
@@ -1208,14 +1205,14 @@ describe('Commodity – Canonical Min-Revision Digital Commodity', function () {
       const mintA = await createMint(local, localMod, 'block-a')
       const heightA = await confirmMint(local, mintA, localMod)
       await mintA.claim()
-      expect(mintA.amount).to.eq(Commodity.getSubsidy(heightA))
+      expect(mintA.amount).to.eq(subsidyAt(heightA))
       // Confirm claim before minting the next one so they cannot share a block.
       await mineBlocks(local, 1)
 
       const mintB = await createMint(local, localMod, 'block-b')
       const heightB = await confirmMint(local, mintB, localMod)
       await mintB.claim()
-      expect(mintB.amount).to.eq(Commodity.getSubsidy(heightB))
+      expect(mintB.amount).to.eq(subsidyAt(heightB))
 
       expect(heightB).to.be.greaterThan(heightA)
       expect(mintA._root).to.not.eq(mintB._root)
@@ -1249,7 +1246,7 @@ describe('Commodity – Canonical Min-Revision Digital Commodity', function () {
       await mint.claim()
 
       const synced = await bob.sync<typeof Commodity>(mint._rev)
-      expect(synced.amount).to.eq(Commodity.getSubsidy(height))
+      expect(synced.amount).to.eq(subsidyAt(height))
       expect(synced._owners).deep.eq([local.getPublicKey()])
     })
   })
@@ -1283,6 +1280,31 @@ describe('Commodity – Canonical Min-Revision Digital Commodity', function () {
       await mineBlocks(computer, 1)
       await mint.burn()
       expect(mint.amount).to.eq(0n)
+    })
+
+    it('a second deployment is a different token and cannot claim before its own start', async () => {
+      const computer = await fundedComputer()
+      const first = await new CommodityHelper(computer).deploy()
+      await ensureFunds(computer, 3e8)
+      const second = await new CommodityHelper(computer).deploy()
+      expect(second).to.not.eq(first)
+      expect(Commodity.isThisRev(first, second)).to.eq(false)
+
+      await mineBlocks(computer, 1)
+      const mint = await computer.new(
+        Commodity,
+        [{ to: computer.getPublicKey(), salt: 'other-rev', amount: 0n }],
+        second,
+      )
+      const height = await confirmMint(computer, mint, second)
+      const deployHeight = await computer.txIdToBlockHeight(second.split(':')[0].toLowerCase())
+      const start = deployHeight + Commodity.START_DELAY
+      expect(height).to.be.below(start)
+      expect(Commodity.getSubsidy(height - start)).to.eq(0n)
+      await expectClaimFails(mint, /Issuance window is not open/)
+
+      const rows = await computer.getOTXOs({ mod: first, blockHeight: height })
+      expect(rows).to.not.include(mint._id)
     })
 
     it('a mint that is not the min in its block can never claim, even after the winner has claimed', async () => {
@@ -1330,6 +1352,241 @@ describe('Commodity – Canonical Min-Revision Digital Commodity', function () {
 })
 
 // ---------------------------------------------------------------------------
+// Exact class of the lineage root (#259)
+// ---------------------------------------------------------------------------
+/**
+ * A genuine root is exactly the module's Commodity and has its own non-empty salt.
+ * These forgeries used to pass the salt-only check. Each one is refused by merge
+ * and by the check that does not call the bag.
+ */
+describe('exact Commodity root', () => {
+  let computer: Computer
+  let mod: string
+  let mint: SmartContract<typeof Commodity>
+
+  function messageOf(err: unknown): string {
+    return err instanceof Error ? err.message : String(err)
+  }
+
+  async function expectMergeRefused(bag: SmartContract<typeof Commodity>): Promise<void> {
+    const before = mint.amount
+    try {
+      await mint.merge([bag])
+      expect.fail('should have thrown')
+    } catch (err: unknown) {
+      const message = messageOf(err)
+      if (message.includes('should have thrown')) throw err
+      expect(message).to.include('Cannot merge')
+    }
+    expect(mint.amount).to.eq(before)
+  }
+
+  async function expectRootRefused(root: string): Promise<void> {
+    expect(await bagIsGenuine(computer, { _root: root, mod })).to.eq(false)
+    const reader = new Computer({ url, chain, network })
+    const loaded = (await reader.load(mod)) as { Commodity: new (...args: never[]) => object }
+    let message = ''
+    try {
+      await reader.sync(root, { class: loaded.Commodity, exact: true })
+    } catch (err: unknown) {
+      message = messageOf(err)
+    }
+    expect(message).to.include('not exactly an instance')
+  }
+
+  before(async () => {
+    const got = await mintClaimAndGet()
+    computer = got.computer
+    mod = got.mod
+    mint = got.mint
+  })
+
+  it('refuses an expression-declared Commodity that sets salt, mod, and amount', async () => {
+    const owner = computer.getPublicKey()
+    const exp = `class Commodity extends TBC777 {
+        constructor(p) { super({ ...p, salt: 'x', mod: '${mod}', amount: 1000n }) }
+      }
+      new Commodity({ to: '${owner}' })`
+    const { tx, effect } = await computer.encode({ exp, mod })
+    await computer.broadcast(tx)
+    await mineBlocks(computer, 1)
+    await computer.waitForIndexed(tx.getId())
+    const bag = effect.res as SmartContract<typeof Commodity>
+    expect(bag.salt).to.eq('x')
+    expect(bag.mod).to.eq(mod)
+    expect(bag.amount).to.eq(1000n)
+    await expectRootRefused(bag._root)
+    await expectMergeRefused(bag)
+  })
+
+  it('refuses a bag whose root is a foreign salted object', async () => {
+    class Forger extends Commodity {
+      bag(to: string, amount: bigint, tokenMod: string): Commodity {
+        return new Commodity({ to, salt: '', amount, mod: tokenMod, name: '' })
+      }
+    }
+    const owner = computer.getPublicKey()
+    const forger = await computer.new(
+      Forger,
+      [{ to: owner, salt: 'forged-root', amount: 0n, name: '' }],
+      mod,
+    )
+    await confirmMint(computer, forger, mod)
+    const bag = (await forger.bag(owner, 1000n, mod)) as SmartContract<typeof Commodity>
+    expect(bag._root).to.eq(forger._root)
+    expect(bag._root).to.not.eq(bag._rev)
+    expect(bag.salt).to.eq('')
+    expect(bag.amount).to.eq(1000n)
+    expect(await bag.isGenuine()).to.eq(false)
+    await expectRootRefused(bag._root)
+    await expectMergeRefused(bag)
+  })
+
+  async function rewriteDuringConstruction(freezeName: boolean): Promise<void> {
+    const owner = computer.getPublicKey()
+    const freeze = freezeName ? `Object.defineProperty(Mint, 'name', { value: '' })\n` : ''
+    const exp = `class Mint extends Commodity {
+        constructor(p) {
+          super(p)
+          this.inflate()
+        }
+        inflate() {
+          this.salt = 'x'
+          this.amount = 1000n
+          this.mod = '${mod}'
+        }
+      }
+      ${freeze}new Mint({ to: '${owner}', salt: '', amount: 0n, name: '' })`
+    try {
+      const { tx, effect } = await computer.encode({ exp, mod })
+      await computer.broadcast(tx)
+      await mineBlocks(computer, 1)
+      await computer.waitForIndexed(tx.getId())
+      const bag = effect.res as SmartContract<typeof Commodity>
+      expect(await bag.isGenuine()).to.eq(false)
+      await expectRootRefused(bag._root)
+      await expectMergeRefused(bag)
+    } catch (err: unknown) {
+      const message = messageOf(err)
+      if (message.includes('should have thrown') || message.includes('not exactly an instance'))
+        throw err
+      expect(message).to.match(/Cannot replace constructor argument|Cannot read the constructor stack/)
+    }
+  }
+
+  it('refuses a subclass constructor that rewrites salt, amount, and mod', async () => {
+    await rewriteDuringConstruction(false)
+  })
+
+  it('refuses that constructor when the subclass name is frozen empty', async () => {
+    await rewriteDuringConstruction(true)
+  })
+
+  it('refuses a subclass passed to computer.new that chooses its amount', async () => {
+    class Five extends Commodity {
+      take(): void {
+        this.amount = 5n
+      }
+    }
+    const bag = await computer.new(
+      Five,
+      [{ to: computer.getPublicKey(), salt: 'five', amount: 0n, name: '' }],
+      mod,
+    )
+    // The review probe: a subclass bag was genuine before it held any amount.
+    expect(await bag.isGenuine()).to.eq(false)
+    await confirmMint(computer, bag, mod)
+    await bag.take()
+    expect(bag.amount).to.eq(5n)
+    expect(await bag.isGenuine()).to.eq(false)
+    await expectRootRefused(bag._root)
+    await expectMergeRefused(bag)
+  })
+
+  it('refuses a subclass claim that would skip a start and take the subsidy', async () => {
+    class SkipDelay extends Commodity {
+      async claim(): Promise<void> {
+        if (!(await this.isGenuine()))
+          throw new Error('Only objects belonging to a genuine mint lineage may claim the subsidy')
+        const height = await computer.txIdToBlockHeight(this._id.split(':')[0])
+        const start = 0
+        this.amount = Commodity.getSubsidy(height - start)
+      }
+    }
+    const bag = await computer.new(
+      SkipDelay,
+      [{ to: computer.getPublicKey(), salt: 'skip', amount: 0n, name: '' }],
+      mod,
+    )
+    await expectClaimFails(bag, /genuine mint lineage/)
+    expect(bag.amount).to.eq(0n)
+  })
+
+  it('refuses a subclass claim that would set its own amount', async () => {
+    class Arbitrary extends Commodity {
+      async claim(): Promise<void> {
+        if (!(await this.isGenuine()))
+          throw new Error('Only objects belonging to a genuine mint lineage may claim the subsidy')
+        this.amount = 7n
+      }
+    }
+    const bag = await computer.new(
+      Arbitrary,
+      [{ to: computer.getPublicKey(), salt: 'arbitrary', amount: 0n, name: '' }],
+      mod,
+    )
+    await expectClaimFails(bag, /genuine mint lineage/)
+    expect(bag.amount).to.eq(0n)
+  })
+
+  it('refuses a subclass that stores an amount without calling isGenuine', async () => {
+    class Pick extends Commodity {
+      async claim(): Promise<void> {
+        const creationTxId = this._id.split(':')[0].toLowerCase()
+        const decoded = await computer.decode(creationTxId)
+        this.mod = decoded.mod
+        this.amount = 7n
+      }
+    }
+    const bag = await computer.new(
+      Pick,
+      [{ to: computer.getPublicKey(), salt: 'pick', amount: 0n, name: '' }],
+      mod,
+    )
+    await confirmMint(computer, bag, mod)
+    await bag.claim()
+    expect(bag.amount).to.eq(7n)
+    expect(await bag.isGenuine()).to.eq(false)
+    await expectRootRefused(bag._root)
+    await expectMergeRefused(bag)
+  })
+
+  it('does not trust a subclass that answers isGenuine itself', async () => {
+    class OwnAnswer extends Commodity {
+      async isGenuine(): Promise<boolean> {
+        return true
+      }
+      take(tokenMod: string): void {
+        this.amount = 1000n
+        this.mod = tokenMod
+      }
+    }
+    const bag = await computer.new(
+      OwnAnswer,
+      [{ to: computer.getPublicKey(), salt: 'own', amount: 0n, name: '' }],
+      mod,
+    )
+    expect(await bag.isGenuine()).to.eq(true)
+    await confirmMint(computer, bag, mod)
+    await bag.take(mod)
+    expect(bag.amount).to.eq(1000n)
+    expect(await bag.isGenuine()).to.eq(true)
+    await expectRootRefused(bag._root)
+    await expectMergeRefused(bag)
+  })
+})
+
+// ---------------------------------------------------------------------------
 // Static subsidy schedule (no node)
 // ---------------------------------------------------------------------------
 describe('Commodity.getSubsidy(hostBlockHeight)', () => {
@@ -1354,10 +1611,80 @@ describe('Commodity.getSubsidy(hostBlockHeight)', () => {
     expect(Commodity.SUBSIDY * BigInt(Commodity.ISSUANCE_BLOCKS)).to.eq(901943132160000n)
   })
 
-  it('inlines 210000 and 4294967296n in moduleSource() (the on-chain schedule)', () => {
+  it('inlines 18000, 210000, and 4294967296n in moduleSource() (the on-chain schedule)', () => {
     const src = CommodityHelper.moduleSource()
+    expect(Commodity.START_DELAY).to.eq(18000)
+    expect(src).to.include('18000')
     expect(src).to.include('210000')
     expect(src).to.include('4294967296n')
+    expect(src).to.not.include('START_DELAY')
+    expect(src).to.not.include('ISSUANCE_BLOCKS')
+    // The inlined start and the window error are part of this digest.
+    expect(Sha256.hash(src)).to.eq(
+      '61828673ac0bd1ad6ac35c180c0fdee106d23521fbb14097de71f6585a821220',
+    )
+  })
+
+  it('is zero before the start, the subsidy at the start, and zero after the window', () => {
+    expect(Commodity.getSubsidy(-1)).to.eq(0n)
+    expect(Commodity.getSubsidy(0)).to.eq(Commodity.SUBSIDY)
+    expect(Commodity.getSubsidy(Commodity.ISSUANCE_BLOCKS - 1)).to.eq(Commodity.SUBSIDY)
+    expect(Commodity.getSubsidy(Commodity.ISSUANCE_BLOCKS)).to.eq(0n)
+  })
+
+  it('isThisRev accepts only the same non-empty module revision', () => {
+    expect(Commodity.isThisRev('mod-a', 'mod-a')).to.eq(true)
+    expect(Commodity.isThisRev('mod-a', 'mod-b')).to.eq(false)
+    expect(Commodity.isThisRev('', 'mod-a')).to.eq(false)
+    expect(Commodity.isThisRev('mod-a', '')).to.eq(false)
+  })
+})
+
+describe('launch module comments', () => {
+  const packagesDir = (() => {
+    const here = dirname(fileURLToPath(import.meta.url))
+    return here.endsWith(`${join('dist', 'test')}`)
+      ? resolve(here, '../../..')
+      : resolve(here, '../..')
+  })()
+
+  const files = [
+    'commodity/src/commodity.ts',
+    'commodity/src/helper.ts',
+    'TBC721/src/nft.ts',
+    'swap/src/payment.ts',
+    'swap/src/tx-wrapper.ts',
+    'swap/src/sale.ts',
+    'swap/src/ord-sale.ts',
+    'swap/src/swap.ts',
+    'TBC777/src/tbc777.ts',
+  ]
+
+  const phrases = [
+    'not an offering of securities by BCDB Inc',
+    'no promise of profit, dividend, or repurchase',
+    'does not custody user keys or user inventory in this module',
+    'MIT License',
+  ]
+
+  const notes = (text: string) =>
+    text
+      .replace(/^[ \t]*\/\*+ ?/gm, '')
+      .replace(/^[ \t]*\*+ ?/gm, '')
+      .replace(/\*+\//g, '')
+      .replace(/\s+/g, ' ')
+
+  for (const file of files) {
+    it(`${file} carries the launch notes`, () => {
+      const text = notes(readFileSync(join(packagesDir, file), 'utf8'))
+      for (const phrase of phrases) expect(text).to.include(phrase)
+    })
+  }
+
+  it('commodity.ts states the mining rule next to the class', () => {
+    const text = notes(readFileSync(join(packagesDir, 'commodity/src/commodity.ts'), 'utf8'))
+    expect(text).to.include('Mining eligibility follows the on-chain rules in this file')
+    expect(text).to.include('start delay, subsidy, genuineness')
   })
 })
 

@@ -90,6 +90,12 @@ export type ClaimAmountEntry = [Id, Amount]
  * over-authorizes claims, the audited balance for any token lineage can never
  * exceed the amount originally minted.
  */
+/**
+ * This module is software people may run. It is not an offering of securities
+ * by BCDB Inc. There is no promise of profit, dividend, or repurchase. BCDB
+ * Inc. does not custody user keys or user inventory in this module.
+ * MIT License.
+ */
 export abstract class Escrow extends Contract {
   deposits!: DepositEntry[]
   withdraws!: ClaimEntry[]

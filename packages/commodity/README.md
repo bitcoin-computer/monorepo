@@ -65,8 +65,10 @@ is negligible once the Commodity has utility.
 - Canonical min-revision selection with zero candidate materialisation.
 - Genuine-mint lineage enforced by the framework’s immutable `_root`.
 - Flat subsidy of `4294967296` units (`2^32`) per host block for `210000`
-  blocks (~364.6 days on Litecoin, the reference host), then zero. Total if
-  every block is claimed: `901943132160000` units.
+  blocks counted from the module start, then zero. The start is `18000` blocks
+  after the module deployment (~31 days on Litecoin, then ~364.6 days of
+  subsidy). Total if every block in the window is claimed: `901943132160000`
+  units.
 - Claimed Commodities remain ordinary fungible objects (transfer, split, burn).
 - Inherits the full escrow-capable machinery of TBC777 (programmable deposits,
   audited withdrawals, no-inflation invariant).
@@ -147,6 +149,9 @@ export class Commodity extends TBC777 {
    */
   async claim(): Promise<void>
 
+  /** Off-chain convenience; must match the inlined 18000 in claim. */
+  static START_DELAY = 18000
+
   /** Off-chain convenience; must match the inlined cutoff in getSubsidy. */
   static ISSUANCE_BLOCKS = 210000
 
@@ -154,10 +159,10 @@ export class Commodity extends TBC777 {
   static SUBSIDY = 4294967296n
 
   /**
-   * Flat 4294967296n units per host block for heights in [0, 210000).
-   * 0n outside that window. Literals are inlined (the on-chain schedule).
+   * Flat 4294967296n units per block for heights in [0, 210000) counted from
+   * the module start. 0n before the start and after the window.
    */
-  static getSubsidy(hostBlockHeight: number): bigint
+  static getSubsidy(heightFromStart: number): bigint
 }
 
 export const config = {
@@ -194,32 +199,34 @@ confirmations before calling `claim()` (analogous to coinbase maturity).
 ## Subsidy Schedule
 
 ```typescript
+static START_DELAY = 18000
 static ISSUANCE_BLOCKS = 210000
 static SUBSIDY = 4294967296n
 
-static getSubsidy(hostBlockHeight: number): bigint {
-  // Inlined, no numeric separators: Class.toString() / moduleSource() grep.
-  // Do not read Commodity.ISSUANCE_BLOCKS / SUBSIDY from here.
-  if (hostBlockHeight < 0) return 0n
-  if (hostBlockHeight >= 210000) return 0n
+static getSubsidy(heightFromStart: number): bigint {
+  // Inlined, no numeric separators. Do not read the statics from here.
+  if (heightFromStart < 0) return 0n
+  if (heightFromStart >= 210000) return 0n
   return 4294967296n
 }
 ```
 
-Units are the host chain’s base unit (satoshis / litoshis / …).
+`claim()` sets `start` to the deployment block height plus `18000` and passes
+`blockHeight - start`. Units are the host chain’s base unit.
 
-The window is calibrated to Litecoin (`config.DEFAULT_CHAIN`, ~2.5 min blocks):
-`210000 × 150 s = 364.58` days. After the cutoff `getSubsidy` is `0n` and
-`claim()` throws `Issuance window closed`.
+On Litecoin (`config.DEFAULT_CHAIN`, ~2.5 min blocks) the delay is about 31
+days and the window is `210000 × 150 s = 364.58` days. Outside that window
+`getSubsidy` is `0n` and `claim()` throws `Issuance window is not open`.
 
 If every host block in the window is claimed, total supply is
 `210000 × 4294967296 = 901943132160000` units (~9.02 million coins at `1e8`).
 A successful claim is one `2^32` bag.
 
-On-chain source of truth is the inlined literals inside `getSubsidy` (they are
-what `CommodityHelper.moduleSource()` / `Class.toString()` deploy). The static
-fields are off-chain conveniences for UI and tests; they do not appear in the
-deployed class body. Edit both in the same change. This package ships one
+On-chain source of truth is the inlined literals inside `claim` (`18000`) and
+`getSubsidy` (`210000`, `4294967296n`). They are what
+`CommodityHelper.moduleSource()` / `Class.toString()` deploy. The static fields
+are off-chain conveniences for UI and tests; they do not appear in the deployed
+class body. Edit both in the same change. This package ships one
 Litecoin-calibrated module; a Bitcoin-calibrated window would be a later
 deploy of edited source, not a second module in this package.
 
@@ -283,7 +290,7 @@ const mint = await helper.mint(computer.getPublicKey(), salt)
 
 // After confirmation, claim while still at the creation revision
 await mint.claim()
-console.log(mint.amount === Commodity.getSubsidy(/* block height of mint */))
+console.log(mint.amount === Commodity.getSubsidy(/* block height minus module start */))
 
 // The claimed Commodity can now be transferred or split normally
 const recipient = '…' // public key
