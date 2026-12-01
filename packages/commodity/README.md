@@ -216,7 +216,7 @@ static getSubsidy(heightFromStart: number): bigint {
 
 On Litecoin (`config.DEFAULT_CHAIN`, ~2.5 min blocks) the delay is about 31
 days and the window is `210000 × 150 s = 364.58` days. Outside that window
-`getSubsidy` is `0n` and `claim()` throws `Issuance window closed`.
+`getSubsidy` is `0n` and `claim()` throws `Issuance window is not open`.
 
 If every host block in the window is claimed, total supply is
 `210000 × 4294967296 = 901943132160000` units (~9.02 million coins at `1e8`).

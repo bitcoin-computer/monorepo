@@ -12,6 +12,7 @@
  * smallest new object of this revision in that block. The subsidy window is
  * counted from the module start, which is 18000 blocks after deployment.
  * Only a mint still at its creation revision can claim. A transfer cannot.
+ * A genuine mint is exactly this module's Commodity and has its own non-empty salt.
  */
 
 import type { TBC20 } from '@bitcoin-computer/TBC20'
@@ -65,8 +66,10 @@ export const config = {
  * Heights are counted from the module start. Mining eligibility follows the
  * on-chain rules in this file.
  *
- * Extends TBC777. A deployed module exports TBC20, EscrowAuditor, TBC777, and
- * Commodity.
+ * A genuine root is exactly this module's Commodity and has its own non-empty
+ * salt. A child inherits `_root`. `mod` is stamped by `claim()` and exposed as
+ * `root`. Extends TBC777. A deployed module exports TBC20, EscrowAuditor,
+ * TBC777, and Commodity.
  */
 export class Commodity extends TBC777 {
   amount!: bigint
@@ -76,10 +79,9 @@ export class Commodity extends TBC777 {
    * the resulting mint obtains a competitively small creation revision. Stored
    * for transparency; never cryptographically checked.
    *
-   * Only objects created with a non-empty salt are genuine mints for the
-   * purpose of isGenuine() / lineage authenticity. Transfers and splits
-   * deliberately pass the empty string so that only original mint roots
-   * authenticate a lineage.
+   * A genuine mint root is exactly this module's Commodity and was created with
+   * a non-empty salt. Transfers and splits deliberately pass the empty string
+   * so that only original mint roots authenticate a lineage.
    */
   salt!: string
 
@@ -157,18 +159,40 @@ export class Commodity extends TBC777 {
   }
 
   /**
-   * Returns true iff this object is a legitimate descendant of a genuine mint.
-   * Walks to the immutable _root and reads that object's own salt. Only a
-   * non-empty own value is genuine. Because the framework forces every child
-   * to inherit its parent's _root, this single check authenticates the lineage.
+   * True when `rev` was built by exactly this module's Commodity and that
+   * object's own salt is non-empty. A subclass does not count.
    *
-   * Syncs only the short root mint; never called on the candidate list inside
-   * claim().
+   * An unconfirmed root is the object in hand. Syncing it would invalidate.
+   * Its prototype is this load's Commodity exactly when the exact check would
+   * pass. A confirmed root is read with `computer.sync(..., { exact: true })`.
    */
-  async isGenuine(): Promise<boolean> {
-    const root = this._root === this._rev ? this : await computer.sync<typeof Commodity>(this._root)
+  private async lineageOk(rev: string, inHand?: object): Promise<boolean> {
+    let root: object
+    if (inHand !== undefined && (inHand as { _rev?: string })._rev === rev) {
+      if (Reflect.getPrototypeOf(inHand) !== Commodity.prototype) return false
+      root = inHand
+    } else {
+      try {
+        root = (await computer.sync(rev, { class: Commodity, exact: true })) as object
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err)
+        if (message.includes('not exactly an instance') || message.includes('not an instance of'))
+          return false
+        throw err
+      }
+    }
     const desc = Object.getOwnPropertyDescriptor(root, 'salt')
     return !!desc && 'value' in desc && !!desc.value
+  }
+
+  /**
+   * Returns true iff this object descends from a genuine mint. The immutable
+   * `_root` is exactly this module's Commodity and carries a non-empty own salt.
+   * Every child inherits its parent's `_root`, so this one check authenticates
+   * the lineage. Syncs only that short root.
+   */
+  async isGenuine(): Promise<boolean> {
+    return this.lineageOk(this._root, this._root === this._rev ? this : undefined)
   }
 
   /**
@@ -195,17 +219,16 @@ export class Commodity extends TBC777 {
   }
 
   /**
-   * Same module (non-empty `mod`, stamped by claim) and both genuine.
-   * The other root counts only when its own salt value is non-empty. A getter
-   * answers if that own value is missing, so the check reads the descriptor.
+   * Same module (non-empty `mod`, stamped by claim) and both roots exactly
+   * this module's Commodity, each with its own non-empty salt. Reads the
+   * salt descriptor, so a getter cannot supply it. Does not call the other bag.
    */
   protected async isFungibleWith(other: TBC20): Promise<boolean> {
     const o = other as Commodity
     if (!Commodity.isThisRev(this.mod, o.mod)) return false
-    if (!(await this.isGenuine())) return false
-    const root = o._root === o._rev ? o : await computer.sync<typeof Commodity>(o._root)
-    const desc = Object.getOwnPropertyDescriptor(root, 'salt')
-    return !!desc && 'value' in desc && !!desc.value
+    if (!(await this.lineageOk(this._root, this._root === this._rev ? this : undefined)))
+      return false
+    return this.lineageOk(o._root, o._root === o._rev ? o : undefined)
   }
 
   async isEqualTo(other: TBC777): Promise<boolean> {
@@ -240,8 +263,8 @@ export class Commodity extends TBC777 {
    * 6. That revision is the winner.
    * 7. If it equals this object’s _id, credit getSubsidy(blockHeight - start).
    *    start is the deployment height plus 18000. Subsidy 0n throws.
-   * 8. Confirm lineage authenticity with the cheap isGenuine() check (only the
-   *    short root is synced).
+   * 8. Confirm the root is exactly this module's Commodity and its own salt is
+   *    non-empty (only the short root is synced).
    *
    * Because getOTXOs / decode / txIdToBlockHeight are pure functions of the
    * immutable host-chain state, every honest validator reaches the identical
@@ -260,9 +283,8 @@ export class Commodity extends TBC777 {
    * the absolute minimum. Host miners also have a strong interest in including
    * a genuine winning mint.
    *
-   * Note: host miners enjoy an inclusion advantage for new mint creations (see
-   * file header). Ordinary transfers have no MEV surface with respect to the
-   * subsidy.
+   * Host miners choose which mint creations a block includes. Ordinary
+   * transfers have no MEV surface with respect to the subsidy.
    */
   async claim() {
     // Must be called on the mint creation revision itself (_rev === _root).
@@ -296,9 +318,9 @@ export class Commodity extends TBC777 {
     if (this._id !== winnerRev)
       throw new Error(`Object ${this._id} is not canonical for host block ${blockHeight}. `)
 
-    // Cheap lineage check (only the short root mint is ever synced). Prevents a
-    // fake root (empty salt) from successfully claiming even if it happens to
-    // hold the min revision.
+    // The root must be exactly this module's Commodity, with its own non-empty
+    // salt. A subclass, or an empty salt, cannot claim even if it holds the
+    // min revision. Only the short root is synced.
     if (!(await this.isGenuine()))
       throw new Error('Only objects belonging to a genuine mint lineage may claim the subsidy')
 
@@ -307,7 +329,7 @@ export class Commodity extends TBC777 {
     const start = deployHeight + 18000
     this.mod = mod
     const subsidy = Commodity.getSubsidy(blockHeight - start)
-    if (subsidy === 0n) throw new Error('Issuance window closed')
+    if (subsidy === 0n) throw new Error('Issuance window is not open')
     this.amount = subsidy
   }
 
