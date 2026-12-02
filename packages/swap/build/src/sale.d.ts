@@ -14,6 +14,7 @@ export declare class SaleHelper {
     isSaleTx(tx: TransactionType): Promise<boolean>;
     checkSaleTx(tx: TransactionType, opts?: {
         objectRev?: string;
+        mock?: PaymentMock;
     }): Promise<bigint>;
     static finalizeSaleTx(tx: TransactionType, payment: {
         _rev: string;

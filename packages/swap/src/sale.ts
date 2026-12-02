@@ -2,6 +2,7 @@ import { Buffer } from 'buffer'
 import { Transaction } from '@bitcoin-computer/lib'
 import type { Transaction as TransactionType } from '@bitcoin-computer/lib'
 import { Payment, PaymentMock } from './payment.js'
+import { assertSameAsBuilt } from './utils/same-as-built.js'
 import { Contract } from '@bitcoin-computer/lib'
 
 const sighashType = Transaction.SIGHASH_SINGLE | Transaction.SIGHASH_ANYONECANPAY
@@ -55,23 +56,40 @@ export class SaleHelper {
    * Checks a sale before the buyer pays for it and returns its price. With `objectRev`, the
    * sale must move exactly that revision.
    */
-  async checkSaleTx(tx: TransactionType, opts: { objectRev?: string } = {}): Promise<bigint> {
+  async checkSaleTx(
+    tx: TransactionType,
+    opts: { objectRev?: string; mock?: PaymentMock } = {},
+  ): Promise<bigint> {
     const { exp, env, mod } = await this.computer.decode(tx)
     if (exp !== 'Sale.exec(o, p)') throw new Error('Unexpected expression')
     if (mod !== this.mod) throw new Error('Unexpected module specifier')
     if (opts.objectRev !== undefined && env.o !== opts.objectRev)
       throw new Error('Unexpected object')
 
-    // As this is a mock for checking saleTx, it can be with any public key
-    const p = new PaymentMock(tx.outs[0].value)
+    // As this is a mock for checking saleTx, it can be with any public key. A sale built with
+    // another kind of mock is checked with that kind, given in `opts.mock`.
+    const p = opts.mock ?? new PaymentMock(tx.outs[0].value)
     env.p = p._rev
     const mocks = { p }
     const fund = false
     const sign = false
-    const { effect } = await this.computer.encode({ exp, env, mod, mocks, fund, sign, sighashType })
+    const { tx: expected, effect } = await this.computer.encode({
+      exp,
+      env,
+      mod,
+      mocks,
+      fund,
+      sign,
+      sighashType,
+    })
 
     if (effect.res === undefined) throw new Error('Unexpected result')
     if (Object.keys(effect.env).toString() !== 'o,p') throw new Error('Unexpected environment')
+
+    // The maker signs input 0 and output 0 only, so the rest can change after signing, and the
+    // buyer's wallet pays for every output. Compare with the sale just built. Input 1 is the
+    // payment, which the buyer sets, and so is output 1's script.
+    assertSameAsBuilt(tx, expected, { otherPartyInputs: [1] })
     return tx.outs[0].value
   }
 
