@@ -66,6 +66,25 @@ async function waitForBalance(
   }
 }
 
+// A bag of its own lineage whose class returns `root` from a field. With `mod`, the class
+// extends the module's TBC20 and the transaction carries the module specifier.
+async function bagReportingRoot(
+  computer: Computer,
+  root: string,
+  amount: bigint,
+  mod?: string,
+): Promise<SmartContract<typeof TBC20>> {
+  const exp = `${mod ? '' : TBC20}
+    class NamedRoot extends TBC20 {
+      get root() { return this.namedRoot }
+    }
+    new NamedRoot({ to: '${computer.getPublicKey()}', amount: ${amount}n, name: 'B', namedRoot: '${root}' })`
+  const { tx, effect } = await computer.encode({ exp, mod })
+  await computer.broadcast(tx)
+  await computer.waitForIndexed(tx.getId())
+  return effect.res as SmartContract<typeof TBC20>
+}
+
 describe('TBC20', () => {
   it('exports Token / TokenHelper as aliases', () => {
     expect(Token).to.eq(TBC20)
@@ -375,6 +394,153 @@ describe('TBC20Helper', () => {
       } catch (err) {
         expect(err.message).to.eq('Could not send entire amount')
       }
+    })
+  })
+
+  describe('a token is identified by its _root', () => {
+    it('balanceOf does not count a bag whose class reports the root', async () => {
+      const computer = await fundedComputer()
+      const tokenHelper = new TBC20Helper(computer)
+      const publicKey = computer.getPublicKey()
+      const root = await tokenHelper.mint(publicKey, 200n, 'test', 'TST')
+      await computer.waitForIndexed(root)
+
+      const other = await bagReportingRoot(computer, root, 50n)
+      expect(other.root).to.eq(root)
+      expect(other._root).to.not.eq(root)
+
+      expect(await tokenHelper.balanceOf(publicKey, root)).to.eq(200n)
+    })
+
+    it('balanceOf does not count a bag created with a root field', async () => {
+      const computer = await fundedComputer()
+      const tokenHelper = new TBC20Helper(computer)
+      const publicKey = computer.getPublicKey()
+      const root = await tokenHelper.mint(publicKey, 200n, 'test', 'TST')
+      await computer.waitForIndexed(root)
+
+      const other = await computer.new(TBC20, [{ to: publicKey, amount: 50n, name: 'B', root }])
+      await computer.waitForIndexed(other._rev)
+      expect(other.root).to.eq(root)
+      expect(other._root).to.not.eq(root)
+
+      expect(await tokenHelper.balanceOf(publicKey, root)).to.eq(200n)
+    })
+
+    it('transfer does not spend bags of another lineage', async () => {
+      const computer = await fundedComputer(4)
+      const receiver2 = new Computer({ url, chain, network })
+      const tokenHelper = new TBC20Helper(computer)
+      const publicKey = computer.getPublicKey()
+      const root = await tokenHelper.mint(publicKey, 100n, 'test', 'TST')
+      await computer.waitForIndexed(root)
+      const byClass = await bagReportingRoot(computer, root, 50n)
+      const byField = await computer.new(TBC20, [{ to: publicKey, amount: 50n, name: 'B', root }])
+      await computer.waitForIndexed(byField._rev)
+
+      // The lineage holds 100, so 150 cannot be sent from it.
+      try {
+        await tokenHelper.transfer(receiver2.getPublicKey(), 150n, root)
+        expect.fail('should have thrown')
+      } catch (err) {
+        expect(err.message).to.eq('Could not send entire amount')
+      }
+      expect(await computer.isUnspent(byClass._rev)).to.eq(true)
+      expect(await computer.isUnspent(byField._rev)).to.eq(true)
+    })
+
+    it('balanceOf counts every bag of the lineage after splits', async () => {
+      const computer = await fundedComputer(4)
+      const tokenHelper = new TBC20Helper(computer)
+      const publicKey = computer.getPublicKey()
+      const root = await tokenHelper.mint(publicKey, 200n, 'test', 'TST')
+      await computer.waitForIndexed(root)
+      const token = await computer.sync<typeof TBC20>(root)
+      const a = await token.transfer(publicKey, 30n)
+      const b = await token.transfer(publicKey, 20n)
+      await computer.waitForIndexed(b._rev)
+      expect(a._root).to.eq(root)
+      expect(b._root).to.eq(root)
+
+      await waitForBalance(tokenHelper, publicKey, root, 200n)
+      expect(await tokenHelper.balanceOf(publicKey, root)).to.eq(200n)
+    })
+
+    it('balanceOf keeps two lineages apart', async () => {
+      const computer = await fundedComputer()
+      const tokenHelper = new TBC20Helper(computer)
+      const publicKey = computer.getPublicKey()
+      const rootA = await tokenHelper.mint(publicKey, 100n, 'A', 'AAA')
+      const rootB = await tokenHelper.mint(publicKey, 40n, 'B', 'BBB')
+      await computer.waitForIndexed(rootB)
+
+      expect(await tokenHelper.balanceOf(publicKey, rootA)).to.eq(100n)
+      expect(await tokenHelper.balanceOf(publicKey, rootB)).to.eq(40n)
+    })
+
+    it('transfer spends several bags of the lineage', async () => {
+      const computer = await fundedComputer(4)
+      const receiver2 = new Computer({ url, chain, network })
+      const tokenHelper = new TBC20Helper(computer)
+      const publicKey = computer.getPublicKey()
+      const root = await tokenHelper.mint(publicKey, 100n, 'test', 'TST')
+      await computer.waitForIndexed(root)
+      const token = await computer.sync<typeof TBC20>(root)
+      const split = await token.transfer(publicKey, 40n)
+      await computer.waitForIndexed(split._rev)
+
+      await tokenHelper.transfer(receiver2.getPublicKey(), 90n, root)
+
+      await waitForBalance(tokenHelper, publicKey, root, 10n)
+      expect(await tokenHelper.balanceOf(publicKey, root)).to.eq(10n)
+      await waitForBalance(tokenHelper, receiver2.getPublicKey(), root, 90n)
+      expect(await tokenHelper.balanceOf(receiver2.getPublicKey(), root)).to.eq(90n)
+    })
+
+    describe('with a deployed module', () => {
+      let computer: Computer
+      let tokenHelper: TBC20Helper
+
+      before(async () => {
+        computer = await fundedComputer(4)
+        // The test build keeps comments, and some hold characters of more than one byte. The
+        // deploy splits the source by characters into 520-long pieces, so such a piece can be
+        // too large for the node. The release build has no comments. Deploy an ASCII copy.
+        const source = `export ${TBC20}`.replace(/[^\x20-\x7e\n]/g, '-')
+        tokenHelper = new TBC20Helper(computer, await computer.deploy(source))
+      })
+
+      it('balanceOf does not count a bag of another class under the module', async () => {
+        const publicKey = computer.getPublicKey()
+        const root = await tokenHelper.mint(publicKey, 200n, 'test', 'TST')
+        await computer.waitForIndexed(root)
+
+        const other = await bagReportingRoot(computer, root, 50n, tokenHelper.mod)
+        expect(other.root).to.eq(root)
+        expect(other._root).to.not.eq(root)
+        const underModule = await computer.getOUTXOs({ publicKey, mod: tokenHelper.mod })
+        expect(underModule).to.include(other._rev)
+
+        expect(await tokenHelper.balanceOf(publicKey, root)).to.eq(200n)
+      })
+
+      it('balanceOf and transfer work for a token of the module', async () => {
+        const receiver2 = new Computer({ url, chain, network })
+        const publicKey = computer.getPublicKey()
+        const root = await tokenHelper.mint(publicKey, 70n, 'test', 'TST')
+        await computer.waitForIndexed(root)
+        expect(await tokenHelper.balanceOf(publicKey, root)).to.eq(70n)
+
+        await tokenHelper.transfer(receiver2.getPublicKey(), 70n, root)
+
+        await waitForBalance(tokenHelper, publicKey, root, 0n)
+        expect(await tokenHelper.balanceOf(publicKey, root)).to.eq(0n)
+        // The receiver's bag is made by a method call. Such a bag is not listed under the
+        // module filter, so the receiver is read without it.
+        const anyModule = new TBC20Helper(receiver2)
+        await waitForBalance(anyModule, receiver2.getPublicKey(), root, 70n)
+        expect(await anyModule.balanceOf(receiver2.getPublicKey(), root)).to.eq(70n)
+      })
     })
   })
 })

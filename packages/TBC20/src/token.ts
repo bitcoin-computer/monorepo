@@ -172,9 +172,9 @@ export class TBC20Helper implements ITBC20 {
     const bags = await Promise.all(
       revs.map(async (rev: string) => this.computer.sync<typeof TBC20>(rev)),
     )
-    return bags.flatMap((bag: SmartContract<typeof TBC20> & { root: string }) =>
-      bag.root === root ? [bag] : [],
-    )
+    // `_root` is set by the library. `root` is a getter a class can define, or a field a
+    // constructor can set, so it can name a lineage the bag does not belong to.
+    return bags.filter((bag) => bag._root === root)
   }
 
   async balanceOf(publicKey: string, root: string): Promise<bigint> {
