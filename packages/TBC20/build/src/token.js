@@ -81,6 +81,9 @@ export class TBC20Helper {
     async transfer(to, amount, root) {
         const owner = this.computer.getPublicKey();
         const bags = await this.getBags(owner, root);
+        const total = bags.reduce((sum, bag) => sum + bag.amount, 0n);
+        if (total < amount)
+            throw new Error('Could not send entire amount');
         const results = [];
         while (amount > 0 && bags.length > 0) {
             const [bag] = bags.splice(0, 1);

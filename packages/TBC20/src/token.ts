@@ -186,6 +186,9 @@ export class TBC20Helper implements ITBC20 {
   async transfer(to: string, amount: bigint, root: string): Promise<void> {
     const owner = this.computer.getPublicKey()
     const bags = await this.getBags(owner, root)
+    // Check before moving anything: each bag's transfer is its own transaction.
+    const total = bags.reduce((sum, bag) => sum + bag.amount, 0n)
+    if (total < amount) throw new Error('Could not send entire amount')
     const results = []
     while (amount > 0 && bags.length > 0) {
       const [bag] = bags.splice(0, 1)

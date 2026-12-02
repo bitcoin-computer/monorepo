@@ -395,6 +395,48 @@ describe('TBC20Helper', () => {
         expect(err.message).to.eq('Could not send entire amount')
       }
     })
+
+    it('Should move nothing when the balance is too small', async () => {
+      const computer = await fundedComputer()
+      const receiver2 = new Computer({ url, chain, network })
+      const tokenHelper = new TBC20Helper(computer)
+      const publicKey = computer.getPublicKey()
+      const root = await tokenHelper.mint(publicKey, 200n, 'test', 'TST')
+      await computer.waitForIndexed(root)
+
+      try {
+        await tokenHelper.transfer(receiver2.getPublicKey(), 201n, root)
+        expect.fail('should have thrown')
+      } catch (err) {
+        expect(err.message).to.eq('Could not send entire amount')
+      }
+      expect(await computer.isUnspent(root)).to.eq(true)
+      expect(await tokenHelper.balanceOf(publicKey, root)).to.eq(200n)
+      const receiverHelper = new TBC20Helper(receiver2)
+      expect(await receiverHelper.balanceOf(receiver2.getPublicKey(), root)).to.eq(0n)
+    })
+
+    it('Should move nothing when several bags together are too few', async () => {
+      const computer = await fundedComputer(4)
+      const receiver2 = new Computer({ url, chain, network })
+      const tokenHelper = new TBC20Helper(computer)
+      const publicKey = computer.getPublicKey()
+      const root = await tokenHelper.mint(publicKey, 100n, 'test', 'TST')
+      await computer.waitForIndexed(root)
+      const token = await computer.sync<typeof TBC20>(root)
+      const split = await token.transfer(publicKey, 40n)
+      await computer.waitForIndexed(split._rev)
+
+      try {
+        await tokenHelper.transfer(receiver2.getPublicKey(), 101n, root)
+        expect.fail('should have thrown')
+      } catch (err) {
+        expect(err.message).to.eq('Could not send entire amount')
+      }
+      expect(await computer.isUnspent(token._rev)).to.eq(true)
+      expect(await computer.isUnspent(split._rev)).to.eq(true)
+      expect(await tokenHelper.balanceOf(publicKey, root)).to.eq(100n)
+    })
   })
 
   describe('a token is identified by its _root', () => {
