@@ -282,3 +282,168 @@ describe('Sale', () => {
     })
   })
 })
+
+describe('checkSaleTx with the revision of the object for sale', () => {
+  const nftPrice = BigInt(1e8)
+  const seller = new Computer({ url, chain, network })
+  const saleHelper = new SaleHelper(seller)
+
+  before(async () => {
+    const { txId } = await seller.faucet(3e8)
+    await seller.waitForIndexed(txId)
+    await saleHelper.deploy()
+  })
+
+  it('returns the price for a sale of that revision', async () => {
+    const nft = await seller.new(NFT, ['a', 'artist', 'URL'])
+    const { tx } = await saleHelper.createSaleTx(nft, new PaymentMock(nftPrice))
+    expect(await saleHelper.checkSaleTx(tx, { objectRev: nft._rev })).eq(nftPrice)
+  })
+
+  it('refuses a sale of another object', async () => {
+    const shown = await seller.new(NFT, ['a', 'artist', 'URL'])
+    const other = await seller.new(NFT, ['b', 'artist', 'URL'])
+    const { tx } = await saleHelper.createSaleTx(other, new PaymentMock(nftPrice))
+    try {
+      await saleHelper.checkSaleTx(tx, { objectRev: shown._rev })
+      expect.fail('should have thrown')
+    } catch (err) {
+      expect((err as Error).message).eq('Unexpected object')
+    }
+  })
+
+  it('refuses a sale of an older revision of the same object', async () => {
+    const nft = await seller.new(NFT, ['a', 'artist', 'URL'])
+    const { tx } = await saleHelper.createSaleTx(nft, new PaymentMock(nftPrice))
+    const listedRev = nft._rev
+    await nft.list('an-offer')
+    const { env } = await seller.decode(tx)
+    expect(env.o).eq(listedRev)
+    expect(nft._rev).not.eq(listedRev)
+    try {
+      await saleHelper.checkSaleTx(tx, { objectRev: nft._rev })
+      expect.fail('should have thrown')
+    } catch (err) {
+      expect((err as Error).message).eq('Unexpected object')
+    }
+  })
+
+  it('checks no object when no revision is given', async () => {
+    const nft = await seller.new(NFT, ['a', 'artist', 'URL'])
+    const { tx } = await saleHelper.createSaleTx(nft, new PaymentMock(nftPrice))
+    expect(await saleHelper.checkSaleTx(tx)).eq(nftPrice)
+  })
+})
+
+// A mock with the fields of a buy order, as dex-contracts builds its bid-side sales.
+class OrderMock extends PaymentMock {
+  amount: bigint
+  open: boolean
+  tokenRoot: string
+
+  constructor(satoshis: bigint, amount: bigint, open: boolean, tokenRoot: string) {
+    super(satoshis)
+    this.amount = amount
+    this.open = open
+    this.tokenRoot = tokenRoot
+  }
+
+  transfer(to: string) {
+    this.open = false
+    this._owners = [to]
+  }
+}
+
+describe('checkSaleTx compares the sale with one it builds itself', () => {
+  const nftPrice = BigInt(1e8)
+  const seller = new Computer({ url, chain, network })
+  const other = new Computer({ url, chain, network })
+  const saleHelper = new SaleHelper(seller)
+  let checker: SaleHelper
+  let otherTxId: string
+
+  // A fresh offer: the maker signs input 0 and output 0 only.
+  async function offer(): Promise<Transaction> {
+    const nft = await seller.new(NFT, ['a', 'artist', 'URL'])
+    const { tx } = await saleHelper.createSaleTx(nft, new PaymentMock(nftPrice))
+    return tx
+  }
+
+  async function expectRefused(tx: Transaction, message: string | RegExp, opts = {}) {
+    try {
+      await checker.checkSaleTx(tx, opts)
+      expect.fail('should have thrown')
+    } catch (err) {
+      const got = (err as Error).message
+      if (typeof message === 'string') expect(got).eq(message)
+      else expect(got).match(message)
+    }
+  }
+
+  before(async () => {
+    const { txId } = await seller.faucet(5e8)
+    await seller.waitForIndexed(txId)
+    ;({ txId: otherTxId } = await other.faucet(1e8))
+    await other.waitForIndexed(otherTxId)
+    checker = new SaleHelper(other, await saleHelper.deploy())
+  })
+
+  it('returns the price of an honest sale', async () => {
+    const tx = await offer()
+    expect(await checker.checkSaleTx(tx)).eq(nftPrice)
+  })
+
+  it('refuses a sale with an output added after it was signed', async () => {
+    const tx = await offer()
+    tx.addOutput(seller.toScriptPubKey(), 100_000n)
+    await expectRefused(tx, 'Unexpected outputs')
+  })
+
+  it('refuses a sale whose last output asks for more', async () => {
+    const tx = await offer()
+    const last = tx.outs.length - 1
+    expect(last).to.be.greaterThan(1)
+    tx.updateOutput(last, { value: tx.outs[last].value + 100_000n })
+    await expectRefused(tx, 'Unexpected outputs')
+  })
+
+  it('refuses a sale whose token output asks for more', async () => {
+    const tx = await offer()
+    tx.updateOutput(1, { value: tx.outs[1].value + 100_000n })
+    await expectRefused(tx, 'Unexpected outputs')
+  })
+
+  it('refuses a sale with an input added', async () => {
+    const tx = await offer()
+    tx.addInput(Buffer.from(otherTxId, 'hex').reverse(), 0)
+    await expectRefused(tx, 'Unexpected inputs')
+  })
+
+  it('refuses a sale whose first input is another output', async () => {
+    const tx = await offer()
+    tx.updateInput(0, { txId: otherTxId, index: 0 })
+    // decode reads the objects from the inputs, so it may refuse first.
+    await expectRefused(tx, /^(Unexpected inputs|Transaction metadata has no env\.)$/)
+  })
+
+  it('returns the price of a sale built with another mock when that mock is given', async () => {
+    const nft = await seller.new(NFT, ['a', 'artist', 'URL'])
+    const mock = new OrderMock(nftPrice, 5n, true, 'a-root')
+    const { tx } = await saleHelper.createSaleTx(nft, mock)
+    const same = new OrderMock(nftPrice, 5n, true, 'a-root')
+    expect(await checker.checkSaleTx(tx, { mock: same })).eq(nftPrice)
+  })
+
+  it('refuses a sale whose price differs from the given mock', async () => {
+    const nft = await seller.new(NFT, ['a', 'artist', 'URL'])
+    const { tx } = await saleHelper.createSaleTx(nft, new OrderMock(nftPrice, 5n, true, 'a-root'))
+    const cheaper = new OrderMock(nftPrice - 1n, 5n, true, 'a-root')
+    await expectRefused(tx, 'Unexpected outputs', { mock: cheaper })
+  })
+
+  it('still checks the object when a revision is given', async () => {
+    const shown = await seller.new(NFT, ['a', 'artist', 'URL'])
+    const tx = await offer()
+    await expectRefused(tx, 'Unexpected object', { objectRev: shown._rev })
+  })
+})

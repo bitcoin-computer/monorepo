@@ -25,7 +25,8 @@ const getPrice = async (computer: Computer, nft: NFT) => {
   const txWrapperHelper = new TxWrapperHelper(computer, VITE_TX_WRAPPER_MOD_SPEC)
   const saleHelper = new SaleHelper(computer, VITE_SALE_MOD_SPEC)
   const saleTxn = await txWrapperHelper.decodeTx(nft.offerTxRev)
-  return saleHelper.checkSaleTx(saleTxn)
+  // The offer is read from the NFT, so check that its sale moves this NFT as it is now.
+  return saleHelper.checkSaleTx(saleTxn, { objectRev: await computer.latest(nft._id) })
 }
 
 function isListed(nft: SmartContract<typeof NFT>) {
@@ -226,7 +227,9 @@ const Buy = ({
       const saleHelper = new SaleHelper(computer, VITE_SALE_MOD_SPEC)
       const paymentHelper = new PaymentHelper(computer, VITE_PAYMENT_MOD_SPEC)
       const saleTxn = await txWrapperHelper.decodeTx(nft.offerTxRev)
-      const nftSatoshis = await saleHelper.checkSaleTx(saleTxn)
+      const nftSatoshis = await saleHelper.checkSaleTx(saleTxn, {
+        objectRev: await computer.latest(nft._id),
+      })
       const { tx: paymentTx } = await paymentHelper.createPaymentTx(nftSatoshis)
       const paymentTxId = await computer.broadcast(paymentTx)
       const payment = await paymentHelper.getPayment(paymentTxId)
@@ -436,4 +439,4 @@ function NftView() {
   )
 }
 
-export { NftView, List }
+export { NftView, List, Buy }
