@@ -1,4 +1,5 @@
 import { Contract } from '@bitcoin-computer/lib';
+import { assertSameAsBuilt } from './utils/same-as-built.js';
 export class Swap extends Contract {
     constructor(a, b) {
         super();
@@ -30,11 +31,17 @@ export class SwapHelper {
             throw new Error('Unexpected expression');
         if (mod !== this.mod)
             throw new Error('Unexpected module specifier');
-        const { effect: { res: r, env: e }, } = await this.computer.encode({ exp, env, mod });
+        const { tx: expected, effect: { res: r, env: e }, } = await this.computer.encode({ exp, env, mod, fund: false, sign: false });
         if (r === undefined)
             throw new Error('Unexpected result');
         if (Object.keys(e).toString() !== 'a,b')
             throw new Error('Unexpected environment');
+        const swapOutput = Number(String(r._rev).split(':')[1]);
+        assertSameAsBuilt(tx, expected, {
+            funded: true,
+            ownerScripts: true,
+            builderOutputs: [swapOutput],
+        });
         const { a, b } = e;
         if (a._owners.toString() !== pubKeyB)
             throw new Error('Unexpected owner');

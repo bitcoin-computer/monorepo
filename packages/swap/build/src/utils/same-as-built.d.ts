@@ -3,4 +3,5 @@ export declare function assertSameAsBuilt(tx: Transaction, expected: Transaction
     otherPartyInputs?: number[];
     funded?: boolean;
     ownerScripts?: boolean;
+    builderOutputs?: number[];
 }): void;

@@ -9,13 +9,20 @@ import type { Transaction } from '@bitcoin-computer/lib'
  *   change of whoever built it. Otherwise the counts must be equal.
  * - `ownerScripts`: also compare the scripts of the outputs that hold objects. The scripts of
  *   the data outputs hold the builder's key, so they are never compared.
+ * - `builderOutputs`: outputs that hold an object owned by whoever builds the transaction, such
+ *   as a new object it creates. Their scripts are not compared.
  */
 export function assertSameAsBuilt(
   tx: Transaction,
   expected: Transaction,
-  opts: { otherPartyInputs?: number[]; funded?: boolean; ownerScripts?: boolean } = {},
+  opts: {
+    otherPartyInputs?: number[]
+    funded?: boolean
+    ownerScripts?: boolean
+    builderOutputs?: number[]
+  } = {},
 ): void {
-  const { otherPartyInputs = [], funded = false, ownerScripts = false } = opts
+  const { otherPartyInputs = [], funded = false, ownerScripts = false, builderOutputs = [] } = opts
 
   const insFit = funded
     ? tx.ins.length >= expected.ins.length
@@ -35,7 +42,8 @@ export function assertSameAsBuilt(
   expected.outs.forEach((want, i) => {
     const got = tx.outs[i]
     if (got.value !== want.value) throw new Error('Unexpected outputs')
-    const compareScript = ownerScripts && i < expected.ownerOutputsLength
+    const compareScript =
+      ownerScripts && i < expected.ownerOutputsLength && !builderOutputs.includes(i)
     if (compareScript && !got.script.equals(want.script)) throw new Error('Unexpected outputs')
   })
 }

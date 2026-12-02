@@ -1,6 +1,7 @@
 import type { Transaction as TransactionType } from '@bitcoin-computer/lib'
 import { NFT } from '@bitcoin-computer/TBC721'
 import { Contract } from '@bitcoin-computer/lib'
+import { assertSameAsBuilt } from './utils/same-as-built.js'
 
 export class Swap extends Contract {
   constructor(a: NFT, b: NFT) {
@@ -40,11 +41,22 @@ export class SwapHelper {
     if (mod !== this.mod) throw new Error('Unexpected module specifier')
 
     const {
+      tx: expected,
       effect: { res: r, env: e },
-    } = await this.computer.encode({ exp, env, mod })
+    } = await this.computer.encode({ exp, env, mod, fund: false, sign: false })
 
     if (r === undefined) throw new Error('Unexpected result')
     if (Object.keys(e).toString() !== 'a,b') throw new Error('Unexpected environment')
+
+    // Check the swap that was given, not only the one built here. Its builder funds it, so
+    // inputs and outputs after these are that funding and change. The new Swap object belongs
+    // to whoever builds the transaction.
+    const swapOutput = Number(String(r._rev).split(':')[1])
+    assertSameAsBuilt(tx, expected, {
+      funded: true,
+      ownerScripts: true,
+      builderOutputs: [swapOutput],
+    })
 
     const { a, b } = e
 

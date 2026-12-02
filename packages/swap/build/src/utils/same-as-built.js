@@ -1,5 +1,5 @@
 export function assertSameAsBuilt(tx, expected, opts = {}) {
-    const { otherPartyInputs = [], funded = false, ownerScripts = false } = opts;
+    const { otherPartyInputs = [], funded = false, ownerScripts = false, builderOutputs = [] } = opts;
     const insFit = funded
         ? tx.ins.length >= expected.ins.length
         : tx.ins.length === expected.ins.length;
@@ -21,7 +21,7 @@ export function assertSameAsBuilt(tx, expected, opts = {}) {
         const got = tx.outs[i];
         if (got.value !== want.value)
             throw new Error('Unexpected outputs');
-        const compareScript = ownerScripts && i < expected.ownerOutputsLength;
+        const compareScript = ownerScripts && i < expected.ownerOutputsLength && !builderOutputs.includes(i);
         if (compareScript && !got.script.equals(want.script))
             throw new Error('Unexpected outputs');
     });
