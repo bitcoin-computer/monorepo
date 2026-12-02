@@ -40,12 +40,14 @@ export class SaleHelper {
             return false;
         }
     }
-    async checkSaleTx(tx) {
+    async checkSaleTx(tx, opts = {}) {
         const { exp, env, mod } = await this.computer.decode(tx);
         if (exp !== 'Sale.exec(o, p)')
             throw new Error('Unexpected expression');
         if (mod !== this.mod)
             throw new Error('Unexpected module specifier');
+        if (opts.objectRev !== undefined && env.o !== opts.objectRev)
+            throw new Error('Unexpected object');
         const p = new PaymentMock(tx.outs[0].value);
         env.p = p._rev;
         const mocks = { p };

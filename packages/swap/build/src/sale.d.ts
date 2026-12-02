@@ -12,7 +12,9 @@ export declare class SaleHelper {
     deploy(): Promise<string>;
     createSaleTx(object: any, payment: PaymentMock): any;
     isSaleTx(tx: TransactionType): Promise<boolean>;
-    checkSaleTx(tx: TransactionType): Promise<bigint>;
+    checkSaleTx(tx: TransactionType, opts?: {
+        objectRev?: string;
+    }): Promise<bigint>;
     static finalizeSaleTx(tx: TransactionType, payment: {
         _rev: string;
     }, scriptPubKey: Buffer): TransactionType;

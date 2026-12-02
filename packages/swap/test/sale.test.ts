@@ -282,3 +282,55 @@ describe('Sale', () => {
     })
   })
 })
+
+describe('checkSaleTx with the revision of the object for sale', () => {
+  const nftPrice = BigInt(1e8)
+  const seller = new Computer({ url, chain, network })
+  const saleHelper = new SaleHelper(seller)
+
+  before(async () => {
+    const { txId } = await seller.faucet(3e8)
+    await seller.waitForIndexed(txId)
+    await saleHelper.deploy()
+  })
+
+  it('returns the price for a sale of that revision', async () => {
+    const nft = await seller.new(NFT, ['a', 'artist', 'URL'])
+    const { tx } = await saleHelper.createSaleTx(nft, new PaymentMock(nftPrice))
+    expect(await saleHelper.checkSaleTx(tx, { objectRev: nft._rev })).eq(nftPrice)
+  })
+
+  it('refuses a sale of another object', async () => {
+    const shown = await seller.new(NFT, ['a', 'artist', 'URL'])
+    const other = await seller.new(NFT, ['b', 'artist', 'URL'])
+    const { tx } = await saleHelper.createSaleTx(other, new PaymentMock(nftPrice))
+    try {
+      await saleHelper.checkSaleTx(tx, { objectRev: shown._rev })
+      expect.fail('should have thrown')
+    } catch (err) {
+      expect((err as Error).message).eq('Unexpected object')
+    }
+  })
+
+  it('refuses a sale of an older revision of the same object', async () => {
+    const nft = await seller.new(NFT, ['a', 'artist', 'URL'])
+    const { tx } = await saleHelper.createSaleTx(nft, new PaymentMock(nftPrice))
+    const listedRev = nft._rev
+    await nft.list('an-offer')
+    const { env } = await seller.decode(tx)
+    expect(env.o).eq(listedRev)
+    expect(nft._rev).not.eq(listedRev)
+    try {
+      await saleHelper.checkSaleTx(tx, { objectRev: nft._rev })
+      expect.fail('should have thrown')
+    } catch (err) {
+      expect((err as Error).message).eq('Unexpected object')
+    }
+  })
+
+  it('checks no object when no revision is given', async () => {
+    const nft = await seller.new(NFT, ['a', 'artist', 'URL'])
+    const { tx } = await saleHelper.createSaleTx(nft, new PaymentMock(nftPrice))
+    expect(await saleHelper.checkSaleTx(tx)).eq(nftPrice)
+  })
+})

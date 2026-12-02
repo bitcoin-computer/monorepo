@@ -51,10 +51,16 @@ export class SaleHelper {
     }
   }
 
-  async checkSaleTx(tx: TransactionType): Promise<bigint> {
+  /**
+   * Checks a sale before the buyer pays for it and returns its price. With `objectRev`, the
+   * sale must move exactly that revision.
+   */
+  async checkSaleTx(tx: TransactionType, opts: { objectRev?: string } = {}): Promise<bigint> {
     const { exp, env, mod } = await this.computer.decode(tx)
     if (exp !== 'Sale.exec(o, p)') throw new Error('Unexpected expression')
     if (mod !== this.mod) throw new Error('Unexpected module specifier')
+    if (opts.objectRev !== undefined && env.o !== opts.objectRev)
+      throw new Error('Unexpected object')
 
     // As this is a mock for checking saleTx, it can be with any public key
     const p = new PaymentMock(tx.outs[0].value)
