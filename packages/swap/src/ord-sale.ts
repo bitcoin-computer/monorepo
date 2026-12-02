@@ -4,6 +4,7 @@ import { Transaction } from '@bitcoin-computer/lib'
 import { Buffer } from 'buffer'
 import { Payment, PaymentMock } from './payment.js'
 import { Contract } from '@bitcoin-computer/lib'
+import { assertSameAsBuilt } from './utils/same-as-built.js'
 
 export class OrdSale extends Contract {
   static exec(b1: Payment, b2: Payment, n: NFT, p: Payment) {
@@ -45,8 +46,48 @@ export class OrdSaleHelper {
     })
   }
 
-  static checkSaleTx() {
-    // todo
+  /**
+   * Checks a sale before the buyer pays for it and returns its price, output 2. With
+   * `objectRev`, the sale must move exactly that revision of the NFT. `exec` returns
+   * `[b1, nft, payment, b2]`, and b1 then holds b1 + b2, so the buyer's own b1 and b2 must hold
+   * output 0 minus output 3, and output 3.
+   */
+  async checkSaleTx(tx: TransactionType, opts: { objectRev?: string } = {}): Promise<bigint> {
+    const { exp, env, mod } = await this.computer.decode(tx)
+    if (exp !== 'OrdSale.exec(b1, b2, nft, payment)') throw new Error('Unexpected expression')
+    if (mod !== this.mod) throw new Error('Unexpected module specifier')
+    if (opts.objectRev !== undefined && env.nft !== opts.objectRev)
+      throw new Error('Unexpected object')
+    if (tx.outs.length < 4) throw new Error('Unexpected outputs')
+
+    const b2Satoshis = BigInt(tx.outs[3].value)
+    const b1Satoshis = BigInt(tx.outs[0].value) - b2Satoshis
+    const price = BigInt(tx.outs[2].value)
+    if (b1Satoshis <= 0n) throw new Error('Unexpected outputs')
+    const mocks = {
+      b1: new PaymentMock(b1Satoshis),
+      b2: new PaymentMock(b2Satoshis),
+      payment: new PaymentMock(price),
+    }
+    const { SIGHASH_SINGLE, SIGHASH_ANYONECANPAY } = Transaction
+    const { tx: expected, effect } = await this.computer.encode({
+      exp,
+      env: { ...env, b1: mocks.b1._rev, b2: mocks.b2._rev, payment: mocks.payment._rev },
+      mocks,
+      sighashType: SIGHASH_SINGLE | SIGHASH_ANYONECANPAY,
+      inputIndex: 2,
+      fund: false,
+      sign: false,
+      mod,
+    })
+    if (effect.res === undefined) throw new Error('Unexpected result')
+    if (Object.keys(effect.env).toString() !== 'b1,b2,nft,payment')
+      throw new Error('Unexpected environment')
+
+    // The seller signs input 2 and output 2 only, so the rest can change after signing, and the
+    // buyer's wallet pays for every output. Inputs 0, 1 and 3 are the buyer's.
+    assertSameAsBuilt(tx, expected, { otherPartyInputs: [0, 1, 3] })
+    return price
   }
 
   static finalizeSaleTx(
