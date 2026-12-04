@@ -35,9 +35,9 @@ A configuration object with the properties listed below. All properties are opti
 | mnemonic | BIP39 mnemonic phrase | Random phrase |
 | path | BIP32 path | `m/44'/1'/0'` |
 | passphrase | BIP32 passphrase | `''` |
-| addressType | Address type. When `address` is set and this is omitted, `p2pkh` or `p2wpkh` is read from the address. | `p2pkh` |
-| address | Watch-only payment address. No mnemonic is stored or generated, and change is paid here. P2SH and P2WSH are refused. | omitted |
-| publicKey | Compressed public key hex. Only with `address`, and it must match that address. It is the owner when a new object does not set `_owners`. | omitted |
+| addressType | Address type. When `address` is set and this is omitted, `p2pkh`, `p2wpkh`, or `p2tr` is read from the address. Without a public key, a value that does not match the address throws. | `p2pkh` |
+| address | Watch-only payment address. No mnemonic is stored or generated, and change is paid here. A mnemonic together with `address` throws. P2SH and P2WSH are refused. | omitted |
+| publicKey | Compressed public key hex. Only with `address`, and it must match that address. It is the owner when a new object does not set `_owners`. Without it, a new object must set `_owners` or it fails with `This computer has no public key`. | omitted |
 | url | Url of a Bitcoin Computer Node | `https://rltc.node.bitcoincomputer.io` |
 | satPerByte | Fee in satoshi per byte | `2` |
 | moduleStorageType | Store JavaScript modules on Taproot (`taproot`) or bare multisig (`multisig`). Taproot (default where available) produces *no* hygiene dust outputs for the module encoding txs and supports larger modules (with SegWit discount) but uses a two-tx pattern with a `BC` protocol witness envelope. Multisig uses single-tx cleartext `{ ept }` data outputs (with hygiene dust). Choose based on minimization goals and high-throughput single-tx UX needs. See [deploy](./deploy.md) and [Fees](../../fees.md) "User Choices..." section. | `taproot` |
