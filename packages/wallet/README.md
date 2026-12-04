@@ -63,7 +63,7 @@ npm run serve
 
 </font>
 
-`serve` reads `WALLET_ORIGIN`, `NODE_URL`, `FRAME_ANCESTORS`, `CHAIN`, `NETWORK`, and `WALLET_PORT` from the environment, and from `.env` when a key is not already set. The Compose service sets the same keys itself. Build the static files first, then from this directory:
+`serve` reads `WALLET_ORIGIN`, `NODE_URL`, `FRAME_ANCESTORS`, `CHAIN`, `NETWORK`, and `WALLET_PORT` from the environment, and from `.env` when a key is not already set. `CONNECT_SRC` is optional. The Compose service sets the required keys itself. Build the static files first, then from this directory:
 
 <font size=1>
 
@@ -83,6 +83,7 @@ docker compose up
 | `CHAIN` | `LTC` for launch. |
 | `NETWORK` | `mainnet` in production, `regtest` in local development. |
 | `WALLET_PORT` | Host and container port. Default `1033`. |
+| `CONNECT_SRC` | Optional. Space-separated URLs. Each origin is added to `connect-src` and published in `/config.js`. Unset adds nothing. |
 
 The page also accepts `VITE_URL`, `VITE_CHAIN`, and `VITE_NETWORK` as aliases of `NODE_URL`, `CHAIN`, and `NETWORK`.
 

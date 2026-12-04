@@ -1,6 +1,6 @@
 import { Computer } from '@bitcoin-computer/lib'
 import { FormEvent, ReactNode, useEffect, useState } from 'react'
-import { openComputer, type Keystore, type Session } from '../keystore'
+import { UnlockError, openComputer, type Keystore, type Session } from '../keystore'
 import { passkeySupported } from '../passkey'
 import type { WalletConfig } from '../wallet-env'
 
@@ -16,7 +16,9 @@ function wordsOf(phrase: string): string[] {
 function Shell({ config, children }: { config: WalletConfig; children: ReactNode }) {
   return (
     <div className="p-8 mx-auto max-w-lg w-full dark:bg-gray-800 min-h-screen">
-      <h2 className="text-4xl mb-2 text-center font-bold dark:text-white">Bitcoin Computer Wallet</h2>
+      <h2 className="text-4xl mb-2 text-center font-bold dark:text-white">
+        Bitcoin Computer Wallet
+      </h2>
       <p className="text-center text-sm text-gray-500 dark:text-gray-400 mb-8">
         {config.chain} {config.network}
       </p>
@@ -64,7 +66,9 @@ export function Gate({
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
-    passkeySupported().then(setPasskeyAvailable).catch(() => setPasskeyAvailable(false))
+    passkeySupported()
+      .then(setPasskeyAvailable)
+      .catch(() => setPasskeyAvailable(false))
     if (locked) {
       keystore
         .read()
@@ -77,11 +81,25 @@ export function Gate({
     setError(caught instanceof Error ? caught.message : fallback)
   }
 
-  function startCreate() {
+  function hidePhraseIfUnsaved(caught: unknown, fallback: string) {
+    const message = caught instanceof Error ? caught.message : fallback
+    setError(message)
+    if (message.includes('A wallet already exists')) {
+      setPhrase('')
+      setStep('choose')
+    }
+  }
+
+  async function startCreate() {
     setError(null)
     setConfirmed(false)
     setPassword('')
     setConfirmPassword('')
+    if (await keystore.hasVault()) {
+      setPhrase('')
+      setError('A wallet already exists on this origin')
+      return
+    }
     setPhrase(
       new Computer({
         chain: config.chain,
@@ -114,7 +132,7 @@ export function Gate({
       setPhrase('')
       onUnlocked(session)
     } catch (caught) {
-      fail(caught, 'Could not save the wallet.')
+      hidePhraseIfUnsaved(caught, 'Could not save the wallet.')
     } finally {
       setBusy(false)
     }
@@ -140,14 +158,14 @@ export function Gate({
       setPhrase('')
       onUnlocked(session)
     } catch (caught) {
-      fail(caught, 'Could not create the passkey.')
+      hidePhraseIfUnsaved(caught, 'Could not create the passkey.')
     } finally {
       setBusy(false)
     }
   }
 
-  async function restore(event: FormEvent) {
-    event.preventDefault()
+  async function restore(event: FormEvent | null, passkey = false) {
+    event?.preventDefault()
     setError(null)
     const mnemonic = typed.trim().replace(/\s+/g, ' ')
     if (password !== confirmPassword) {
@@ -161,7 +179,9 @@ export function Gate({
     setBusy(true)
     try {
       openComputer(mnemonic, config)
-      const session = await keystore.createWithPassword(mnemonic, password)
+      const session = passkey
+        ? await keystore.createWithPasskey(mnemonic, password)
+        : await keystore.createWithPassword(mnemonic, password)
       setTyped('')
       onUnlocked(session)
     } catch (caught) {
@@ -182,8 +202,12 @@ export function Gate({
     setBusy(true)
     try {
       onUnlocked(await keystore.unlockWithPassword(password))
-    } catch {
-      setError('Could not unlock the wallet.')
+    } catch (caught) {
+      setError(
+        caught instanceof UnlockError || !(caught instanceof Error)
+          ? 'Could not unlock the wallet.'
+          : caught.message,
+      )
     } finally {
       setBusy(false)
     }
@@ -194,8 +218,12 @@ export function Gate({
     setBusy(true)
     try {
       onUnlocked(await keystore.unlockWithPasskey())
-    } catch {
-      setError('Could not unlock the wallet.')
+    } catch (caught) {
+      setError(
+        caught instanceof UnlockError || !(caught instanceof Error)
+          ? 'Could not unlock the wallet.'
+          : caught.message,
+      )
     } finally {
       setBusy(false)
     }
@@ -322,13 +350,16 @@ export function Gate({
   if (step === 'restore') {
     return (
       <Shell config={config}>
-        <form onSubmit={restore} className="space-y-4">
+        <form onSubmit={(event) => restore(event)} className="space-y-4">
           <label className="block text-sm font-medium text-gray-900 dark:text-white">
             Recovery phrase
             <textarea
               value={typed}
               onChange={(event) => setTyped(event.target.value)}
               autoComplete="off"
+              spellCheck={false}
+              autoCapitalize="off"
+              autoCorrect="off"
               className={field}
               rows={3}
             />
@@ -361,6 +392,16 @@ export function Gate({
           <button type="submit" className={button} disabled={busy || password.length === 0}>
             Restore wallet
           </button>
+          {passkeyAvailable && (
+            <button
+              type="button"
+              className={button}
+              disabled={busy || password.length === 0}
+              onClick={() => restore(null, true)}
+            >
+              Save with a passkey
+            </button>
+          )}
         </form>
       </Shell>
     )
@@ -375,6 +416,11 @@ export function Gate({
         <button type="button" className={button} onClick={() => setStep('restore')}>
           Restore a wallet
         </button>
+        {error && (
+          <p className="text-sm text-red-600 dark:text-red-400" role="alert">
+            {error}
+          </p>
+        )}
       </div>
     </Shell>
   )

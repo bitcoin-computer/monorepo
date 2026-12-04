@@ -109,7 +109,11 @@ async function encryptSecret(
   }
 }
 
-async function decryptSecret(keyBytes: Uint8Array, iv: string, ciphertext: string): Promise<string> {
+async function decryptSecret(
+  keyBytes: Uint8Array,
+  iv: string,
+  ciphertext: string,
+): Promise<string> {
   try {
     const key = await importAes(keyBytes, 'decrypt')
     const plain = await crypto.subtle.decrypt(
@@ -194,7 +198,10 @@ export function indexedDbStore(): VaultStore {
       const db = await openDb()
       try {
         return await new Promise((resolve, reject) => {
-          const request = db.transaction(STORE_NAME, 'readonly').objectStore(STORE_NAME).get(RECORD_KEY)
+          const request = db
+            .transaction(STORE_NAME, 'readonly')
+            .objectStore(STORE_NAME)
+            .get(RECORD_KEY)
           request.onsuccess = () => resolve(request.result as VaultRecord | undefined)
           request.onerror = () => reject(request.error ?? new Error('IndexedDB failed'))
         })
@@ -219,14 +226,14 @@ export function indexedDbStore(): VaultStore {
             reject(error instanceof Error ? error : new Error('IndexedDB failed'))
           }
           const tx = db.transaction(STORE_NAME, 'readwrite')
-          tx.objectStore(STORE_NAME).add(record, RECORD_KEY)
+          const request = tx.objectStore(STORE_NAME).add(record, RECORD_KEY)
           tx.oncomplete = () => {
             if (settled) return
             settled = true
             resolve()
           }
-          tx.onerror = () => fail(tx.error)
-          tx.onabort = () => fail(tx.error ?? new Error('IndexedDB failed'))
+          tx.onerror = () => fail(request.error)
+          tx.onabort = () => fail(request.error ?? new Error('IndexedDB failed'))
         })
       } finally {
         db.close()
@@ -277,6 +284,13 @@ export function openKeystore(
     const computer = openComputer(mnemonic, { ...config, chain, network })
     session = sessionFrom(computer)
     return session
+  }
+
+  function assertConfiguredNetwork(record: VaultRecord): void {
+    if (record.chain === config.chain && record.network === config.network) return
+    throw new Error(
+      `This wallet is ${record.chain} ${record.network}. This page is ${config.chain} ${config.network}.`,
+    )
   }
 
   async function seal(
@@ -347,6 +361,7 @@ export function openKeystore(
     async unlockWithPassword(password) {
       const record = await store.read()
       if (!record?.kdfParams) throw new UnlockError()
+      assertConfiguredNetwork(record)
       const key = await scryptKey(password, base64ToBytes(record.salt), record.kdfParams)
       const mnemonic = await decryptSecret(key, record.iv, record.ciphertext)
       try {
@@ -364,9 +379,15 @@ export function openKeystore(
     },
     async unlockWithPasskey() {
       const record = await store.read()
-      if (!record?.credentialId || !record.passkeySalt || !record.passkeyIv || !record.passkeyCiphertext) {
+      if (
+        !record?.credentialId ||
+        !record.passkeySalt ||
+        !record.passkeyIv ||
+        !record.passkeyCiphertext
+      ) {
         throw new UnlockError()
       }
+      assertConfiguredNetwork(record)
       let prf: Uint8Array
       try {
         prf = await passkeys.authenticate(

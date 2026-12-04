@@ -6,13 +6,15 @@ import { useCallback, useContext, useEffect, useState } from 'react'
 import { ComputerContext, bigIntToStr } from '@bitcoin-computer/components'
 
 function Balance({ computer }: { computer: Computer }) {
-  const [balance, setBalance] = useState(0n)
+  const [balance, setBalance] = useState<bigint | null>(null)
+  const [error, setError] = useState<string | null>(null)
 
   const updateBalance = useCallback(async () => {
     try {
       setBalance((await computer.getBalance()).balance)
+      setError(null)
     } catch {
-      setBalance(0n)
+      setError('Could not load the balance.')
     }
   }, [computer])
 
@@ -20,8 +22,9 @@ function Balance({ computer }: { computer: Computer }) {
     try {
       await computer.faucet(1e8)
       setBalance((await computer.getBalance()).balance)
+      setError(null)
     } catch {
-      setBalance(0n)
+      setError('Could not fund this wallet.')
     }
   }
 
@@ -37,12 +40,21 @@ function Balance({ computer }: { computer: Computer }) {
       role="alert"
     >
       <div className="text-center mb-1 text-2xl font-bold text-blue-800 dark:text-blue-400">
-        {bigIntToStr(balance)} {computer.getChain()}{' '}
+        {balance !== null && (
+          <>
+            {bigIntToStr(balance)} {computer.getChain()}{' '}
+          </>
+        )}
         <HiRefresh
           onClick={updateBalance}
           className="w-4 h-4 ml-1 mb-1 inline cursor-pointer hover:text-slate-700 dark:hover:text-slate-100"
         />
       </div>
+      {error && (
+        <p className="text-center text-sm text-red-700 dark:text-red-300" role="alert">
+          {error}
+        </p>
+      )}
       <div className="text-center uppercase text-xs text-blue-800 dark:text-blue-400">
         {computer.getNetwork()}
       </div>

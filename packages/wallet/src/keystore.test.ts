@@ -7,7 +7,7 @@ import {
   openComputer,
   openKeystore,
 } from './keystore'
-import type { PasskeyClient } from './passkey'
+import { browserPasskey, type PasskeyClient } from './passkey'
 import type { WalletConfig } from './wallet-env'
 
 const PHRASE =
@@ -23,6 +23,7 @@ function cfg(network = 'regtest'): WalletConfig {
     nodeUrl: 'http://127.0.0.1:1031',
     walletOrigin: 'https://wallet.bitcoincomputer.io',
     frameAncestors: 'https://dex.bitcoincomputer.io',
+    connectSrc: '',
     dev: network !== 'mainnet',
   }
 }
@@ -210,6 +211,12 @@ describe('keystore', () => {
       tab2.createWithPassword(PHRASE, 'password-two'),
     ])
     expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1)
+    const rejected = results.find((result) => result.status === 'rejected')
+    expect(rejected?.status).toBe('rejected')
+    if (rejected?.status === 'rejected') {
+      expect(rejected.reason).toBeInstanceOf(Error)
+      expect((rejected.reason as Error).message).toContain('A wallet already exists')
+    }
     const winner = tab1.current() ? tab1 : tab2
     const loser = winner === tab1 ? tab2 : tab1
     expect(winner.current()?.address).toBe(REGTEST_ADDRESS)
@@ -234,5 +241,42 @@ describe('keystore', () => {
     tab1.lock()
     expect(tab1.current()).toBeNull()
     expect(tab2.current()?.address).toBe(REGTEST_ADDRESS)
+  })
+
+  it('saves a passkey when create() returns no PRF result', async () => {
+    const secret = new Uint8Array(32).fill(3)
+    vi.stubGlobal('navigator', {
+      credentials: {
+        create: async () => ({
+          rawId: new Uint8Array(16).buffer,
+          getClientExtensionResults: () => ({ prf: { enabled: true } }),
+        }),
+        get: async () => ({
+          rawId: new Uint8Array(16).buffer,
+          getClientExtensionResults: () => ({ prf: { results: { first: secret.buffer } } }),
+        }),
+      },
+    })
+    const store = memoryStore()
+    const keystore = openKeystore(cfg(), store, browserPasskey())
+    const session = await keystore.createWithPasskey(PHRASE, PASSWORD, {
+      N: 2 ** 10,
+      r: 8,
+      p: 1,
+      dkLen: 32,
+    })
+    expect(session.address).toBe(REGTEST_ADDRESS)
+    expect((await store.read())?.credentialId).toBeTruthy()
+    vi.unstubAllGlobals()
+  })
+
+  it('refuses a wallet saved for a different network', async () => {
+    const store = memoryStore()
+    await openKeystore(cfg('regtest'), store).createWithPassword(PHRASE, PASSWORD)
+    const mainnet = openKeystore(cfg('mainnet'), store)
+    await expect(mainnet.unlockWithPassword(PASSWORD)).rejects.toThrow(
+      'This wallet is LTC regtest. This page is LTC mainnet.',
+    )
+    expect(mainnet.current()).toBeNull()
   })
 })

@@ -1,4 +1,4 @@
-import { configFrom, contentSecurityPolicy, relyingPartyId } from './wallet-env'
+import { configFrom, contentSecurityPolicy, publicConfigScript, relyingPartyId } from './wallet-env'
 
 describe('wallet env', () => {
   it('reads WALLET_ORIGIN and NODE_URL from env and does not require the official host', () => {
@@ -54,6 +54,39 @@ describe('wallet env', () => {
       "script-src 'self' 'unsafe-inline'",
     )
     expect(dev).not.toContain('unsafe-eval')
+  })
+
+  it('rejects an unknown chain or network and keeps the defaults when unset', () => {
+    expect(() =>
+      configFrom({ env: { CHAIN: 'xyz' }, pageOrigin: 'http://localhost:1033', dev: true }),
+    ).toThrow('Unknown chain XYZ.')
+    expect(() =>
+      configFrom({ env: { NETWORK: 'Nope' }, pageOrigin: 'http://localhost:1033', dev: false }),
+    ).toThrow('Unknown network nope.')
+    const prod = configFrom({ env: {}, pageOrigin: 'http://localhost:1033', dev: false })
+    expect(prod.chain).toBe('LTC')
+    expect(prod.network).toBe('mainnet')
+  })
+
+  it('adds a configured connect-src origin and publishes it', () => {
+    const config = configFrom({
+      env: { CONNECT_SRC: 'https://lists.example/sdn-list.json https://other.example' },
+      pageOrigin: 'http://localhost:1033',
+      dev: false,
+    })
+    const connect = contentSecurityPolicy(config)
+      .split('; ')
+      .find((part) => part.startsWith('connect-src'))
+    expect(connect).toContain('https://lists.example')
+    expect(connect).toContain('https://other.example')
+    expect(connect).not.toContain('sdn-list.json')
+    expect(publicConfigScript(config)).toContain(
+      '"CONNECT_SRC":"https://lists.example/sdn-list.json https://other.example"',
+    )
+    const bare = contentSecurityPolicy(
+      configFrom({ env: {}, pageOrigin: 'http://localhost:1033', dev: false }),
+    )
+    expect(bare).not.toContain('lists.example')
   })
 
   it('uses the wallet host as the relying party id', () => {

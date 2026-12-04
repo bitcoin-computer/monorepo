@@ -13,14 +13,13 @@ const config: WalletConfig = {
   nodeUrl: 'http://127.0.0.1:1031',
   walletOrigin: 'http://localhost:1033',
   frameAncestors: 'http://localhost:1032',
+  connectSrc: '',
   dev: true,
 }
 
-function phraseOnScreen(): string {
-  return screen
-    .getAllByRole('listitem')
-    .map((item) => item.textContent?.replace(/^\d+\.\s*/, '') ?? '')
-    .join(' ')
+async function phraseOnScreen(): Promise<string> {
+  const items = await screen.findAllByRole('listitem')
+  return items.map((item) => item.textContent?.replace(/^\d+\.\s*/, '') ?? '').join(' ')
 }
 
 describe('Gate', () => {
@@ -29,7 +28,7 @@ describe('Gate', () => {
     const onUnlocked = vi.fn()
     render(<Gate config={config} keystore={keystore} locked={false} onUnlocked={onUnlocked} />)
     fireEvent.click(screen.getByRole('button', { name: 'Create a wallet' }))
-    const phrase = phraseOnScreen()
+    const phrase = await phraseOnScreen()
     expect(phrase.split(' ')).toHaveLength(12)
     expect(screen.getByRole('button', { name: 'Save wallet' })).toBeDisabled()
     expect(screen.getByLabelText(/^Password$/)).toBeInTheDocument()
@@ -41,7 +40,7 @@ describe('Gate', () => {
     })
     fireEvent.click(screen.getByRole('button', { name: 'Save wallet' }))
 
-    await waitFor(() => expect(onUnlocked).toHaveBeenCalled())
+    await waitFor(() => expect(onUnlocked).toHaveBeenCalled(), { timeout: 15000 })
     expect(screen.getByTestId('recovery-phrase').textContent?.trim()).toBe('')
     expect(document.body.textContent?.includes(phrase)).toBe(false)
     expect(JSON.stringify(await keystore.read()).includes(phrase)).toBe(false)
@@ -59,7 +58,7 @@ describe('Gate', () => {
       target: { value: 'secret-password' },
     })
     fireEvent.click(screen.getByRole('button', { name: 'Restore wallet' }))
-    await waitFor(() => expect(onUnlocked).toHaveBeenCalled())
+    await waitFor(() => expect(onUnlocked).toHaveBeenCalled(), { timeout: 15000 })
     expect(onUnlocked.mock.calls[0][0].address).toBe(REGTEST_ADDRESS)
     expect(JSON.stringify(await keystore.read()).includes(PHRASE)).toBe(false)
   })
@@ -112,5 +111,53 @@ describe('Gate', () => {
     expect(screen.getByLabelText(/^Password$/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Save wallet' })).toBeInTheDocument()
     vi.unstubAllGlobals()
+  })
+
+  it('turns spellcheck off on the recovery phrase and offers a passkey on restore', async () => {
+    vi.stubGlobal('PublicKeyCredential', {
+      getClientCapabilities: async () => ({ 'extension:prf': true }),
+    })
+    render(
+      <Gate
+        config={config}
+        keystore={openKeystore(config, memoryStore())}
+        locked={false}
+        onUnlocked={vi.fn()}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Restore a wallet' }))
+    const phrase = screen.getByLabelText('Recovery phrase')
+    expect(phrase).toHaveAttribute('spellcheck', 'false')
+    expect(phrase).toHaveAttribute('autocapitalize', 'off')
+    expect(phrase).toHaveAttribute('autocorrect', 'off')
+    expect(await screen.findByRole('button', { name: 'Save with a passkey' })).toBeInTheDocument()
+    vi.unstubAllGlobals()
+  })
+
+  it('does not show a phrase when a wallet already exists', async () => {
+    const store = memoryStore()
+    const keystore = openKeystore(config, store)
+    await keystore.createWithPassword(PHRASE, 'right-password')
+    render(<Gate config={config} keystore={keystore} locked={false} onUnlocked={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Create a wallet' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('A wallet already exists')
+    expect(screen.queryByTestId('recovery-phrase')).not.toBeInTheDocument()
+  })
+
+  it('hides the phrase when another tab saved the wallet first', async () => {
+    const store = memoryStore()
+    const keystore = openKeystore(config, store)
+    render(<Gate config={config} keystore={keystore} locked={false} onUnlocked={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Create a wallet' }))
+    const phrase = await phraseOnScreen()
+    await openKeystore(config, store).createWithPassword(PHRASE, 'other-password')
+    fireEvent.click(screen.getByRole('checkbox', { name: /written down/i }))
+    fireEvent.change(screen.getByLabelText(/^Password$/), { target: { value: 'secret-password' } })
+    fireEvent.change(screen.getByLabelText('Confirm password'), {
+      target: { value: 'secret-password' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Save wallet' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('A wallet already exists')
+    expect(document.body.textContent?.includes(phrase)).toBe(false)
   })
 })

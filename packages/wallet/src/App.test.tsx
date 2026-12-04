@@ -9,6 +9,7 @@ const config: WalletConfig = {
   nodeUrl: 'http://127.0.0.1:1031',
   walletOrigin: 'http://localhost:1033',
   frameAncestors: 'http://localhost:1032',
+  connectSrc: '',
   dev: true,
 }
 

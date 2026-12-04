@@ -7,13 +7,15 @@ import { TableTxs } from '../types/common'
 
 export default function Transactions() {
   const computer = useContext(ComputerContext)
-  const [txs, setTxs] = useState<TableTxs>({ sentTxs: [], receivedTxs: [] })
+  const [txs, setTxs] = useState<TableTxs | null>(null)
+  const [error, setError] = useState<string | null>(null)
 
   const updateTxs = useCallback(async () => {
     try {
       setTxs(await computer.listTxs())
+      setError(null)
     } catch {
-      setTxs({ sentTxs: [], receivedTxs: [] })
+      setError('Could not load transactions.')
     }
   }, [computer])
 
@@ -34,50 +36,60 @@ export default function Transactions() {
         </h2>
       </div>
 
-      <div className="mb-4 border-b border-gray-200 dark:border-gray-700">
-        <ul
-          className="flex flex-wrap -mb-px text-sm font-medium text-center"
-          id="default-tab"
-          data-tabs-toggle="#default-tab-content"
-          role="tablist"
-        >
-          <li className="me-2" role="presentation">
-            <button
-              className="inline-block p-4 border-b-2 rounded-t-lg"
-              id="sent-tab"
-              data-tabs-target="#profile"
-              type="button"
-              role="tab"
-              aria-controls="profile"
-              aria-selected="false"
-            >
-              Sent
-            </button>
-          </li>
-          <li className="me-2" role="presentation">
-            <button
-              className="inline-block p-4 border-b-2 rounded-t-lg hover:text-gray-600 hover:border-gray-300 dark:hover:text-gray-300"
-              id="received-tab"
-              data-tabs-target="#dashboard"
-              type="button"
-              role="tab"
-              aria-controls="dashboard"
-              aria-selected="false"
-            >
-              Received
-            </button>
-          </li>
-        </ul>
-      </div>
+      {error && (
+        <p className="mb-4 text-sm text-red-600 dark:text-red-400" role="alert">
+          {error}
+        </p>
+      )}
 
-      <div id="default-tab-content">
-        <div id="profile" role="tabpanel" aria-labelledby="sent-tab">
-          <TransactionTable txs={txs.sentTxs} />
-        </div>
-        <div id="dashboard" role="tabpanel" aria-labelledby="received-tab">
-          <TransactionTable txs={txs.receivedTxs} />
-        </div>
-      </div>
+      {txs && (
+        <>
+          <div className="mb-4 border-b border-gray-200 dark:border-gray-700">
+            <ul
+              className="flex flex-wrap -mb-px text-sm font-medium text-center"
+              id="default-tab"
+              data-tabs-toggle="#default-tab-content"
+              role="tablist"
+            >
+              <li className="me-2" role="presentation">
+                <button
+                  className="inline-block p-4 border-b-2 rounded-t-lg"
+                  id="sent-tab"
+                  data-tabs-target="#profile"
+                  type="button"
+                  role="tab"
+                  aria-controls="profile"
+                  aria-selected="false"
+                >
+                  Sent
+                </button>
+              </li>
+              <li className="me-2" role="presentation">
+                <button
+                  className="inline-block p-4 border-b-2 rounded-t-lg hover:text-gray-600 hover:border-gray-300 dark:hover:text-gray-300"
+                  id="received-tab"
+                  data-tabs-target="#dashboard"
+                  type="button"
+                  role="tab"
+                  aria-controls="dashboard"
+                  aria-selected="false"
+                >
+                  Received
+                </button>
+              </li>
+            </ul>
+          </div>
+
+          <div id="default-tab-content">
+            <div id="profile" role="tabpanel" aria-labelledby="sent-tab">
+              <TransactionTable txs={txs.sentTxs} />
+            </div>
+            <div id="dashboard" role="tabpanel" aria-labelledby="received-tab">
+              <TransactionTable txs={txs.receivedTxs} />
+            </div>
+          </div>
+        </>
+      )}
     </>
   )
 }

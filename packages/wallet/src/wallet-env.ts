@@ -22,6 +22,8 @@ export type WalletConfig = {
   nodeUrl: string
   walletOrigin: string
   frameAncestors: string
+  /** Space-separated URLs. Each origin is added to connect-src. Unset adds nothing. */
+  connectSrc: string
   dev: boolean
 }
 
@@ -57,21 +59,34 @@ export function relyingPartyId(origin: string): string {
 export function configFrom(source: ConfigSource): WalletConfig {
   const chainRaw = pick(source.env, ['CHAIN', 'VITE_CHAIN'])?.toUpperCase()
   const networkRaw = pick(source.env, ['NETWORK', 'VITE_NETWORK'])?.toLowerCase()
-  const chain = chainRaw && CHAINS.has(chainRaw) ? chainRaw : 'LTC'
-  const network =
-    networkRaw && NETWORKS.has(networkRaw) ? networkRaw : source.dev ? 'regtest' : 'mainnet'
+  if (chainRaw && !CHAINS.has(chainRaw)) throw new Error(`Unknown chain ${chainRaw}.`)
+  if (networkRaw && !NETWORKS.has(networkRaw)) throw new Error(`Unknown network ${networkRaw}.`)
+  const chain = chainRaw ?? 'LTC'
+  const network = networkRaw ?? (source.dev ? 'regtest' : 'mainnet')
   const nodeUrl = pick(source.env, ['NODE_URL', 'VITE_URL']) ?? DEFAULT_NODE_URL
   const requestedOrigin = pick(source.env, ['WALLET_ORIGIN']) ?? source.pageOrigin
   const walletOrigin = originOf(requestedOrigin) ?? source.pageOrigin
   const frameAncestors =
     pick(source.env, ['FRAME_ANCESTORS']) ?? (source.dev ? DEV_FRAME_ANCESTORS : "'none'")
-  return { chain, network, nodeUrl, walletOrigin, frameAncestors, dev: source.dev }
+  const connectSrc = pick(source.env, ['CONNECT_SRC']) ?? ''
+  return { chain, network, nodeUrl, walletOrigin, frameAncestors, connectSrc, dev: source.dev }
+}
+
+function connectOrigins(value: string | undefined): string[] {
+  if (!value) return []
+  const origins: string[] = []
+  for (const part of value.split(/\s+/)) {
+    const origin = originOf(part)
+    if (origin && origin !== 'null') origins.push(origin)
+  }
+  return origins
 }
 
 export function contentSecurityPolicy(config: {
   nodeUrl: string
   frameAncestors: string
   dev: boolean
+  connectSrc?: string
 }): string {
   const connect = new Set(["'self'"])
   const nodeOrigin = originOf(config.nodeUrl)
@@ -81,6 +96,7 @@ export function contentSecurityPolicy(config: {
     if (nodeOrigin.startsWith('https://'))
       connect.add(`wss://${nodeOrigin.slice('https://'.length)}`)
   }
+  for (const origin of connectOrigins(config.connectSrc)) connect.add(origin)
   if (config.dev) {
     connect.add('ws://localhost:1033')
     connect.add('ws://127.0.0.1:1033')
@@ -103,12 +119,13 @@ export function contentSecurityPolicy(config: {
 
 /** Runtime config for the page. Values here are public. */
 export function publicConfigScript(config: WalletConfig): string {
-  const body = {
+  const body: Record<string, string> = {
     WALLET_ORIGIN: config.walletOrigin,
     NODE_URL: config.nodeUrl,
     FRAME_ANCESTORS: config.frameAncestors,
     CHAIN: config.chain,
     NETWORK: config.network,
   }
+  if (config.connectSrc) body.CONNECT_SRC = config.connectSrc
   return `window.__BC_WALLET_CONFIG__ = ${JSON.stringify(body)}\n`
 }

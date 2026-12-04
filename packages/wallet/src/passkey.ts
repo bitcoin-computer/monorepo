@@ -22,10 +22,7 @@ function prfSecret(credential: PublicKeyCredential): Uint8Array {
   return new Uint8Array(first)
 }
 
-function creationOptions(
-  rpId: string,
-  salt: Uint8Array,
-): PublicKeyCredentialCreationOptions {
+function creationOptions(rpId: string, salt: Uint8Array): PublicKeyCredentialCreationOptions {
   return {
     rp: { id: rpId, name: 'Bitcoin Computer Wallet' },
     user: {
@@ -81,7 +78,10 @@ export function browserPasskey(): PasskeyClient {
         publicKey: creationOptions(rpId, salt),
       })) as PublicKeyCredential | null
       if (!credential) throw new Error('Could not create the passkey')
-      return { credentialId: new Uint8Array(credential.rawId), prf: prfSecret(credential) }
+      const credentialId = new Uint8Array(credential.rawId)
+      const first = (credential.getClientExtensionResults() as PrfResults).prf?.results?.first
+      const prf = first ? prfSecret(credential) : await this.authenticate(rpId, credentialId, salt)
+      return { credentialId, prf }
     },
     async authenticate(rpId, credentialId, salt) {
       if (!navigator.credentials) throw new Error('Could not create the passkey')

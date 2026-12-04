@@ -5,6 +5,7 @@ import {
   Error404,
   UtilsContext,
   ComputerContext,
+  ObjectLinks,
 } from '@bitcoin-computer/components'
 import { useEffect, useState } from 'react'
 import { Send } from './components/Send'
@@ -102,7 +103,14 @@ export default function App({
                   <Route path="/" element={<Send />} />
                   <Route path="/send" element={<Send />} />
                   <Route path="/transactions" element={<Transactions />} />
-                  <Route path="/transactions/:txn" element={<Transaction.Component />} />
+                  <Route
+                    path="/transactions/:txn"
+                    element={
+                      <ObjectLinks.Provider value={false}>
+                        <Transaction.Component />
+                      </ObjectLinks.Provider>
+                    }
+                  />
                   <Route path="/details" element={<Details />} />
                   <Route path="*" element={<Error404 />} />
                 </Routes>
