@@ -55,3 +55,6 @@ jobs:
           for app in chat explorer wallet; do
             (cd "packages/$app" && npx vitest run)
           done
+
+      - name: Test residency function and gate
+        run: npm run test:unit -w @bitcoin-computer/components

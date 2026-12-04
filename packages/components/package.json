@@ -31,12 +31,19 @@
     "./utils": {
       "types": "./built/common/utils.d.ts",
       "default": "./built/common/utils.js"
+    },
+    "./compliance": {
+      "types": "./built/compliance/index.d.ts",
+      "default": "./built/compliance/index.js"
     }
   },
   "typesVersions": {
     "*": {
       "utils": [
         "./built/common/utils.d.ts"
+      ],
+      "compliance": [
+        "./built/compliance/index.d.ts"
       ]
     }
   },
@@ -52,6 +59,7 @@
     "lint:fix": "eslint src --fix",
     "tsc:compile": "rm -rf built/* && tsc",
     "test": "vitest run",
+    "test:unit": "vitest run test/cloudfront-geoblock.test.ts test/cloudfront-distribution.test.ts test/compliance-gate.test.tsx",
     "types": "tsc --noEmit"
   },
   "dependencies": {
