@@ -3,6 +3,7 @@ export {
   OFAC_ASSETS,
   SOURCE_URL,
   SdnScreenError,
+  listedScripts,
   ofacAsset,
 } from './check.js'
 export type { SdnFailureCode, SdnList } from './check.js'

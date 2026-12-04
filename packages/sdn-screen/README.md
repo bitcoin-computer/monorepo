@@ -23,7 +23,7 @@ if (isListed(address, 'LTC')) {
 assertNotListed(address, 'LTC')
 ```
 
-`isListed(address, chain)` returns `true` when the address is on the loaded list. It throws when the list is missing, empty, older than the configured max age, dated in the future, or the last refresh failed. Callers must treat a throw as a refusal. That is fail-closed: the send, broadcast, or collect does not continue.
+`isListed(address, chain)` returns `true` when the address is on the loaded list. It throws when the list is missing, empty, older than the configured max age, dated more than 5 minutes in the future, or the last refresh failed. A refresh time that cannot be read is refused with its own message. Callers must treat a throw as a refusal. That is fail-closed: the send, broadcast, or collect does not continue.
 
 Matching compares output scripts, not only the address text. An older Litecoin `3…` address and the current `M…` form of the same script match. Uppercase and lowercase segwit match. `0x` addresses are compared in lowercase.
 
@@ -128,4 +128,4 @@ Mainnet only. Regtest and testnet do not call the package.
 - `packages/payment/src/collect.ts` checks the fee-collection address before it builds or broadcasts, when `NETWORK` is `mainnet`.
 - The wallet checks its own address when it unlocks, and checks the recipient before it sends, when `computer.getNetwork()` is `mainnet`. A listed wallet address is blocked.
 
-Bare multisig and P2PK outputs are screened by the P2PKH and P2WPKH addresses of their public keys. OP_RETURN outputs have no payment address and are left as they are. A standard output to a listed address is rejected.
+Bare multisig and P2PK outputs are screened by the P2PKH, P2WPKH, and P2SH-P2WPKH scripts of each compressed public key. An uncompressed key, or a multisig entry that is not a key, is skipped and the other keys are still screened. The node turns the loaded list into a set of output scripts once and looks each script up in that set. OP_RETURN outputs have no payment address and are left as they are. A standard output to a listed address is rejected.

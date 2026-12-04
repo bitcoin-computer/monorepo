@@ -149,6 +149,39 @@ describe('sdn-screen', () => {
     writeFileSync(process.env.SDN_LIST_PATH as string, JSON.stringify(list))
     expect(() => assertNotListed('LtcRandomUnusedAddress', 'LTC')).to.throw(/empty/)
   })
+
+  it('allows five minutes of clock skew and refuses an unreadable refresh time', () => {
+    const list: SdnList = {
+      sourceUrl: SOURCE_URL,
+      publishDate: '2026-01-02',
+      sha256: 'skew-a',
+      refreshedAt: new Date(Date.now() + 4 * 60 * 1000).toISOString(),
+      maxAgeMs: 48 * 60 * 60 * 1000,
+      ok: true,
+      chains: { LTC: ['LtcListedFixtureAddress'] },
+    }
+    const file = process.env.SDN_LIST_PATH as string
+    writeFileSync(file, JSON.stringify(list))
+    expect(isListed('LtcRandomUnusedAddress', 'LTC')).to.equal(false)
+    expect(isListed('LtcListedFixtureAddress', 'LTC')).to.equal(true)
+
+    list.sha256 = 'skew-ab'
+    list.refreshedAt = new Date(Date.now() + 6 * 60 * 1000).toISOString()
+    writeFileSync(file, JSON.stringify(list))
+    expect(() => isListed('LtcListedFixtureAddress', 'LTC')).to.throw(/dated in the future/)
+
+    list.sha256 = 'skew-abc'
+    list.refreshedAt = 'not-a-time'
+    writeFileSync(file, JSON.stringify(list))
+    try {
+      isListed('LtcListedFixtureAddress', 'LTC')
+      expect.fail('unreadable refresh time should refuse')
+    } catch (error) {
+      const message = (error as Error).message
+      expect(message).to.match(/unreadable/)
+      expect(message).to.not.match(/future/)
+    }
+  })
 })
 
 describe('browser list', () => {

@@ -122,10 +122,28 @@ export function outputScript(address: string, asset: string): Buffer | null {
   }
 }
 
-function sameScript(left: string, right: string, asset: string): boolean {
-  const a = outputScript(left, asset)
-  const b = outputScript(right, asset)
-  return a !== null && b !== null && a.equals(b)
+/** A clock a few minutes ahead of this machine is not a future-dated list. */
+const CLOCK_SKEW_MS = 5 * 60 * 1000
+
+const scriptSets = new WeakMap<SdnList, Map<string, Set<string>>>()
+
+/** Output scripts of one chain, built once for the loaded list. */
+export function listedScripts(list: SdnList, chain: string): Set<string> {
+  const asset = ofacAsset(chain)
+  let byAsset = scriptSets.get(list)
+  if (!byAsset) {
+    byAsset = new Map()
+    scriptSets.set(list, byAsset)
+  }
+  const cached = byAsset.get(asset)
+  if (cached) return cached
+  const set = new Set<string>()
+  for (const address of list.chains[asset] ?? []) {
+    const script = outputScript(address, asset)
+    if (script) set.add(script.toString('hex'))
+  }
+  byAsset.set(asset, set)
+  return set
 }
 
 export function assertUsable(list: SdnList, now: number, maxAgeMs: number): void {
@@ -134,7 +152,10 @@ export function assertUsable(list: SdnList, now: number, maxAgeMs: number): void
     throw new SdnScreenError(`OFAC SDN: sanctions list refresh failed${detail}`, 'refresh-failed')
   }
   const refreshedAt = Date.parse(list.refreshedAt)
-  if (!Number.isFinite(refreshedAt) || refreshedAt > now) {
+  if (!Number.isFinite(refreshedAt)) {
+    throw new SdnScreenError('OFAC SDN: sanctions list refresh time is unreadable', 'stale')
+  }
+  if (refreshedAt > now + CLOCK_SKEW_MS) {
     throw new SdnScreenError('OFAC SDN: sanctions list is dated in the future', 'stale')
   }
   if (now - refreshedAt > maxAgeMs) {
@@ -150,9 +171,10 @@ export function listedIn(list: SdnList, address: string, chain: string): boolean
   const asset = ofacAsset(chain)
   const addresses = list.chains[asset] ?? []
   const normalized = normalizeAddress(address, asset)
-  return addresses.some(
-    (item) => normalizeAddress(item, asset) === normalized || sameScript(item, address, asset),
-  )
+  if (addresses.some((item) => normalizeAddress(item, asset) === normalized)) return true
+  const script = outputScript(address, asset)
+  if (!script) return false
+  return listedScripts(list, chain).has(script.toString('hex'))
 }
 
 export function assertClear(list: SdnList, address: string, chain: string, now: number, maxAgeMs: number): void {
