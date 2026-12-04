@@ -224,9 +224,10 @@ export class Commodity extends TBC777 {
    * True when `rev` was built by exactly this module's Commodity and that
    * object's own salt is non-empty. A subclass does not count.
    *
-   * An unconfirmed root is the object in hand. Syncing it would invalidate.
-   * Its prototype is this load's Commodity exactly when the exact check would
-   * pass. A confirmed root is read with `computer.sync(..., { exact: true })`.
+   * Any root in hand takes the no-sync path, including a claimed mint, which
+   * is always confirmed. Its prototype is this load's Commodity exactly when
+   * the exact check would pass. Any other root is read with
+   * `computer.sync(..., { exact: true })`.
    */
   private async lineageOk(rev: string, inHand?: object): Promise<boolean> {
     let root: object

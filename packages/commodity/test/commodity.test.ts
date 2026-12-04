@@ -1360,7 +1360,7 @@ describe('exact Commodity root', () => {
   }
 
   async function expectRootRefused(root: string): Promise<void> {
-    expect(await bagIsGenuine(computer, { _root: root, mod })).to.eq(false)
+    expect(await bagIsGenuine(computer, { _root: root, mod }, mod)).to.eq(false)
     const reader = new Computer({ url, chain, network })
     const loaded = (await reader.load(mod)) as { Commodity: new (...args: never[]) => object }
     let message = ''
@@ -1561,6 +1561,78 @@ describe('exact Commodity root', () => {
     expect(await bag.isGenuine()).to.eq(true)
     await expectRootRefused(bag._root)
     await expectMergeRefused(bag)
+  })
+})
+
+describe('which bags CommodityHelper counts', () => {
+  it('skips a bag whose mod is not a module', async () => {
+    const { computer, mod, mint } = await mintClaimAndGet()
+    const pk = computer.getPublicKey()
+    const helper = new CommodityHelper(computer, mod)
+    const expected = await helper.balanceOf(pk)
+    expect(expected).to.eq(mint.amount)
+
+    const sender = await fundedComputer(2)
+    const odd = await sender.new(
+      Commodity,
+      [{ to: pk, amount: 5n, salt: '', mod: 'not-a-module' }],
+      mod,
+    )
+    await mineBlocks(sender, 1)
+    await computer.waitForIndexed(odd._id)
+    expect(await computer.getOUTXOs({ publicKey: pk, mod })).to.include(odd._id)
+
+    expect(await helper.balanceOf(pk)).to.eq(expected)
+    const recipient = new Computer({ url, chain, network })
+    await helper.transfer(recipient.getPublicKey(), 1n)
+    await mineBlocks(computer, 1)
+    expect(await helper.balanceOf(pk)).to.eq(expected - 1n)
+  })
+
+  it("counts only bags of the helper's own module", async () => {
+    const computer = await fundedComputer(6)
+    const pk = computer.getPublicKey()
+    const helperA = new CommodityHelper(computer)
+    const modA = await helperA.deploy()
+    await mineBlocks(computer, 1)
+    const helperB = new CommodityHelper(computer)
+    const modB = await helperB.deploy()
+    await mineBlocks(computer, 1)
+
+    const mint = await createMint(computer, modB, 'x')
+    await confirmMint(computer, mint, modB)
+    await mint.claim()
+    await mineBlocks(computer, 1)
+    const x = await asOwner(computer, await computer.latest(mint._id))
+    const bBefore = await helperB.balanceOf(pk)
+    expect(bBefore > 0n).to.eq(true)
+    expect(await helperA.balanceOf(pk)).to.eq(0n)
+
+    const { tx, effect } = await computer.encode({
+      exp: `x.transfer("${pk}", 5n)`,
+      env: { x: x._rev },
+      mod: modA,
+    })
+    await computer.broadcast(tx)
+    await mineBlocks(computer, 1)
+    await computer.waitForIndexed(tx.getId())
+    expect((effect.res as SmartContract<typeof Commodity>).mod).to.eq(modB)
+
+    // The 5 is a new output, so the index files it under the transaction tag
+    // (module A). A must not count it. B still holds the updated parent.
+    expect(await helperA.balanceOf(pk)).to.eq(0n)
+    expect(await helperB.balanceOf(pk)).to.eq(bBefore - 5n)
+    const recipient = new Computer({ url, chain, network })
+    try {
+      await helperA.transfer(recipient.getPublicKey(), 5n)
+      expect.fail('should have thrown')
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : String(err)
+      if (message.includes('should have thrown')) throw err
+      expect(message).to.include('Could not send entire amount')
+    }
+    expect(await helperA.balanceOf(pk)).to.eq(0n)
+    expect(await helperB.balanceOf(pk)).to.eq(bBefore - 5n)
   })
 })
 
