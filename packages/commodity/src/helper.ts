@@ -14,17 +14,22 @@ function classRefused(err: unknown): boolean {
 }
 
 /**
- * True when the bag's root was built by exactly that module's Commodity and
- * the root's own salt is non-empty. Uses the exact-class check on sync.
- * Does not call a method of the bag.
+ * True when `bag` belongs to `mod`, its root was built by exactly that
+ * module's Commodity, and the root's own salt is non-empty.
+ * Returns false when `mod` does not load. Does not call a method of the bag.
  */
 export async function bagIsGenuine(
   computer: Computer,
-  bag: { _root?: string; mod?: string; root?: string },
+  bag: { _root?: string; mod?: string },
+  mod: string,
 ): Promise<boolean> {
-  const mod = bag.mod || bag.root
-  if (!mod || !bag._root) return false
-  const loaded = (await computer.load(mod)) as { Commodity?: unknown }
+  if (!mod || bag.mod !== mod || !bag._root) return false
+  let loaded: { Commodity?: unknown }
+  try {
+    loaded = (await computer.load(mod)) as { Commodity?: unknown }
+  } catch {
+    return false
+  }
   const cls = loaded.Commodity
   if (typeof cls !== 'function') return false
   let root: object
@@ -81,7 +86,7 @@ export class CommodityHelper {
     )) as SmartContract<typeof Commodity>[]
     const genuine: SmartContract<typeof Commodity>[] = []
     for (const bag of bags) {
-      if (bag.amount > 0n && (await bagIsGenuine(this.computer, bag))) genuine.push(bag)
+      if (bag.amount > 0n && (await bagIsGenuine(this.computer, bag, this.mod))) genuine.push(bag)
     }
     return genuine
   }
