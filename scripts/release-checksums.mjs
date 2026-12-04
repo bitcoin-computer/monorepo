@@ -18,10 +18,13 @@
  *   minisign -G -W -s /secure/bc-release.key -p minisign.pub
  *   MINISIGN_SECRET_KEY=/secure/bc-release.key npm run release:checksums
  *
- * Do not commit the secret key. The secret path is resolved with realpath
- * before the inside-repo check. Verifiers run:
+ * Do not commit the secret key. The secret path is resolved with
+ * realpathSync.native before the inside-repo check. Verifiers run both
+ * commands. The signature alone does not show that the app files still match
+ * the checksums:
  *
  *   minisign -Vm wallet-0.28.0-beta.0-SHA256SUMS -p minisign.pub -x wallet-0.28.0-beta.0-SHA256SUMS.minisig
+ *   shasum -a 256 -c wallet-0.28.0-beta.0-SHA256SUMS
  *
  * Password-encrypted keys are not used. minisign reads that password from a
  * terminal, and a release build is not interactive. Generate the key with -W
@@ -39,9 +42,12 @@
  *   playground (sandboxed user-content host)
  *
  * Pass dist directories to checksum those instead of the defaults.
- * Build the apps first (`build:prod`). This script does not rebuild them.
- * MINISIGN_PUBLIC_KEY overrides the public key used to verify. A release leaves
- * it unset and verifies with minisign.pub.
+ * Build the apps first (`build:prod`). This script does not rebuild them,
+ * and `build:prod` does not run it. Run the command above by hand before
+ * attaching the release files.
+ * MINISIGN_PUBLIC_KEY must be unset, or it must be the same file as
+ * minisign.pub. A different path is refused. The signature is verified
+ * against the repository minisign.pub.
  */
 
 import { createHash } from "node:crypto";
@@ -52,25 +58,31 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
-const MONOREPO_ROOT = realpathSync(path.resolve(SCRIPT_DIR, ".."));
+const MONOREPO_ROOT = realpathSync.native(path.resolve(SCRIPT_DIR, ".."));
 const WORKSPACE_ROOT = path.resolve(MONOREPO_ROOT, "..");
 
 export const DEX_SKIP_WARNING =
   "WARNING: SKIPPING DEX. packages/dex/package.json is not in this checkout, so no DEX checksum or signature will be written.";
 
+class ReleaseError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = "ReleaseError";
+  }
+}
+
 function fail(message) {
-  console.error(message);
-  process.exit(1);
+  throw new ReleaseError(message);
 }
 
 function canonicalPath(filePath) {
   const resolved = path.resolve(filePath);
   try {
-    return realpathSync(resolved);
+    return realpathSync.native(resolved);
   } catch (error) {
     if (error.code !== "ENOENT") throw error;
     try {
-      return path.join(realpathSync(path.dirname(resolved)), path.basename(resolved));
+      return path.join(realpathSync.native(path.dirname(resolved)), path.basename(resolved));
     } catch (parentError) {
       if (parentError.code !== "ENOENT") throw parentError;
       return resolved;
@@ -79,8 +91,9 @@ function canonicalPath(filePath) {
 }
 
 function isInside(child, parent) {
-  const relative = path.relative(parent, child);
-  return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
+  const rel = path.relative(parent, child);
+  const outside = rel === ".." || rel.startsWith(".." + path.sep) || path.isAbsolute(rel);
+  return rel === "" || !outside;
 }
 
 function repoRoots() {
@@ -124,23 +137,33 @@ export function isMinisignPublicKey(text) {
   return /^RW[A-Za-z0-9+/]+={0,2}$/.test(lines[1]);
 }
 
-function publicKeyPath() {
-  const chosen = process.env.MINISIGN_PUBLIC_KEY
-    ? canonicalPath(process.env.MINISIGN_PUBLIC_KEY)
-    : path.join(MONOREPO_ROOT, "minisign.pub");
-  if (!existsSync(chosen)) {
-    fail(`minisign public key does not exist: ${chosen}`);
+export function resolvePublicKey(repoPubPath, envPubPath) {
+  const repo = canonicalPath(repoPubPath);
+  if (envPubPath) {
+    const chosen = canonicalPath(envPubPath);
+    if (chosen !== repo) {
+      fail(
+        `Refusing to sign: MINISIGN_PUBLIC_KEY (${chosen}) differs from the repository public key (${repo}). The signature must verify against the repository public key.`,
+      );
+    }
   }
-  const text = readFileSync(chosen, "utf8");
+  if (!existsSync(repo)) {
+    fail(`minisign public key does not exist: ${repo}`);
+  }
+  const text = readFileSync(repo, "utf8");
   if (isPlaceholderPublicKey(text)) {
     fail(
-      `Refusing to sign: ${chosen} is still a placeholder, not a minisign public key. Replace it with the real public key.`,
+      `Refusing to sign: ${repo} is still a placeholder, not a minisign public key. Replace it with the real public key.`,
     );
   }
   if (!isMinisignPublicKey(text)) {
-    fail(`Refusing to sign: ${chosen} is not a minisign public key.`);
+    fail(`Refusing to sign: ${repo} is not a minisign public key.`);
   }
-  return chosen;
+  return repo;
+}
+
+function publicKeyPath() {
+  return resolvePublicKey(path.join(MONOREPO_ROOT, "minisign.pub"), process.env.MINISIGN_PUBLIC_KEY);
 }
 
 function safeToken(value, label) {
@@ -221,7 +244,7 @@ async function deleteOldSignatures(dir) {
   }
 }
 
-async function writeChecksums(dir, keyPath, pubPath) {
+export async function writeChecksums(dir, keyPath, pubPath) {
   const { app, version } = await releaseIdentity(dir);
   const { sums, sig } = artifactNames(app, version);
   const comment = `Bitcoin Computer ${app} ${version} release checksums`;
@@ -288,18 +311,26 @@ function defaultDists() {
 function isMainModule() {
   if (!process.argv[1]) return false;
   try {
-    return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+    return realpathSync.native(process.argv[1]) === realpathSync.native(fileURLToPath(import.meta.url));
   } catch {
     return false;
   }
 }
 
 if (isMainModule()) {
-  const keyPath = secretKeyPath();
-  const pubPath = publicKeyPath();
-  const requested = process.argv.slice(2).map((dir) => path.resolve(dir));
-  const dists = requested.length > 0 ? requested : defaultDists();
-  for (const dir of dists) {
-    await writeChecksums(dir, keyPath, pubPath);
+  try {
+    const keyPath = secretKeyPath();
+    const pubPath = publicKeyPath();
+    const requested = process.argv.slice(2).map((dir) => path.resolve(dir));
+    const dists = requested.length > 0 ? requested : defaultDists();
+    for (const dir of dists) {
+      await writeChecksums(dir, keyPath, pubPath);
+    }
+  } catch (error) {
+    if (error instanceof ReleaseError) {
+      console.error(error.message);
+      process.exit(1);
+    }
+    throw error;
   }
 }

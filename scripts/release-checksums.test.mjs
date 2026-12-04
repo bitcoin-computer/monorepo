@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { mkdtemp, mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { dexSkipWarning, isMinisignPublicKey } from "./release-checksums.mjs";
+import { dexSkipWarning, isMinisignPublicKey, resolvePublicKey, writeChecksums } from "./release-checksums.mjs";
 
 const scriptPath = path.join(path.dirname(fileURLToPath(import.meta.url)), "release-checksums.mjs");
 const monorepoRoot = path.resolve(path.dirname(scriptPath), "..");
@@ -50,8 +50,7 @@ test("release build writes an app-version checksum and a verified signature", as
     assert.equal(isMinisignPublicKey(await readFile(pub, "utf8")), true);
 
     const sumsName = "wallet-9.9.9-SHA256SUMS";
-    const result = run([dist], { MINISIGN_SECRET_KEY: secret, MINISIGN_PUBLIC_KEY: pub });
-    assert.equal(result.status, 0, result.stderr || result.stdout);
+    await writeChecksums(dist, secret, pub);
 
     const sumsPath = path.join(dist, sumsName);
     const sums = await readFile(sumsPath, "utf8");
@@ -125,27 +124,99 @@ test("release checksums require a temporary key outside the repository", async (
     assert.match(linked.stderr, /Refusing to sign with a key inside the repository/);
     assert.match(linked.stderr, new RegExp(monorepoRoot.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
     assert.equal(existsSync(path.join(monorepoRoot, "temp-release.key")), false);
+
+    const child = path.join(monorepoRoot, "..foo", "release.key");
+    const insideFoo = run([dist], { MINISIGN_SECRET_KEY: child });
+    assert.notEqual(insideFoo.status, 0);
+    assert.match(insideFoo.stderr, /inside the repository/);
+    assert.equal(existsSync(child), false);
+
+    const outsideDir = path.join(dir, "..foo");
+    await mkdir(outsideDir);
+    const { secret } = await generateKey(outsideDir);
+    const outsideFoo = run([dist], { MINISIGN_SECRET_KEY: secret });
+    assert.doesNotMatch(outsideFoo.stderr, /inside the repository/);
+    assert.equal(existsSync(secret), true);
+
+    if (process.platform === "darwin") {
+      const letter = monorepoRoot.search(/[A-Za-z]/);
+      const flipped =
+        monorepoRoot.slice(0, letter) +
+        (monorepoRoot[letter] === monorepoRoot[letter].toLowerCase()
+          ? monorepoRoot[letter].toUpperCase()
+          : monorepoRoot[letter].toLowerCase()) +
+        monorepoRoot.slice(letter + 1);
+      const cased = path.join(flipped, "not-a-release-key");
+      const casedResult = run([dist], { MINISIGN_SECRET_KEY: cased });
+      assert.match(casedResult.stderr, /inside the repository/);
+      assert.match(casedResult.stderr, new RegExp(monorepoRoot.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+      assert.equal(existsSync(path.join(monorepoRoot, "not-a-release-key")), false);
+    }
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
 });
 
 test("a placeholder public key is refused before a signature is written", async () => {
-  const dir = await mkdtemp(path.join(tmpdir(), "bc-release-placeholder-"));
+  const dir = await mkdtemp(path.join(tmpdir(), "bc-release-pub-"));
+  try {
+    assert.equal(/placeholder/i.test(dir), false);
+    const fixture = path.join(dir, "repo.pub");
+    await writeFile(fixture, "Placeholder. This is not a minisign public key.\n");
+    const dist = path.join(dir, "dist");
+    await mkdir(dist);
+    const sig = path.join(dist, "explorer-9.9.9-SHA256SUMS.minisig");
+    await writeFile(sig, "stale\n");
+    let thrown;
+    try {
+      resolvePublicKey(fixture, "");
+    } catch (error) {
+      thrown = error;
+    }
+    assert.ok(thrown);
+    assert.match(thrown.message.replaceAll(dir, ""), /placeholder/);
+    assert.equal(await readFile(sig, "utf8"), "stale\n");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("MINISIGN_PUBLIC_KEY must be the repository public key", async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), "bc-release-pub-"));
   try {
     const dist = path.join(dir, "dist");
     await mkdir(dist);
     await writeFile(
       path.join(dir, "package.json"),
-      JSON.stringify({ name: "@bitcoin-computer/explorer", version: "9.9.9" }),
+      JSON.stringify({ name: "@bitcoin-computer/wallet", version: "9.9.9" }),
     );
     await writeFile(path.join(dist, "index.html"), "<p>app</p>\n");
-    await writeFile(path.join(dist, "explorer-9.9.9-SHA256SUMS.minisig"), "stale\n");
-    const { secret } = await generateKey(path.join(dir, "keys"));
-    const result = run([dist], { MINISIGN_SECRET_KEY: secret, MINISIGN_PUBLIC_KEY: "" });
-    assert.notEqual(result.status, 0);
-    assert.match(result.stderr, /placeholder/);
-    assert.equal(existsSync(path.join(dist, "explorer-9.9.9-SHA256SUMS.minisig")), true);
+    const { secret, pub } = await generateKey(path.join(dir, "keys"));
+    const { secret: otherSecret, pub: otherPub } = await generateKey(path.join(dir, "other"));
+    const repoPub = path.join(dir, "minisign.pub");
+    await writeFile(repoPub, await readFile(pub));
+    const link = path.join(dir, "same.pub");
+    await symlink(repoPub, link);
+
+    assert.throws(() => resolvePublicKey(repoPub, otherPub), /differs from the repository public key/);
+    assert.equal(resolvePublicKey(repoPub, link), realpathSync.native(repoPub));
+
+    const sig = path.join(dist, "wallet-9.9.9-SHA256SUMS.minisig");
+    await writeFile(sig, "stale\n");
+    const refused = run([dist], { MINISIGN_SECRET_KEY: secret, MINISIGN_PUBLIC_KEY: otherPub });
+    assert.notEqual(refused.status, 0);
+    assert.match(refused.stderr, /differs from the repository public key/);
+    assert.equal(await readFile(sig, "utf8"), "stale\n");
+
+    await assert.rejects(() => writeChecksums(dist, otherSecret, repoPub), /signature verification failed/);
+    assert.equal(existsSync(sig), false);
+    await writeChecksums(dist, secret, repoPub);
+    const verified = spawnSync(
+      "minisign",
+      ["-Vm", path.join(dist, "wallet-9.9.9-SHA256SUMS"), "-p", repoPub, "-x", sig],
+      { encoding: "utf8" },
+    );
+    assert.equal(verified.status, 0, verified.stderr || verified.stdout);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
@@ -165,8 +236,7 @@ test("a failed sign deletes the old signature and does not leave a new one", asy
     const { pub } = await generateKey(path.join(dir, "keys"));
     const bogus = path.join(dir, "keys", "empty.key");
     await writeFile(bogus, "");
-    const result = run([dist], { MINISIGN_SECRET_KEY: bogus, MINISIGN_PUBLIC_KEY: pub });
-    assert.notEqual(result.status, 0);
+    await assert.rejects(() => writeChecksums(dist, bogus, pub), /minisign failed to sign/);
     assert.equal(existsSync(path.join(dist, "wallet-9.9.9-SHA256SUMS.minisig")), false);
     assert.equal(existsSync(path.join(dist, "SHA256SUMS.minisig")), false);
   } finally {
