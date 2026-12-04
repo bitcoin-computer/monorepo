@@ -56,8 +56,9 @@ function handler(event) {
   var region = headerValue(headers, 'cloudfront-viewer-country-region')
 
   // CloudFront adds these headers only when the behavior's cache policy or
-  // origin request policy includes them. If a header this decision needs is
-  // missing, let the request through.
+  // origin request policy includes them. It does not add
+  // CloudFront-Viewer-Country-Region for requests from the AWS network.
+  // If a header this decision needs is missing, let the request through.
   if (!country) return event.request
   if (BLOCKED_COUNTRIES[country]) return blockResponse()
 

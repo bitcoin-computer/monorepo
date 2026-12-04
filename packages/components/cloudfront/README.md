@@ -4,17 +4,20 @@
 
 CloudFront already resolves the viewer to a country and region, so the apps no longer ship or query an IP-to-location list.
 
-A viewer-request function can read `CloudFront-Viewer-Country` and `CloudFront-Viewer-Country-Region` when either the cache policy or the origin request policy lists them. List the two headers on an origin request policy and keep the behavior's current cache policy, so the cache key stays the same. An origin request policy requires a cache policy on that same behavior.
+A viewer-request function can read `CloudFront-Viewer-Country` and `CloudFront-Viewer-Country-Region` when either the cache policy or the origin request policy lists them. List the two headers on an origin request policy and keep the behavior's current cache policy, so the cache key stays the same. An origin request policy requires a cache policy on that same behavior. `distribution.sh` sets the origin request policy only where a behavior has a cache policy and does not already have an origin request policy. If one is already set, leave it and add the two headers to that policy. A behavior that still uses legacy cache settings, with no cache policy, is left without an origin request policy.
 
-The distributions are not in this repo. Run these steps once in the account that serves the three sites, then repeat the distribution update for each distribution id. `E123EXAMPLE` is a placeholder.
+CloudFront does not add `CloudFront-Viewer-Country-Region` for requests that originate from the AWS network. A US or UA request with no region header is allowed. Any missing header this decision needs lets the request through.
 
-CloudFront allows one viewer-request function per behavior. If a behavior already has one, such as a deep-link function, combine that code with `geoblock.js` and publish the combined function. The steps below stop instead of removing the existing function.
+The distributions are not in this repo. Run these steps once in the account that serves the three sites, then repeat the distribution update for each distribution id. `E123EXAMPLE` is a placeholder. Run `distribution.sh`. Do not source it.
+
+CloudFront allows one viewer-request function per behavior. If a behavior already has one, such as a deep-link function, combine that code with `geoblock.js` and publish the combined function. `prepare` stops instead of removing the existing function.
 
 Self-hosters turn region blocking off by not attaching this function. Turn the first-use attestation off with `VITE_ATTESTATION=false` in `.env.production.local` for the wallet, explorer, and DEX. That file overrides `.env.production`. A copied `.env` does not.
 
 ```bash
 FUNCTION=bc-residency-geoblock
 FILE=packages/components/cloudfront/geoblock.js
+SCRIPT=packages/components/cloudfront/distribution.sh
 
 aws cloudfront create-function \
   --name "$FUNCTION" \
@@ -39,7 +42,6 @@ ORIGIN_POLICY_ID=$(aws cloudfront create-origin-request-policy --origin-request-
   "QueryStringsConfig": { "QueryStringBehavior": "none" }
 }' --query 'OriginRequestPolicy.Id' --output text)
 
-# Private S3 origin, so the bucket URL cannot serve the files.
 OAC_ID=$(aws cloudfront create-origin-access-control --origin-access-control-config '{
   "Name": "bc-residency-oac",
   "Description": "Read the hosted app from CloudFront only",
@@ -50,88 +52,58 @@ OAC_ID=$(aws cloudfront create-origin-access-control --origin-access-control-con
 
 ARN=$(aws cloudfront describe-function --name "$FUNCTION" --stage LIVE --query 'FunctionSummary.FunctionARN' --output text)
 
-# Managed cache policy CachingDisabled. /sdn-list.json must not be cached.
-CACHING_DISABLED=4135ea2d-6df8-44a3-9df3-4b5a84be39ad
-
 DIST_ID=E123EXAMPLE
 aws cloudfront get-distribution-config --id "$DIST_ID" > /tmp/bc-dist.json
-
-if jq -e '
-  [ .DistributionConfig.DefaultCacheBehavior, (.DistributionConfig.CacheBehaviors.Items // [])[] ]
-  | map(select(any((.FunctionAssociations.Items // [])[]; .EventType == "viewer-request")))
-  | length > 0
-' /tmp/bc-dist.json >/dev/null; then
-  echo "A behavior already has a viewer-request function. Combine it with geoblock.js, then attach that combined function."
-  exit 1
-fi
-
-jq --arg arn "$ARN" --arg originPolicy "$ORIGIN_POLICY_ID" --arg oac "$OAC_ID" --arg cachingDisabled "$CACHING_DISABLED" '
-  def arm:
-    .OriginRequestPolicyId = $originPolicy
-    | .FunctionAssociations.Items = ((.FunctionAssociations.Items // []) + [{FunctionARN: $arn, EventType: "viewer-request"}])
-    | .FunctionAssociations.Quantity = (.FunctionAssociations.Items | length);
-  .DistributionConfig.Origins.Items |= map(
-    if .S3OriginConfig then
-      .OriginAccessControlId = $oac
-      | .S3OriginConfig.OriginAccessIdentity = ""
-    else . end
-  )
-  | .DistributionConfig.DefaultCacheBehavior |= arm
-  | .DistributionConfig.CacheBehaviors.Items = (
-      [ (.DistributionConfig.CacheBehaviors.Items // [])[]
-        | if .PathPattern == "/sdn-list.json" then .CachePolicyId = $cachingDisabled else . end
-        | arm ]
-      + (
-          if any((.DistributionConfig.CacheBehaviors.Items // [])[]; .PathPattern == "/sdn-list.json")
-          then []
-          else [
-            .DistributionConfig.DefaultCacheBehavior
-            | .PathPattern = "/sdn-list.json"
-            | .CachePolicyId = $cachingDisabled
-          ]
-          end
-        )
-    )
-  | .DistributionConfig.CacheBehaviors.Quantity = (.DistributionConfig.CacheBehaviors.Items | length)
-  | .DistributionConfig
-' /tmp/bc-dist.json > /tmp/bc-dist-config.json
-
+bash "$SCRIPT" prepare /tmp/bc-dist.json /tmp/bc-dist-config.json "$ARN" "$ORIGIN_POLICY_ID" "$OAC_ID"
 diff -u <(jq -S .DistributionConfig /tmp/bc-dist.json) <(jq -S . /tmp/bc-dist-config.json) || true
 ```
 
-Read the diff before applying it. The only cache policy that should change is `/sdn-list.json`, which uses CachingDisabled (`4135ea2d-6df8-44a3-9df3-4b5a84be39ad`). Every other behavior keeps its current cache policy. The diff also sets Origin Access Control on each S3 origin. Skip an origin that is not the site bucket. `/sdn-list.json` is not in this repo; the path behavior is there so a deployed list is not cached.
+If `prepare` stops because an origin is an S3 website endpoint, move that origin to the S3 REST endpoint first. Origin Access Control does not apply to a website endpoint, and Block Public Access would take the site offline. Do not change the bucket until the origin is the REST endpoint.
 
-```bash
-aws cloudfront update-distribution \
-  --id "$DIST_ID" \
-  --if-match "$(jq -r .ETag /tmp/bc-dist.json)" \
-  --distribution-config "file:///tmp/bc-dist-config.json"
-```
+If `prepare` stops because a viewer-request function is already attached, combine it with `geoblock.js` and run `prepare` again with the combined function's ARN.
 
-Make the site bucket private. `put-bucket-policy` replaces the whole policy, so merge this statement into the existing policy first. Turn on Block Public Access. A direct request for an object, such as `https://BUCKET.s3.amazonaws.com/index.html`, must fail.
+Read the warnings and the diff before applying them. The only cache policy that should change is `/sdn-list.json`, which uses CachingDisabled (`4135ea2d-6df8-44a3-9df3-4b5a84be39ad`). Every other behavior keeps its current cache policy. An existing origin request policy is left as it is: add `CloudFront-Viewer-Country` and `CloudFront-Viewer-Country-Region` to that policy. A legacy behavior with no cache policy does not get an origin request policy. Give it a cache policy first, then set the origin request policy. The diff sets Origin Access Control on each S3 REST origin. Skip an origin that is not the site bucket. `/sdn-list.json` is not in this repo; the path behavior is there so a deployed list is not cached.
+
+Grant the bucket permission before `update-distribution`. If the bucket is private today with an origin access identity, switching the origin to Origin Access Control first would stop the site until this statement is in place. Keep the origin access identity statement. `put-bucket-policy` replaces the whole policy, so merge, then apply. If reading the policy fails for any reason other than a missing policy, stop. Do not apply an empty policy, and do not run `update-distribution` unless `put-bucket-policy` succeeds.
 
 ```bash
 ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
 BUCKET=your-site-bucket
+rm -f /tmp/bc-bucket-policy.json
 
+if aws s3api get-bucket-policy --bucket "$BUCKET" --query Policy --output text > /tmp/bc-bucket-policy.json 2>/tmp/bc-bucket-policy.err; then
+  true
+elif grep -q NoSuchBucketPolicy /tmp/bc-bucket-policy.err; then
+  printf '%s\n' '{"Version":"2012-10-17","Statement":[]}' > /tmp/bc-bucket-policy.json
+else
+  cat /tmp/bc-bucket-policy.err >&2
+fi
+
+if [ -s /tmp/bc-bucket-policy.json ]; then
+  bash "$SCRIPT" bucket-policy /tmp/bc-bucket-policy.json /tmp/bc-bucket-policy-new.json "$ACCOUNT" "$DIST_ID" "$BUCKET"
+  diff -u <(jq -S . /tmp/bc-bucket-policy.json) <(jq -S . /tmp/bc-bucket-policy-new.json) || true
+  if aws s3api put-bucket-policy --bucket "$BUCKET" --policy file:///tmp/bc-bucket-policy-new.json; then
+    aws cloudfront update-distribution \
+      --id "$DIST_ID" \
+      --if-match "$(jq -r .ETag /tmp/bc-dist.json)" \
+      --distribution-config file:///tmp/bc-dist-config.json
+  fi
+fi
+```
+
+After the distribution is deployed, and again after any later distribution change, fetch the config and check it. The check fails if a behavior lost the function, an origin request policy is not the one this update set or the one it kept, a legacy behavior gained an origin request policy without a cache policy, or an S3 REST origin lost Origin Access Control.
+
+```bash
+aws cloudfront get-distribution-config --id "$DIST_ID" > /tmp/bc-dist-after.json
+bash "$SCRIPT" check /tmp/bc-dist-after.json "$ARN" "$ORIGIN_POLICY_ID" "$OAC_ID" /tmp/bc-dist.json
+```
+
+`check` prints `distribution check ok` when the live config matches. Turn on Block Public Access only after that. A direct request for an object, such as `https://BUCKET.s3.amazonaws.com/index.html`, must then fail.
+
+```bash
 aws s3api put-public-access-block \
   --bucket "$BUCKET" \
   --public-access-block-configuration '{"BlockPublicAcls":true,"IgnorePublicAcls":true,"BlockPublicPolicy":true,"RestrictPublicBuckets":true}'
-```
-
-```json
-{
-  "Sid": "AllowCloudFrontServicePrincipalReadOnly",
-  "Effect": "Allow",
-  "Principal": { "Service": "cloudfront.amazonaws.com" },
-  "Action": "s3:GetObject",
-  "Resource": "arn:aws:s3:::BUCKET/*",
-  "Condition": {
-    "StringEquals": {
-      "AWS:SourceArn": "arn:aws:cloudfront::ACCOUNT:distribution/DIST_ID"
-    }
-  }
-}
 ```
 
 Check the published function, then check each app. `test-function` shows that the code returns the block page. It does not show that the distribution is attached. After attachment, a request from a restricted country must return 403 and the title "This application is not available in your region". Do that for the DEX, the explorer, and the wallet. Sending `CloudFront-Viewer-Country` yourself is not that check: CloudFront sets the header. If the header is missing, the function lets the request through.
@@ -165,4 +137,4 @@ aws cloudfront test-function \
 
 `FunctionOutput` must contain `"statusCode":403` and `not available in your region`.
 
-A later edit uses `aws cloudfront update-function` with the DEVELOPMENT ETag, then `publish-function` again.
+A later edit uses `aws cloudfront update-function` with the DEVELOPMENT ETag, then `publish-function` again. Run `check` again after the distribution change.

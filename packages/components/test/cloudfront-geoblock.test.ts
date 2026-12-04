@@ -52,4 +52,9 @@ describe('CloudFront residency function', () => {
     const input = event()
     expect(handler(input)).toBe(input.request)
   })
+
+  it.each(['US', 'UA'])('allows %s when CloudFront sends no region header', (country) => {
+    const input = event(country)
+    expect(handler(input)).toBe(input.request)
+  })
 })
