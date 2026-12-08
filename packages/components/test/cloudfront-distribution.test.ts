@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -146,6 +146,21 @@ describe('distribution.sh prepare', () => {
     expect(result.stderr).toContain('Block Public Access')
   })
 
+  it('stops on an empty file or a config with no cache behaviors', () => {
+    const dir = tempDir()
+    const empty = join(dir, 'empty.json')
+    writeFileSync(empty, '')
+    const emptyResult = exec(['prepare', empty, join(dir, 'out.json'), arn, originPolicy, oac])
+    expect(emptyResult.status).not.toBe(0)
+    expect(emptyResult.stderr).toContain('no distribution config')
+    expect(existsSync(join(dir, 'out.json'))).toBe(false)
+
+    const bare = write(dir, 'bare.json', { DistributionConfig: { Origins: { Items: [] } } })
+    const bareResult = exec(['prepare', bare, join(dir, 'out2.json'), arn, originPolicy, oac])
+    expect(bareResult.status).not.toBe(0)
+    expect(bareResult.stderr).toContain('no cache behaviors')
+  })
+
   it('stops when a viewer-request function is already attached', () => {
     const dir = tempDir()
     const body = distribution()
@@ -201,6 +216,63 @@ describe('distribution.sh check', () => {
     const legacyResult = exec(['check', legacyPath, arn, originPolicy, oac, input])
     expect(legacyResult.status).not.toBe(0)
     expect(legacyResult.stderr).toContain('without a cache policy')
+  })
+
+  it('fails when the config file is empty', () => {
+    const dir = tempDir()
+    const after = join(dir, 'after.json')
+    writeFileSync(after, '')
+    const failed = exec(['check', after, arn, originPolicy, oac])
+    expect(failed.status).not.toBe(0)
+    expect(failed.stdout).not.toContain('distribution check ok')
+    expect(failed.stderr).toContain('no distribution config')
+
+    writeFileSync(after, ' \n')
+    const whitespace = exec(['check', after, arn, originPolicy, oac])
+    expect(whitespace.status).not.toBe(0)
+    expect(whitespace.stdout).not.toContain('distribution check ok')
+    expect(whitespace.stderr).toContain('no distribution config')
+  })
+
+  it('fails when a failed fetch leaves an empty file', () => {
+    const dir = tempDir()
+    const input = write(dir, 'in.json', distribution())
+    const prepared = join(dir, 'prepared.json')
+    expect(exec(['prepare', input, prepared, arn, originPolicy, oac]).status).toBe(0)
+    const after = write(dir, 'after.json', {
+      ETag: 'NEW',
+      DistributionConfig: JSON.parse(readFileSync(prepared, 'utf8')),
+    })
+    const before = join(dir, 'before.json')
+    const fetch = spawnSync('bash', ['-c', ': > "$1"; exit 1', 'fetch', before], { encoding: 'utf8' })
+    expect(fetch.status).not.toBe(0)
+    const failed = exec(['check', after, arn, originPolicy, oac, before])
+    expect(failed.status).not.toBe(0)
+    expect(failed.stdout).not.toContain('distribution check ok')
+    expect(failed.stderr).toContain('no distribution config')
+
+    const afterFetch = join(dir, 'after-fetch.json')
+    const fetched = spawnSync('bash', ['-c', ': > "$1"; exit 1', 'fetch', afterFetch], { encoding: 'utf8' })
+    expect(fetched.status).not.toBe(0)
+    const afterFailed = exec(['check', afterFetch, arn, originPolicy, oac, input])
+    expect(afterFailed.status).not.toBe(0)
+    expect(afterFailed.stdout).not.toContain('distribution check ok')
+    expect(afterFailed.stderr).toContain('no distribution config')
+  })
+
+  it('fails when the config has no cache behaviors', () => {
+    const dir = tempDir()
+    const after = write(dir, 'after.json', {
+      ETag: 'ETAG',
+      DistributionConfig: {
+        Origins: { Quantity: 0, Items: [] },
+        CacheBehaviors: { Quantity: 0, Items: [] },
+      },
+    })
+    const failed = exec(['check', after, arn, originPolicy, oac])
+    expect(failed.status).not.toBe(0)
+    expect(failed.stdout).not.toContain('distribution check ok')
+    expect(failed.stderr).toContain('no cache behaviors')
   })
 })
 

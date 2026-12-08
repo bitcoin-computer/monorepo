@@ -15,9 +15,37 @@ usage() {
   exit 1
 }
 
+# An empty file is what a failed get-distribution-config leaves behind. jq
+# prints nothing and exits 0 for that file, so require a real config here.
+require_config() {
+  local f=$1
+  local kind
+  if [ ! -s "$f" ]; then
+    echo "$f: no distribution config" >&2
+    exit 1
+  fi
+  kind=$(jq -r '
+    if (.DistributionConfig | type) != "object" then "config"
+    elif ([
+      .DistributionConfig.DefaultCacheBehavior,
+      ((.DistributionConfig.CacheBehaviors.Items // []) | if type == "array" then .[] else empty end)
+    ] | map(select(type == "object")) | length) == 0 then "behaviors"
+    else "ok" end
+  ' "$f" 2>/dev/null) || kind="config"
+  if [ "$kind" = "behaviors" ]; then
+    echo "$f: no cache behaviors" >&2
+    exit 1
+  fi
+  if [ "$kind" != "ok" ]; then
+    echo "$f: no distribution config" >&2
+    exit 1
+  fi
+}
+
 prepare() {
   local input=$1 output=$2 arn=$3 origin_policy=$4 oac=$5
   local websites
+  require_config "$input"
   websites=$(jq -r '
     [(.DistributionConfig.Origins.Items // [])[]
       | select((.DomainName // "") | test("s3-website"; "i"))
@@ -47,7 +75,9 @@ check() {
   local after=$1 arn=$2 origin_policy=$3 oac=$4 before=${5:-}
   local errors
   local -a before_args=()
+  require_config "$after"
   if [ -n "$before" ]; then
+    require_config "$before"
     before_args=(--argjson hasBefore true --slurpfile before "$before")
   else
     before_args=(--argjson hasBefore false --argjson before null)

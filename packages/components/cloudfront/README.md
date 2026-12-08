@@ -53,8 +53,8 @@ OAC_ID=$(aws cloudfront create-origin-access-control --origin-access-control-con
 ARN=$(aws cloudfront describe-function --name "$FUNCTION" --stage LIVE --query 'FunctionSummary.FunctionARN' --output text)
 
 DIST_ID=E123EXAMPLE
-aws cloudfront get-distribution-config --id "$DIST_ID" > /tmp/bc-dist.json
-bash "$SCRIPT" prepare /tmp/bc-dist.json /tmp/bc-dist-config.json "$ARN" "$ORIGIN_POLICY_ID" "$OAC_ID"
+aws cloudfront get-distribution-config --id "$DIST_ID" > /tmp/bc-dist.json &&
+  bash "$SCRIPT" prepare /tmp/bc-dist.json /tmp/bc-dist-config.json "$ARN" "$ORIGIN_POLICY_ID" "$OAC_ID"
 diff -u <(jq -S .DistributionConfig /tmp/bc-dist.json) <(jq -S . /tmp/bc-dist-config.json) || true
 ```
 
@@ -91,14 +91,14 @@ if [ -s /tmp/bc-bucket-policy.json ]; then
 fi
 ```
 
-After the distribution is deployed, and again after any later distribution change, fetch the config and check it. The check fails if a behavior lost the function, an origin request policy is not the one this update set or the one it kept, a legacy behavior gained an origin request policy without a cache policy, or an S3 REST origin lost Origin Access Control.
+After the distribution is deployed, and again after any later distribution change, fetch the config and check it. The check fails if the fetch failed and left an empty file, the config has no cache behaviors, a behavior lost the function, an origin request policy is not the one this update set or the one it kept, a legacy behavior gained an origin request policy without a cache policy, or an S3 REST origin lost Origin Access Control.
 
 ```bash
-aws cloudfront get-distribution-config --id "$DIST_ID" > /tmp/bc-dist-after.json
-bash "$SCRIPT" check /tmp/bc-dist-after.json "$ARN" "$ORIGIN_POLICY_ID" "$OAC_ID" /tmp/bc-dist.json
+aws cloudfront get-distribution-config --id "$DIST_ID" > /tmp/bc-dist-after.json &&
+  bash "$SCRIPT" check /tmp/bc-dist-after.json "$ARN" "$ORIGIN_POLICY_ID" "$OAC_ID" /tmp/bc-dist.json
 ```
 
-`check` prints `distribution check ok` when the live config matches. Turn on Block Public Access only after that. A direct request for an object, such as `https://BUCKET.s3.amazonaws.com/index.html`, must then fail.
+`check` prints `distribution check ok` only when the live config matches. An empty file, including one left by a failed fetch, does not. Turn on Block Public Access only after that line. A direct request for an object, such as `https://BUCKET.s3.amazonaws.com/index.html`, must then fail.
 
 ```bash
 aws s3api put-public-access-block \
