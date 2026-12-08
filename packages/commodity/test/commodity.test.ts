@@ -1614,12 +1614,11 @@ describe('which bags CommodityHelper counts', () => {
   it("counts only bags of the helper's own module", async () => {
     const computer = await fundedComputer(6)
     const pk = computer.getPublicKey()
-    const helperA = new CommodityHelper(computer)
-    const modA = await helperA.deploy()
-    await mineBlocks(computer, 1)
-    const helperB = new CommodityHelper(computer)
-    const modB = await helperB.deploy()
-    await mineBlocks(computer, 1)
+    // The real module waits 18000 blocks. This test only checks which bags count.
+    const modA = await deployCommodity(computer)
+    const helperA = new CommodityHelper(computer, modA)
+    const modB = await deployCommodity(computer)
+    const helperB = new CommodityHelper(computer, modB)
 
     const mint = await createMint(computer, modB, 'x')
     await confirmMint(computer, mint, modB)
