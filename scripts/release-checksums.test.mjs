@@ -11,7 +11,6 @@ import { dexSkipWarning, isMinisignPublicKey, resolvePublicKey, writeChecksums }
 
 const scriptPath = path.join(path.dirname(fileURLToPath(import.meta.url)), "release-checksums.mjs");
 const monorepoRoot = path.resolve(path.dirname(scriptPath), "..");
-const workspaceRoot = path.resolve(monorepoRoot, "..");
 
 function run(args, env) {
   return spawnSync(process.execPath, [scriptPath, ...args], {
@@ -244,9 +243,16 @@ test("a failed sign deletes the old signature and does not leave a new one", asy
   }
 });
 
-test("skipping the DEX is a loud warning", () => {
+test("skipping the DEX is a loud warning", async () => {
   const message = dexSkipWarning(path.join(tmpdir(), "no-such-checkout"));
   assert.match(message, /SKIPPING DEX/);
   assert.match(message, /packages\/dex\/package.json/);
-  assert.equal(dexSkipWarning(workspaceRoot), "");
+  const withDex = await mkdtemp(path.join(tmpdir(), "bc-release-dex-"));
+  try {
+    await mkdir(path.join(withDex, "packages", "dex"), { recursive: true });
+    await writeFile(path.join(withDex, "packages", "dex", "package.json"), "{}");
+    assert.equal(dexSkipWarning(withDex), "");
+  } finally {
+    await rm(withDex, { recursive: true, force: true });
+  }
 });
