@@ -1,6 +1,6 @@
 import { initFlowbite } from 'flowbite'
-import { useCallback, useEffect, useState } from 'react'
-import { Auth, strToBigInt, UtilsContext } from '@bitcoin-computer/components'
+import { useCallback, useContext, useEffect, useState } from 'react'
+import { strToBigInt, UtilsContext, ComputerContext } from '@bitcoin-computer/components'
 import { Computer } from '@bitcoin-computer/lib'
 import { assertNotListed, loadList } from '@bitcoin-computer/sdn-screen/browser'
 import { HiRefresh } from 'react-icons/hi'
@@ -25,7 +25,11 @@ export function SentTransactions({ computer }: { computer: Computer }) {
   const [txs, setTxs] = useState<TableTxs>({ sentTxs: [], receivedTxs: [] })
 
   const updateTxs = useCallback(async () => {
-    setTxs(await computer.listTxs())
+    try {
+      setTxs(await computer.listTxs())
+    } catch {
+      setTxs({ sentTxs: [], receivedTxs: [] })
+    }
   }, [computer])
 
   useEffect(() => {
@@ -176,7 +180,7 @@ export function SendForm({ computer }: { computer: Computer }) {
 }
 
 export const Send = () => {
-  const [computer] = useState<Computer>(Auth.getComputer())
+  const computer = useContext(ComputerContext)
 
   return (
     <>

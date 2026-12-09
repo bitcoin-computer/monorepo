@@ -1,5 +1,5 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
-import { useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import reactStringReplace from 'react-string-replace';
 import { Transaction as BCTransaction } from '@bitcoin-computer/lib';
@@ -9,6 +9,16 @@ import { InlineAlert } from './InlineAlert';
 import { classifyDecodeFailure, errorMessage, readOnChainMeta, } from './common/transition';
 import { lookupIsObject } from './common/txo';
 import { HiOutlineRefresh, HiOutlineClipboard, HiCheck } from 'react-icons/hi';
+/** Wallet pages set this to false. Object and module ids then render as text. */
+export const ObjectLinks = createContext(true);
+function MaybeLink({ to, className, title, children, }) {
+    const linked = useContext(ObjectLinks);
+    const plain = !linked && (to.startsWith('/objects/') || to.startsWith('/modules'));
+    if (plain) {
+        return (_jsx("span", { className: className, title: title, children: children }));
+    }
+    return (_jsx(Link, { to: to, className: className, title: title, children: children }));
+}
 function CopyIconButton({ text }) {
     const [copied, setCopied] = useState(false);
     return (_jsx("button", { type: "button", onClick: () => {
@@ -35,7 +45,7 @@ function ExpressionCard({ content, env }) {
     entries.forEach((entry) => {
         const [name, rev] = entry;
         const regExp = new RegExp(`(${name})`, 'g');
-        const replacer = (n, ind) => (_jsx(Link, { to: `/objects/${rev}`, className: "font-medium text-blue-600 dark:text-blue-400 hover:underline", children: n }, `${rev}|${ind}`));
+        const replacer = (n, ind) => (_jsx(MaybeLink, { to: `/objects/${rev}`, className: "font-medium text-blue-600 dark:text-blue-400 hover:underline", children: n }, `${rev}|${ind}`));
         formattedContent = reactStringReplace(formattedContent, regExp, replacer);
     });
     return _jsx(Card, { content: formattedContent });
@@ -80,7 +90,7 @@ function SmartObjectBadge({ isObject }) {
 }
 function OutputIndexCell({ txn, n, isObject, }) {
     if (txn && isObject === true) {
-        return (_jsx(Link, { to: `/objects/${txn}:${n}`, className: "font-medium text-blue-600 dark:text-blue-400 hover:underline tabular-nums", children: n }));
+        return (_jsx(MaybeLink, { to: `/objects/${txn}:${n}`, className: "font-medium text-blue-600 dark:text-blue-400 hover:underline tabular-nums", children: n }));
     }
     return _jsx("span", { className: "tabular-nums text-gray-900 dark:text-white", children: n });
 }
@@ -162,25 +172,25 @@ function InputRevCell({ utxo, checkForSpentInput }) {
     }
     const [prevTxId] = utxo.split(':');
     const href = isObject === true ? `/objects/${utxo}` : `/transactions/${prevTxId}`;
-    return (_jsxs("div", { className: "relative group inline-block max-w-full", children: [_jsx(Link, { to: href, className: linkClass, title: utxo, children: truncateMiddle(utxo, 12, 10) }), isLoading && (_jsx(HiOutlineRefresh, { className: "inline ml-2 animate-spin text-blue-600 dark:text-blue-400 w-4 h-4" })), isSpent && (_jsxs("div", { className: "absolute left-1/2 z-10 inline-block px-3 py-2 text-sm font-medium text-white transition-opacity duration-300 bg-gray-900 rounded-lg shadow-sm opacity-0 tooltip dark:bg-gray-700 group-hover:opacity-100 bottom-full -translate-x-1/2 mb-3 whitespace-nowrap", children: ["Already spent in", ' ', _jsx(Link, { to: `/transactions/${spendingTxId}`, className: "font-medium text-blue-300 hover:underline", children: trimmed })] }))] }));
+    return (_jsxs("div", { className: "relative group inline-block max-w-full", children: [_jsx(MaybeLink, { to: href, className: linkClass, title: utxo, children: truncateMiddle(utxo, 12, 10) }), isLoading && (_jsx(HiOutlineRefresh, { className: "inline ml-2 animate-spin text-blue-600 dark:text-blue-400 w-4 h-4" })), isSpent && (_jsxs("div", { className: "absolute left-1/2 z-10 inline-block px-3 py-2 text-sm font-medium text-white transition-opacity duration-300 bg-gray-900 rounded-lg shadow-sm opacity-0 tooltip dark:bg-gray-700 group-hover:opacity-100 bottom-full -translate-x-1/2 mb-3 whitespace-nowrap", children: ["Already spent in", ' ', _jsx(Link, { to: `/transactions/${spendingTxId}`, className: "font-medium text-blue-300 hover:underline", children: trimmed })] }))] }));
 }
 export const inputsComponent = ({ rpcTxnData, checkForSpentInput = false, }) => (_jsxs("section", { className: "w-full", children: [_jsx("h2", { className: "mb-2 text-base sm:text-lg font-semibold dark:text-white", children: "Inputs" }), _jsx("div", { className: "relative overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm", children: _jsxs("table", { className: "w-full text-sm text-left text-gray-500 dark:text-gray-400", children: [_jsx("thead", { className: "text-xs text-gray-700 uppercase bg-gray-50 dark:bg-gray-700/80 dark:text-gray-300", children: _jsxs("tr", { children: [_jsx("th", { scope: "col", className: "px-4 py-3", children: "Outpoint" }), _jsx("th", { scope: "col", className: "px-4 py-3 hidden sm:table-cell", children: "Script sig" })] }) }), _jsx("tbody", { children: rpcTxnData?.vin?.map((input, ind) => (_jsxs("tr", { className: "bg-white border-b last:border-0 dark:bg-gray-800 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700/40", children: [_jsx("td", { className: "px-4 py-3", children: input.coinbase ? (_jsx("span", { className: "inline-flex rounded px-2 py-0.5 text-xs font-medium bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300", children: "Coinbase" })) : (_jsx(InputRevCell, { utxo: `${input.txid}:${input.vout}`, checkForSpentInput: checkForSpentInput })) }), _jsx("td", { className: "px-4 py-3 break-all font-mono text-xs hidden sm:table-cell max-w-md truncate", title: input.scriptSig?.asm || input.coinbase, children: input.coinbase
                                         ? truncateMiddle(String(input.coinbase), 16, 8)
                                         : input.scriptSig?.asm || '—' })] }, `${input.txid}|${ind}`))) })] }) })] }));
-const envTable = (env) => (_jsx("div", { className: "relative overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm mb-8", children: _jsxs("table", { className: "w-full text-sm text-left text-gray-500 dark:text-gray-400", children: [_jsx("thead", { className: "text-xs text-gray-700 uppercase bg-gray-50 dark:bg-gray-700/80 dark:text-gray-300", children: _jsxs("tr", { children: [_jsx("th", { scope: "col", className: "px-4 py-3", children: "Name" }), _jsx("th", { scope: "col", className: "px-4 py-3", children: "Revision" })] }) }), _jsx("tbody", { children: Object.entries(env).map(([name, output]) => (_jsxs("tr", { className: "bg-white border-b last:border-0 dark:bg-gray-800 dark:border-gray-700", children: [_jsx("td", { className: "px-4 py-3 font-medium text-gray-900 dark:text-white", children: name }), _jsx("td", { className: "px-4 py-3", children: _jsx(Link, { to: `/objects/${output}`, className: "font-medium text-blue-600 dark:text-blue-400 hover:underline font-mono text-xs break-all", children: output }) })] }, output))) })] }) }));
+const envTable = (env) => (_jsx("div", { className: "relative overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm mb-8", children: _jsxs("table", { className: "w-full text-sm text-left text-gray-500 dark:text-gray-400", children: [_jsx("thead", { className: "text-xs text-gray-700 uppercase bg-gray-50 dark:bg-gray-700/80 dark:text-gray-300", children: _jsxs("tr", { children: [_jsx("th", { scope: "col", className: "px-4 py-3", children: "Name" }), _jsx("th", { scope: "col", className: "px-4 py-3", children: "Revision" })] }) }), _jsx("tbody", { children: Object.entries(env).map(([name, output]) => (_jsxs("tr", { className: "bg-white border-b last:border-0 dark:bg-gray-800 dark:border-gray-700", children: [_jsx("td", { className: "px-4 py-3 font-medium text-gray-900 dark:text-white", children: name }), _jsx("td", { className: "px-4 py-3", children: _jsx(MaybeLink, { to: `/objects/${output}`, className: "font-medium text-blue-600 dark:text-blue-400 hover:underline font-mono text-xs break-all", children: output }) })] }, output))) })] }) }));
 export function TransitionUnavailable({ kind, error, txn, }) {
     if (kind === 'encrypted') {
         return (_jsxs(InlineAlert, { variant: "info", title: "Encrypted/private", children: [_jsx("p", { className: "mb-1", children: "You cannot decrypt this expression." }), _jsx("p", { className: "text-xs opacity-90", children: "Only wallets whose public key is listed in this object's _readers can read it." })] }));
     }
     if (kind === 'module') {
-        return (_jsxs(InlineAlert, { variant: "info", title: "Module deploy", children: [_jsx("p", { className: "mb-1", children: "This transaction deploys a module, not a smart-object expression." }), txn ? (_jsx("p", { className: "text-xs opacity-90", children: _jsx(Link, { to: `/modules/${txn}:0`, className: "font-medium underline underline-offset-2 hover:opacity-100", children: "View module" }) })) : null] }));
+        return (_jsxs(InlineAlert, { variant: "info", title: "Module deploy", children: [_jsx("p", { className: "mb-1", children: "This transaction deploys a module, not a smart-object expression." }), txn ? (_jsx("p", { className: "text-xs opacity-90", children: _jsx(MaybeLink, { to: `/modules/${txn}:0`, className: "font-medium underline underline-offset-2 hover:opacity-100", children: "View module" }) })) : null] }));
     }
     if (kind === 'error') {
         return (_jsx(InlineAlert, { variant: "error", title: "Could not decode expression", children: _jsx("p", { children: error || 'Failed to decode transaction metadata.' }) }));
     }
     return (_jsx("p", { className: "text-sm text-gray-500 dark:text-gray-400", children: "No Bitcoin Computer expression on this transaction (plain payment or non-BC payload)." }));
 }
-export const transitionComponent = ({ transition }) => (_jsxs("section", { className: "w-full space-y-4", children: [_jsxs("div", { children: [_jsx("h2", { className: "mb-2 text-base sm:text-lg font-semibold dark:text-white", children: "Expression" }), _jsx(ExpressionCard, { content: transition.exp, env: transition.env })] }), _jsxs("div", { children: [_jsx("h2", { className: "mb-2 text-base sm:text-lg font-semibold dark:text-white", children: "Environment" }), Object.keys(transition.env || {}).length > 0 ? (envTable(transition.env)) : (_jsx("p", { className: "text-sm text-gray-500 dark:text-gray-400 mb-4", children: "No environment bindings." }))] }), transition.mod && (_jsxs("div", { children: [_jsx("h2", { className: "mb-2 text-base sm:text-lg font-semibold dark:text-white", children: "Module" }), _jsx("div", { className: "mb-4 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-3", children: _jsx(Link, { to: `/modules/${transition.mod}`, className: "font-mono text-sm text-blue-600 dark:text-blue-400 hover:underline break-all", children: transition.mod }) })] }))] }));
+export const transitionComponent = ({ transition }) => (_jsxs("section", { className: "w-full space-y-4", children: [_jsxs("div", { children: [_jsx("h2", { className: "mb-2 text-base sm:text-lg font-semibold dark:text-white", children: "Expression" }), _jsx(ExpressionCard, { content: transition.exp, env: transition.env })] }), _jsxs("div", { children: [_jsx("h2", { className: "mb-2 text-base sm:text-lg font-semibold dark:text-white", children: "Environment" }), Object.keys(transition.env || {}).length > 0 ? (envTable(transition.env)) : (_jsx("p", { className: "text-sm text-gray-500 dark:text-gray-400 mb-4", children: "No environment bindings." }))] }), transition.mod && (_jsxs("div", { children: [_jsx("h2", { className: "mb-2 text-base sm:text-lg font-semibold dark:text-white", children: "Module" }), _jsx("div", { className: "mb-4 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-3", children: _jsx(MaybeLink, { to: `/modules/${transition.mod}`, className: "font-mono text-sm text-blue-600 dark:text-blue-400 hover:underline break-all", children: transition.mod }) })] }))] }));
 function TxSummary({ rpcTxnData, txn }) {
     const confirmations = rpcTxnData?.confirmations;
     const blockHeight = rpcTxnData?.blockheight;

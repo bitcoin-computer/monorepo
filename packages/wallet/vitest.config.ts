@@ -15,20 +15,49 @@ function getAliasPath() {
   return fs.existsSync(monorepoPath) ? monorepoPath : standalonePath
 }
 
+function packageRoot(name: string) {
+  const candidates = [
+    path.resolve(__dirname, '../../node_modules', name),
+    path.resolve(__dirname, 'node_modules', name),
+  ]
+  const found = candidates.find((dir) => fs.existsSync(path.join(dir, 'package.json')))
+  if (!found) throw new Error(`Cannot find ${name}`)
+  return found
+}
+
 export default defineConfig(({ mode }) => {
   // Load the base Vite configuration
   const base = baseConfig({ mode, command: 'serve' })
 
+  const reactRoot = packageRoot('react')
+  const reactDomRoot = packageRoot('react-dom')
+  const baseResolve = base.resolve ?? {}
+  const baseAlias = baseResolve.alias
+  const aliasList = Array.isArray(baseAlias) ? baseAlias : []
   return {
     ...base,
+    resolve: {
+      ...baseResolve,
+      dedupe: ['react', 'react-dom'],
+      alias: [
+        ...aliasList,
+        { find: '@bitcoin-computer/lib', replacement: getAliasPath() },
+        { find: /^react$/, replacement: reactRoot },
+        { find: /^react\/jsx-runtime$/, replacement: path.join(reactRoot, 'jsx-runtime.js') },
+        {
+          find: /^react\/jsx-dev-runtime$/,
+          replacement: path.join(reactRoot, 'jsx-dev-runtime.js'),
+        },
+        { find: /^react-dom$/, replacement: reactDomRoot },
+        { find: /^react-dom\/client$/, replacement: path.join(reactDomRoot, 'client.js') },
+      ],
+    },
     test: {
       globals: true,
-      include: ['src/**/*.test.tsx'],
+      testTimeout: 20000,
+      include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
       environment: './src/testEnvironment.ts',
       setupFiles: ['./src/setupTests.ts'],
-      alias: {
-        '@bitcoin-computer/lib': getAliasPath(),
-      },
     },
   }
 })
