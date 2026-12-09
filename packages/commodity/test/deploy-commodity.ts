@@ -11,8 +11,8 @@ export async function deployCommodity(computer: Computer): Promise<string> {
 }
 
 /**
- * Mint from the deployed module so claim() is the stored function.
- * `computer.new` would run the local class instead.
+ * Mint from the deployed module.
+ * helper.mint claims with the stored module's delay, not the local class.
  */
 export async function mintCommodity(
   computer: Computer,
