@@ -47,6 +47,7 @@
     "prepare:commit": "node ../scripts/prepare-commit.cjs",
     "prepare:pr": "node ../scripts/prepare-pr.cjs",
     "prepare:release": "node ../scripts/prepare-release.cjs",
+    "release:checksums": "node scripts/release-checksums.mjs",
     "prepublishOnly": "./scripts/check-obfuscation.sh && npm run test",
     "test": "npm run test --if-present --workspaces",
     "types": "turbo run types --concurrency=1 --continue=never"

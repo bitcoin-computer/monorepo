@@ -55,3 +55,9 @@ jobs:
           for app in chat explorer wallet; do
             (cd "packages/$app" && npx vitest run)
           done
+
+      - name: Install minisign
+        run: sudo DEBIAN_FRONTEND=noninteractive apt-get update && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y minisign
+
+      - name: Test release checksums
+        run: node --test scripts/release-checksums.test.mjs
