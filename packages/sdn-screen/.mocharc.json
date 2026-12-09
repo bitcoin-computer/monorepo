@@ -1,0 +1,4 @@
+{
+  "spec": "./dist/test/screen.test.js",
+  "timeout": 20000
+}

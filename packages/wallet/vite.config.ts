@@ -1,8 +1,9 @@
 /// <reference types="vite/client" />
 
-import { defineConfig, loadEnv, type Plugin } from 'vite'
+import { defineConfig, loadEnv, type Connect, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { nodePolyfills } from 'vite-plugin-node-polyfills'
+import fs from 'node:fs'
 import path from 'path'
 import {
   DEFAULT_PORT,
@@ -42,8 +43,42 @@ function configScriptPlugin(source: string): Plugin {
   }
 }
 
+/** Serves /sdn-list.json from outside dist, so a rebuild does not delete the list. */
+function sdnList(listFile: string) {
+  const attach = (middlewares: Connect.Server) => {
+    middlewares.use('/sdn-list.json', (req, res, next) => {
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        next()
+        return
+      }
+      try {
+        if (!fs.statSync(listFile).isFile()) {
+          next()
+          return
+        }
+      } catch {
+        next()
+        return
+      }
+      res.setHeader('Content-Type', 'application/json')
+      res.setHeader('Cache-Control', 'no-cache')
+      fs.createReadStream(listFile).pipe(res)
+    })
+  }
+  return {
+    name: 'sdn-list',
+    configureServer(server: { middlewares: Connect.Server }) {
+      attach(server.middlewares)
+    },
+    configurePreviewServer(server: { middlewares: Connect.Server }) {
+      attach(server.middlewares)
+    },
+  }
+}
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
+  const listFile = env.SDN_LIST_FILE || path.resolve(__dirname, '../node/sdn/sdn-list.json')
   const { port, config, csp } = walletConfig(mode, env)
   const headers = {
     'Content-Security-Policy': csp,
@@ -52,6 +87,7 @@ export default defineConfig(({ mode }) => {
   }
   return {
     plugins: [
+      sdnList(listFile),
       react(),
       configScriptPlugin(publicConfigScript(config)),
       nodePolyfills({

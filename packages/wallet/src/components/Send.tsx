@@ -2,6 +2,7 @@ import { initFlowbite } from 'flowbite'
 import { useCallback, useContext, useEffect, useState } from 'react'
 import { strToBigInt, UtilsContext, ComputerContext } from '@bitcoin-computer/components'
 import { Computer } from '@bitcoin-computer/lib'
+import { assertNotListed, loadList } from '@bitcoin-computer/sdn-screen/browser'
 import { HiRefresh } from 'react-icons/hi'
 import TransactionTable from './TransactionTable'
 import { TableTxs } from '../types/common'
@@ -80,6 +81,15 @@ export function SendForm({ computer }: { computer: Computer }) {
     if (satPerByte === 'high') {
       setFormError(`Enter a fee of at most ${MAX_SAT_PER_BYTE} satoshis per byte`)
       return
+    }
+    if (computer.getNetwork() === 'mainnet') {
+      try {
+        await loadList(import.meta.env.VITE_SDN_LIST_URL || '/sdn-list.json')
+        assertNotListed(to.trim(), computer.getChain())
+      } catch (err) {
+        setFormError(err instanceof Error ? err.message : 'Address screening failed')
+        return
+      }
     }
     computer.setFee(satPerByte)
     try {

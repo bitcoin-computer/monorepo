@@ -1,6 +1,8 @@
 import './App.css'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import {
+  Auth,
+  SmartObject,
   Transaction,
   Error404,
   UtilsContext,
@@ -8,7 +10,9 @@ import {
   ObjectLinks,
 } from '@bitcoin-computer/components'
 import { useEffect, useState } from 'react'
+import { Assets } from './components/Assets'
 import { Send } from './components/Send'
+import { WalletGate } from './components/WalletGate'
 import { Details } from './components/Details'
 import Transactions from './components/Transactions'
 import { SideBar } from './components/Sidebar'
@@ -96,26 +100,31 @@ export default function App({
       <BrowserRouter>
         <UtilsContext.UtilsProvider>
           <ComputerContext.Provider value={computer}>
-            <SideBar onLock={lock} />
-            <div className="p-4 sm:ml-64 dark:bg-gray-800">
-              <div className="p-8 max-w-screen-xl min-h-screen">
-                <Routes>
-                  <Route path="/" element={<Send />} />
-                  <Route path="/send" element={<Send />} />
-                  <Route path="/transactions" element={<Transactions />} />
-                  <Route
-                    path="/transactions/:txn"
-                    element={
-                      <ObjectLinks.Provider value={false}>
-                        <Transaction.Component />
-                      </ObjectLinks.Provider>
-                    }
-                  />
-                  <Route path="/details" element={<Details />} />
-                  <Route path="*" element={<Error404 />} />
-                </Routes>
+            <WalletGate computer={computer}>
+              <SideBar onLock={lock} />
+              <div className="p-4 sm:ml-64 dark:bg-gray-800">
+                <div className="p-8 max-w-screen-xl min-h-screen">
+                  <Routes>
+                    <Route path="/" element={<Send />} />
+                    <Route path="/send" element={<Send />} />
+                    <Route path="/transactions" element={<Transactions />} />
+                    <Route path="/assets" element={<Assets />} />
+                    <Route path="/objects/:rev" element={<SmartObject.Component />} />
+                    <Route
+                      path="/transactions/:txn"
+                      element={
+                        <ObjectLinks.Provider value={false}>
+                          <Transaction.Component />
+                        </ObjectLinks.Provider>
+                      }
+                    />
+                    <Route path="/details" element={<Details />} />
+                    <Route path="*" element={<Error404 />} />
+                  </Routes>
+                  <Auth.LoginModal />
+                </div>
               </div>
-            </div>
+            </WalletGate>
           </ComputerContext.Provider>
         </UtilsContext.UtilsProvider>
       </BrowserRouter>

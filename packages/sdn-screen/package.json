@@ -1,0 +1,59 @@
+{
+  "name": "@bitcoin-computer/sdn-screen",
+  "version": "0.28.0-beta.0",
+  "description": "Screen addresses against the official OFAC SDN digital-currency list. No API key.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/src/index.js",
+  "types": "./dist/src/index.d.ts",
+  "browser": "./dist/src/browser.js",
+  "exports": {
+    ".": {
+      "browser": {
+        "types": "./dist/src/browser.d.ts",
+        "default": "./dist/src/browser.js"
+      },
+      "types": "./dist/src/index.d.ts",
+      "default": "./dist/src/index.js"
+    },
+    "./browser": {
+      "types": "./dist/src/browser.d.ts",
+      "default": "./dist/src/browser.js"
+    }
+  },
+  "typesVersions": {
+    "*": {
+      "browser": ["./dist/src/browser.d.ts"]
+    }
+  },
+  "files": [
+    "dist",
+    "vendor",
+    "README.md",
+    "LICENSE.md"
+  ],
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.json",
+    "refresh": "node dist/src/refresh.js",
+    "test:unit": "npm run build && mocha --config .mocharc.json",
+    "lint": "eslint .",
+    "types": "tsc -p tsconfig.json --noEmit"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@bitcoin-computer/nakamotojs": "^0.28.0-beta.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.18.0",
+    "@types/chai": "^5.0.1",
+    "@types/mocha": "^10.0.6",
+    "@types/node": "^20.11.21",
+    "chai": "^5.1.0",
+    "eslint": "9.29.0",
+    "mocha": "^11.0.0",
+    "typescript": "^5.8.3",
+    "typescript-eslint": "^8.0.1"
+  }
+}

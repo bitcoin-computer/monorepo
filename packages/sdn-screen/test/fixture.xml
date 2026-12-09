@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Sanctions xmlns="https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/ADVANCED_XML">
+  <DateOfIssue CalendarTypeID="1">
+    <Year>2026</Year>
+    <Month>1</Month>
+    <Day>2</Day>
+  </DateOfIssue>
+  <ReferenceValueSets>
+    <FeatureTypeValues>
+      <FeatureType ID="100">Digital Currency Address - LTC</FeatureType>
+      <FeatureType ID="101">Digital Currency Address - ETH</FeatureType>
+      <FeatureType ID="102">Digital Currency Address - XBT</FeatureType>
+    </FeatureTypeValues>
+  </ReferenceValueSets>
+  <DistinctParties>
+    <DistinctParty>
+      <Profile>
+        <Feature FeatureTypeID="100">
+          <FeatureVersion>
+            <VersionDetail>LtcListedFixtureAddress</VersionDetail>
+          </FeatureVersion>
+        </Feature>
+        <Feature FeatureTypeID="101">
+          <FeatureVersion>
+            <VersionDetail>0xEthListedFixtureAddress</VersionDetail>
+          </FeatureVersion>
+        </Feature>
+        <Feature FeatureTypeID="102">
+          <FeatureVersion>
+            <VersionDetail>XbtListedFixtureAddress</VersionDetail>
+            <VersionDetail>XbtListedFixtureAddress</VersionDetail>
+          </FeatureVersion>
+        </Feature>
+      </Profile>
+    </DistinctParty>
+  </DistinctParties>
+</Sanctions>
