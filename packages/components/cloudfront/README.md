@@ -8,7 +8,7 @@ A viewer-request function can read `CloudFront-Viewer-Country` and `CloudFront-V
 
 CloudFront does not add `CloudFront-Viewer-Country-Region` for requests that originate from the AWS network. A US or UA request with no region header is allowed. Any missing header this decision needs lets the request through.
 
-The distributions are not in this repo. Run these steps once in the account that serves the three sites, then repeat the distribution update for each distribution id. `E123EXAMPLE` is a placeholder. Run `distribution.sh`. Do not source it.
+The distributions are not in this repo. Create the function, the origin request policy, and the origin access control once in the account that serves the three sites. Then run the per-distribution steps for each distribution id. Those steps look up the existing function, policy, and origin access control by name, so a re-run or a second distribution does not create them again. `E123EXAMPLE` is a placeholder. Run `distribution.sh`. Do not source it.
 
 CloudFront allows one viewer-request association per behavior. That includes a Lambda@Edge viewer-request association. If a behavior already has a different viewer-request function, or a Lambda@Edge viewer-request association, combine that code with `geoblock.js` and publish the combined function. `prepare` stops instead of removing it. A behavior whose viewer-request function is already this function's ARN is left in place, so a re-run works.
 
@@ -49,14 +49,30 @@ OAC_ID=$(aws cloudfront create-origin-access-control --origin-access-control-con
   "SigningBehavior": "always",
   "OriginAccessControlOriginType": "s3"
 }' --query 'OriginAccessControl.Id' --output text)
+```
 
-ARN=$(aws cloudfront describe-function --name "$FUNCTION" --stage LIVE --query 'FunctionSummary.FunctionARN' --output text)
+Repeat this block for each distribution. It removes the previous fetch and config first, then looks up the published function, the origin request policy, and the origin access control by name.
+
+```bash
+FUNCTION=bc-residency-geoblock
+SCRIPT=packages/components/cloudfront/distribution.sh
+rm -f /tmp/bc-dist.json /tmp/bc-dist-config.json
+unset BC_DIST_PREPARED
+
+ARN=$(aws cloudfront describe-function --name "$FUNCTION" --stage LIVE --query 'FunctionSummary.FunctionMetadata.FunctionARN' --output text)
+ORIGIN_POLICY_ID=$(aws cloudfront list-origin-request-policies --type custom --query "OriginRequestPolicyList.Items[?OriginRequestPolicy.OriginRequestPolicyConfig.Name=='bc-residency-viewer-region'].OriginRequestPolicy.Id | [0]" --output text)
+OAC_ID=$(aws cloudfront list-origin-access-controls --query "OriginAccessControlList.Items[?Name=='bc-residency-oac'].Id | [0]" --output text)
 
 DIST_ID=E123EXAMPLE
 ORIGIN_ID=your-site-origin
-aws cloudfront get-distribution-config --id "$DIST_ID" > /tmp/bc-dist.json &&
+if [ -n "$ARN" ] && [ "$ARN" != None ] &&
+  [ -n "$ORIGIN_POLICY_ID" ] && [ "$ORIGIN_POLICY_ID" != None ] &&
+  [ -n "$OAC_ID" ] && [ "$OAC_ID" != None ] &&
+  aws cloudfront get-distribution-config --id "$DIST_ID" > /tmp/bc-dist.json &&
   [ -s /tmp/bc-dist.json ] &&
-  bash "$SCRIPT" prepare /tmp/bc-dist.json /tmp/bc-dist-config.json "$ARN" "$ORIGIN_POLICY_ID" "$OAC_ID" "$ORIGIN_ID"
+  bash "$SCRIPT" prepare /tmp/bc-dist.json /tmp/bc-dist-config.json "$ARN" "$ORIGIN_POLICY_ID" "$OAC_ID" "$ORIGIN_ID"; then
+  BC_DIST_PREPARED=1
+fi
 diff -u <(jq -S .DistributionConfig /tmp/bc-dist.json) <(jq -S . /tmp/bc-dist-config.json) || true
 ```
 
@@ -66,7 +82,7 @@ If `prepare` stops because a viewer-request function or a Lambda@Edge associatio
 
 Read the warnings and the diff before applying them. The only cache policy that should change is `/sdn-list.json`, which uses CachingDisabled (`4135ea2d-6df8-44a3-9df3-4b5a84be39ad`). Every other behavior keeps its current cache policy. Every behavior that runs the function uses `$ORIGIN_POLICY_ID`. `prepare` stops if a behavior has a different origin request policy. A legacy behavior with no cache policy does not get an origin request policy. Give it a cache policy first, then run `prepare` again. The diff sets Origin Access Control on the origin `$ORIGIN_ID`, the site bucket. Skip an origin that is not `$ORIGIN_ID`. `/sdn-list.json` is not in this repo; the path behavior is there so a deployed list is not cached.
 
-Grant the bucket permission before `update-distribution`. If the bucket is private today with an origin access identity, switching the origin to Origin Access Control first would stop the site until this statement is in place. Keep the origin access identity statement. `put-bucket-policy` replaces the whole policy, so merge, then apply. If reading the policy fails for any reason other than a missing policy, stop. Do not apply an empty policy, and do not run `update-distribution` unless `put-bucket-policy` succeeds.
+Grant the bucket permission before `update-distribution`. `update-distribution` runs only when this run's `prepare` set `BC_DIST_PREPARED`, so a previous `/tmp/bc-dist-config.json` is not applied. If the bucket is private today with an origin access identity, switching the origin to Origin Access Control first would stop the site until this statement is in place. Keep the origin access identity statement. `put-bucket-policy` replaces the whole policy, so merge, then apply. If reading the policy fails for any reason other than a missing policy, stop. Do not apply an empty policy, and do not run `update-distribution` unless `put-bucket-policy` succeeds.
 
 ```bash
 ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
@@ -85,7 +101,7 @@ if [ -s /tmp/bc-bucket-policy.json ]; then
   bash "$SCRIPT" bucket-policy /tmp/bc-bucket-policy.json /tmp/bc-bucket-policy-new.json "$ACCOUNT" "$DIST_ID" "$BUCKET"
   diff -u <(jq -S . /tmp/bc-bucket-policy.json) <(jq -S . /tmp/bc-bucket-policy-new.json) || true
   if [ -s /tmp/bc-bucket-policy-new.json ] && aws s3api put-bucket-policy --bucket "$BUCKET" --policy file:///tmp/bc-bucket-policy-new.json; then
-    if [ -s /tmp/bc-dist-config.json ]; then
+    if [ "${BC_DIST_PREPARED:-}" = 1 ] && [ -s /tmp/bc-dist-config.json ]; then
       aws cloudfront update-distribution \
         --id "$DIST_ID" \
         --if-match "$(jq -r .ETag /tmp/bc-dist.json)" \

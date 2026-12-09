@@ -242,10 +242,11 @@ describe('distribution.sh prepare', () => {
     expect(existsSync(output)).toBe(false)
   })
 
-  it('refuses an empty argument', () => {
+  it('refuses an empty argument and removes a previous output', () => {
     const dir = tempDir()
     const input = write(dir, 'in.json', distribution())
     const output = join(dir, 'out.json')
+    writeFileSync(output, '{"stale":true}')
     const result = exec(['prepare', input, output, arn, '', oac, originId])
     expect(result.status).not.toBe(0)
     expect(result.stderr).toContain('Usage')
@@ -417,8 +418,11 @@ describe('distribution.sh bucket-policy', () => {
     const second = JSON.parse(readFileSync(again, 'utf8'))
     expect(second.Statement).toHaveLength(2)
 
-    const emptyAccount = exec(['bucket-policy', input, join(dir, 'empty.json'), '', 'E123EXAMPLE', 'site'])
+    const stale = join(dir, 'empty.json')
+    writeFileSync(stale, '{"stale":true}')
+    const emptyAccount = exec(['bucket-policy', input, stale, '', 'E123EXAMPLE', 'site'])
     expect(emptyAccount.status).not.toBe(0)
     expect(emptyAccount.stderr).toContain('Usage')
+    expect(existsSync(stale)).toBe(false)
   })
 })

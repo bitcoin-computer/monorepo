@@ -116,6 +116,16 @@ bucket_policy() {
 
 cmd=${1:-}
 shift || usage
+# An empty later argument exits at the loop below, before prepare or
+# bucket_policy can delete its output. Remove that file first so a failed
+# re-run does not leave the previous config to be applied.
+case "$cmd" in
+  prepare|bucket-policy)
+    if [ -n "${2-}" ]; then
+      rm -f -- "$2"
+    fi
+    ;;
+esac
 for a in "$@"; do [ -n "$a" ] || usage; done
 case "$cmd" in
   prepare)
