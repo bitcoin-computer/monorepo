@@ -1,35 +1,83 @@
 /// <reference types="vite/client" />
 
-import { defineConfig, loadEnv } from 'vite'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { nodePolyfills } from 'vite-plugin-node-polyfills'
 import path from 'path'
+import {
+  DEFAULT_PORT,
+  configFrom,
+  contentSecurityPolicy,
+  publicConfigScript,
+} from './src/wallet-env'
+
+function walletConfig(mode: string, env: Record<string, string>) {
+  const dev = mode !== 'production'
+  const port = Number(env.WALLET_PORT || env.VITE_PORT) || DEFAULT_PORT
+  const config = configFrom({
+    env,
+    pageOrigin: `http://localhost:${port}`,
+    dev,
+  })
+  return { port, config, csp: contentSecurityPolicy(config) }
+}
+
+function configScriptPlugin(source: string): Plugin {
+  const serve: Plugin['configureServer'] = (server) => {
+    server.middlewares.use((req, res, next) => {
+      const url = req.url?.split('?')[0]
+      if (url !== '/config.js') {
+        next()
+        return
+      }
+      res.setHeader('Content-Type', 'application/javascript; charset=utf-8')
+      res.setHeader('Cache-Control', 'no-store')
+      res.end(source)
+    })
+  }
+  return {
+    name: 'wallet-config',
+    configureServer: serve,
+    configurePreviewServer: serve,
+  }
+}
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
+  const { port, config, csp } = walletConfig(mode, env)
+  const headers = {
+    'Content-Security-Policy': csp,
+    'Cross-Origin-Opener-Policy': 'same-origin',
+    'Cross-Origin-Embedder-Policy': 'require-corp',
+  }
   return {
     plugins: [
       react(),
+      configScriptPlugin(publicConfigScript(config)),
       nodePolyfills({
         globals: {
           Buffer: true,
           global: true,
         },
-        protocolImports: true, // Polyfill modules like stream, crypto, etc.
+        protocolImports: true,
       }),
     ],
     resolve: {
       alias: {
-        // Alias for @bitcoin-computer/lib to browser-compatible version
         '@bitcoin-computer/lib': path.resolve(__dirname, '../lib/dist/bc-lib.browser.min.mjs'),
       },
     },
     server: {
-      port: parseInt(env.VITE_PORT) || 3000, // Fallback port if env.VITE_PORT is undefined
-      headers: {
-        'Cross-Origin-Opener-Policy': 'same-origin',
-        'Cross-Origin-Embedder-Policy': 'require-corp',
-      },
+      host: '127.0.0.1',
+      port,
+      strictPort: true,
+      headers,
+    },
+    preview: {
+      host: '127.0.0.1',
+      port,
+      strictPort: true,
+      headers,
     },
     optimizeDeps: {
       esbuildOptions: {
