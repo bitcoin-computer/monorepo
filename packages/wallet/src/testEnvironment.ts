@@ -21,9 +21,13 @@ const environment: Environment = {
   viteEnvironment: 'client',
   async setup(global, options) {
     const own = OWN_REALM.map((key) => [key, global[key]] as const)
+    const cryptoRef = global.crypto
     const jsdom = await builtinEnvironments.jsdom.setup(global, options)
     for (const [key, value] of own)
       Object.defineProperty(global, key, { value, writable: true, configurable: true })
+    if (!global.crypto?.subtle && cryptoRef) {
+      Object.defineProperty(global, 'crypto', { value: cryptoRef, writable: true, configurable: true })
+    }
     return jsdom
   },
 }

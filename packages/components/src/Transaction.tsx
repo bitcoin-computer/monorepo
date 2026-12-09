@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import reactStringReplace from 'react-string-replace'
 import { Transaction as BCTransaction } from '@bitcoin-computer/lib'
@@ -16,6 +16,36 @@ import { HiOutlineRefresh, HiOutlineClipboard, HiCheck } from 'react-icons/hi'
 
 type TransactionRouteParams = {
   txn?: string
+}
+
+/** Wallet pages set this to false. Object and module ids then render as text. */
+export const ObjectLinks = createContext(true)
+
+function MaybeLink({
+  to,
+  className,
+  title,
+  children,
+}: {
+  to: string
+  className?: string
+  title?: string
+  children: ReactNode
+}) {
+  const linked = useContext(ObjectLinks)
+  const plain = !linked && (to.startsWith('/objects/') || to.startsWith('/modules'))
+  if (plain) {
+    return (
+      <span className={className} title={title}>
+        {children}
+      </span>
+    )
+  }
+  return (
+    <Link to={to} className={className} title={title}>
+      {children}
+    </Link>
+  )
 }
 
 function CopyIconButton({ text }: { text: string }) {
@@ -58,13 +88,13 @@ function ExpressionCard({ content, env }: { content: string; env: { [s: string]:
     const [name, rev] = entry
     const regExp = new RegExp(`(${name})`, 'g')
     const replacer = (n: string, ind: number) => (
-      <Link
+      <MaybeLink
         key={`${rev}|${ind}`}
         to={`/objects/${rev}`}
         className="font-medium text-blue-600 dark:text-blue-400 hover:underline"
       >
         {n}
-      </Link>
+      </MaybeLink>
     )
     formattedContent = reactStringReplace(formattedContent, regExp, replacer)
   })
@@ -145,12 +175,12 @@ function OutputIndexCell({
 }) {
   if (txn && isObject === true) {
     return (
-      <Link
+      <MaybeLink
         to={`/objects/${txn}:${n}`}
         className="font-medium text-blue-600 dark:text-blue-400 hover:underline tabular-nums"
       >
         {n}
-      </Link>
+      </MaybeLink>
     )
   }
   return <span className="tabular-nums text-gray-900 dark:text-white">{n}</span>
@@ -312,9 +342,9 @@ function InputRevCell({ utxo, checkForSpentInput }: { utxo: string; checkForSpen
 
   return (
     <div className="relative group inline-block max-w-full">
-      <Link to={href} className={linkClass} title={utxo}>
+      <MaybeLink to={href} className={linkClass} title={utxo}>
         {truncateMiddle(utxo, 12, 10)}
-      </Link>
+      </MaybeLink>
       {isLoading && (
         <HiOutlineRefresh className="inline ml-2 animate-spin text-blue-600 dark:text-blue-400 w-4 h-4" />
       )}
@@ -409,12 +439,12 @@ const envTable = (env: { [s: string]: string }) => (
           >
             <td className="px-4 py-3 font-medium text-gray-900 dark:text-white">{name}</td>
             <td className="px-4 py-3">
-              <Link
+              <MaybeLink
                 to={`/objects/${output}`}
                 className="font-medium text-blue-600 dark:text-blue-400 hover:underline font-mono text-xs break-all"
               >
                 {output}
-              </Link>
+              </MaybeLink>
             </td>
           </tr>
         ))}
@@ -449,12 +479,12 @@ export function TransitionUnavailable({
         <p className="mb-1">This transaction deploys a module, not a smart-object expression.</p>
         {txn ? (
           <p className="text-xs opacity-90">
-            <Link
+            <MaybeLink
               to={`/modules/${txn}:0`}
               className="font-medium underline underline-offset-2 hover:opacity-100"
             >
               View module
-            </Link>
+            </MaybeLink>
           </p>
         ) : null}
       </InlineAlert>
@@ -496,12 +526,12 @@ export const transitionComponent = ({ transition }: { transition: any }) => (
       <div>
         <h2 className="mb-2 text-base sm:text-lg font-semibold dark:text-white">Module</h2>
         <div className="mb-4 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-3">
-          <Link
+          <MaybeLink
             to={`/modules/${transition.mod}`}
             className="font-mono text-sm text-blue-600 dark:text-blue-400 hover:underline break-all"
           >
             {transition.mod}
-          </Link>
+          </MaybeLink>
         </div>
       </div>
     )}

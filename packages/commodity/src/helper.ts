@@ -2,6 +2,44 @@ import { Computer, SmartContract } from '@bitcoin-computer/lib'
 import { TBC777Helper, exportClasses } from '@bitcoin-computer/TBC777'
 import { Commodity } from './commodity.js'
 
+function classRefused(err: unknown): boolean {
+  const message = err instanceof Error ? err.message : String(err)
+  return message.includes('not exactly an instance') || message.includes('not an instance of')
+}
+
+/**
+ * True when `bag` belongs to `mod`, its root was built by exactly that
+ * module's Commodity, and the root's own salt is non-empty.
+ * Returns false when `mod` does not load. Does not call a method of the bag.
+ */
+export async function bagIsGenuine(
+  computer: Computer,
+  bag: { _root?: string; mod?: string },
+  mod: string,
+): Promise<boolean> {
+  if (!mod || bag.mod !== mod || !bag._root) return false
+  let loaded: { Commodity?: unknown }
+  try {
+    loaded = (await computer.load(mod)) as { Commodity?: unknown }
+  } catch {
+    return false
+  }
+  const cls = loaded.Commodity
+  if (typeof cls !== 'function') return false
+  let root: object
+  try {
+    root = (await computer.sync(bag._root, {
+      class: cls as never,
+      exact: true,
+    })) as object
+  } catch (err) {
+    if (classRefused(err)) return false
+    throw err
+  }
+  const desc = Object.getOwnPropertyDescriptor(root, 'salt')
+  return !!desc && 'value' in desc && !!desc.value
+}
+
 export class CommodityHelper {
   computer: Computer
   mod: string
@@ -42,7 +80,7 @@ export class CommodityHelper {
     )) as SmartContract<typeof Commodity>[]
     const genuine: SmartContract<typeof Commodity>[] = []
     for (const bag of bags) {
-      if (bag.amount > 0n && (await bag.isGenuine())) genuine.push(bag)
+      if (bag.amount > 0n && (await bagIsGenuine(this.computer, bag, this.mod))) genuine.push(bag)
     }
     return genuine
   }

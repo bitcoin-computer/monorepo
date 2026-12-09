@@ -16,12 +16,17 @@
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "preview": "vite preview",
+    "serve": "node --experimental-strip-types --disable-warning=ExperimentalWarning serve.mjs",
     "start": "vite",
+    "test:unit": "vitest run && node --test test/*.test.mjs",
     "types": "tsc --noEmit"
   },
   "dependencies": {
     "@bitcoin-computer/components": "^0.28.0-beta.0",
     "@bitcoin-computer/lib": "^0.28.0-beta.0",
+    "@bitcoin-computer/nakamotojs": "^0.28.0-beta.0",
+    "@bitcoin-computer/sdn-screen": "^0.28.0-beta.0",
+    "@noble/hashes": "^1.8.0",
     "flowbite": "^2.3.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
@@ -38,6 +43,7 @@
     "eslint": "9.29.0",
     "eslint-plugin-react-hooks": "^5.1.0-rc.0",
     "eslint-plugin-react-refresh": "^0.4.9",
+    "fake-indexeddb": "^6.2.5",
     "globals": "^15.9.0",
     "jsdom": "^25.0.0",
     "postcss": "^8.4.44",

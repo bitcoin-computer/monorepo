@@ -75,6 +75,9 @@ services:
       - BITCOIN_RPC_PASSWORD=${BITCOIN_RPC_PASSWORD}
       - POSTGRES_PORT=${POSTGRES_PORT}
       - POSTGRES_HOST=${POSTGRES_HOST}
+      # Mainnet reads this file. Regtest and testnet do not. The host file is
+      # outside the image, so replacing it does not need a rebuild.
+      - SDN_LIST_PATH=/var/lib/bcn/sdn-list.json
     depends_on:
       db:
         condition: service_healthy
@@ -85,6 +88,7 @@ services:
       - bcn
     volumes:
       - ${BCN_LOG_DIR:-./logs}:/dist/packages/node/logs
+      - ${SDN_LIST_DIR:-./sdn}:/var/lib/bcn
   sync:
     command: npm run start:sync
     image: bcdb/bcn
