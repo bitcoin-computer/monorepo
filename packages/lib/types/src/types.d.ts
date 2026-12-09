@@ -391,6 +391,8 @@ export type ComputerOptions = Partial<{
   checkFee: boolean
   mode: Mode
   remoteChains?: Partial<Record<Chain, RemoteChainConfig>>
+  address: string
+  publicKey: string
 }>
 export interface ApiBalance {
   confirmed: string
