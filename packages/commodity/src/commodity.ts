@@ -29,7 +29,8 @@
  *   materialised or synced; claim() is history-independent and identical for
  *   every validator.
  * - Genuineness is enforced by the framework’s immutable `_root`.
- *   isGenuine() checks that the mint root carries a non-empty salt.
+ *   isGenuine() checks that the mint root is exactly this module's Commodity
+ *   and that its own salt is non-empty.
  * - Fungibility is the deployed module specifier, stored as `mod` and
  *   exposed as `root`. `claim()` stamps `mod` from the creation tx; every
  *   genuine mint of the same module is one token.
@@ -136,10 +137,10 @@ export const config = {
  * the selection and credits only the winner.
  *
  * The Bitcoin Computer framework guarantees every transfer/split child inherits
- * the same `_root` as the original mint. Consequently isGenuine() only needs to
- * verify that the root itself is a genuine mint (non-empty salt). Fungibility
- * across mints of the same module is `mod` (the module specifier), stamped by
- * `claim()` and exposed as `root`.
+ * the same `_root` as the original mint. isGenuine() checks that the root was
+ * built by exactly this module's Commodity and that its own salt is non-empty.
+ * Fungibility across mints of the same module is `mod` (the module specifier),
+ * stamped by `claim()` and exposed as `root`.
  *
  * Eligibility: claim() succeeds only while the object is still at its mint
  * creation revision (_rev === _root). After any mutation that UTXO is spent.
@@ -157,10 +158,9 @@ export class Commodity extends TBC777 {
    * the resulting mint obtains a competitively small creation revision. Stored
    * for transparency; never cryptographically checked.
    *
-   * Only objects created with a non-empty salt are genuine mints for the
-   * purpose of isGenuine() / lineage authenticity. Transfers and splits
-   * deliberately pass the empty string so that only original mint roots
-   * authenticate a lineage.
+   * A genuine mint root is exactly this module's Commodity and was created with
+   * a non-empty salt. Transfers and splits deliberately pass the empty string
+   * so that only original mint roots authenticate a lineage.
    */
   salt!: string
 
@@ -221,18 +221,41 @@ export class Commodity extends TBC777 {
   }
 
   /**
-   * Returns true iff this object is a legitimate descendant of a genuine mint.
-   * Walks to the immutable _root and reads that object's own salt. Only a
-   * non-empty own value is genuine. Because the framework forces every child
-   * to inherit its parent's _root, this single check authenticates the lineage.
+   * True when `rev` was built by exactly this module's Commodity and that
+   * object's own salt is non-empty. A subclass does not count.
    *
-   * Syncs only the short root mint; never called on the candidate list inside
-   * claim().
+   * Any root in hand takes the no-sync path, including a claimed mint, which
+   * is always confirmed. Its prototype is this load's Commodity exactly when
+   * the exact check would pass. Any other root is read with
+   * `computer.sync(..., { exact: true })`.
    */
-  async isGenuine(): Promise<boolean> {
-    const root = this._root === this._rev ? this : await computer.sync<typeof Commodity>(this._root)
+  private async lineageOk(rev: string, inHand?: object): Promise<boolean> {
+    let root: object
+    if (inHand !== undefined && (inHand as { _rev?: string })._rev === rev) {
+      if (Reflect.getPrototypeOf(inHand) !== Commodity.prototype) return false
+      root = inHand
+    } else {
+      try {
+        root = (await computer.sync(rev, { class: Commodity, exact: true })) as object
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err)
+        if (message.includes('not exactly an instance') || message.includes('not an instance of'))
+          return false
+        throw err
+      }
+    }
     const desc = Object.getOwnPropertyDescriptor(root, 'salt')
     return !!desc && 'value' in desc && !!desc.value
+  }
+
+  /**
+   * Returns true iff this object descends from a genuine mint. The immutable
+   * `_root` is exactly this module's Commodity and carries a non-empty own salt.
+   * Every child inherits its parent's `_root`, so this one check authenticates
+   * the lineage. Syncs only that short root.
+   */
+  async isGenuine(): Promise<boolean> {
+    return this.lineageOk(this._root, this._root === this._rev ? this : undefined)
   }
 
   /**
@@ -259,17 +282,16 @@ export class Commodity extends TBC777 {
   }
 
   /**
-   * Same module (non-empty `mod`, stamped by claim) and both genuine.
-   * The other root counts only when its own salt value is non-empty. A getter
-   * answers if that own value is missing, so the check reads the descriptor.
+   * Same module (non-empty `mod`, stamped by claim) and both roots exactly
+   * this module's Commodity, each with its own non-empty salt. Reads the
+   * salt descriptor, so a getter cannot supply it. Does not call the other bag.
    */
   protected async isFungibleWith(other: TBC20): Promise<boolean> {
     const o = other as Commodity
     if (!this.mod || this.mod !== o.mod) return false
-    if (!(await this.isGenuine())) return false
-    const root = o._root === o._rev ? o : await computer.sync<typeof Commodity>(o._root)
-    const desc = Object.getOwnPropertyDescriptor(root, 'salt')
-    return !!desc && 'value' in desc && !!desc.value
+    if (!(await this.lineageOk(this._root, this._root === this._rev ? this : undefined)))
+      return false
+    return this.lineageOk(o._root, o._root === o._rev ? o : undefined)
   }
 
   async isEqualTo(other: TBC777): Promise<boolean> {
@@ -304,8 +326,8 @@ export class Commodity extends TBC777 {
    * 7. If it equals this object’s _id, credit the subsidy (via getSubsidy)
    *    unless the issuance window is closed (subsidy 0n → throw); otherwise
    *    throw.
-   * 8. Confirm lineage authenticity with the cheap isGenuine() check (only the
-   *    short root is synced).
+   * 8. Confirm the root is exactly this module's Commodity and its own salt is
+   *    non-empty (only the short root is synced).
    *
    * Because getOTXOs / decode / txIdToBlockHeight are pure functions of the
    * immutable host-chain state, every honest validator reaches the identical
@@ -360,9 +382,9 @@ export class Commodity extends TBC777 {
     if (this._id !== winnerRev)
       throw new Error(`Object ${this._id} is not canonical for host block ${blockHeight}. `)
 
-    // Cheap lineage check (only the short root mint is ever synced). Prevents a
-    // fake root (empty salt) from successfully claiming even if it happens to
-    // hold the min revision.
+    // The root must be exactly this module's Commodity, with its own non-empty
+    // salt. A subclass, or an empty salt, cannot claim even if it holds the
+    // min revision. Only the short root is synced.
     if (!(await this.isGenuine()))
       throw new Error('Only objects belonging to a genuine mint lineage may claim the subsidy')
 
