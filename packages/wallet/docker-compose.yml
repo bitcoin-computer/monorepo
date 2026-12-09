@@ -1,0 +1,25 @@
+# Serves the built wallet on its own origin.
+# Build first from this directory: npm run build:prod
+# Copy .env.example to .env and set the origins you control.
+services:
+  wallet:
+    image: node:22-alpine
+    working_dir: /app
+    command:
+      - node
+      - --experimental-strip-types
+      - --disable-warning=ExperimentalWarning
+      - serve.mjs
+    ports:
+      - '${WALLET_PORT:-1033}:${WALLET_PORT:-1033}'
+    environment:
+      WALLET_PORT: ${WALLET_PORT:-1033}
+      WALLET_ORIGIN: ${WALLET_ORIGIN:-http://localhost:1033}
+      NODE_URL: ${NODE_URL:-http://127.0.0.1:1031}
+      FRAME_ANCESTORS: ${FRAME_ANCESTORS:-https://dex.bitcoincomputer.io https://explorer.bitcoincomputer.io https://market.bitcoincomputer.io}
+      CHAIN: ${CHAIN:-LTC}
+      NETWORK: ${NETWORK:-regtest}
+    volumes:
+      - ./dist:/app/dist:ro
+      - ./serve.mjs:/app/serve.mjs:ro
+      - ./src/wallet-env.ts:/app/src/wallet-env.ts:ro

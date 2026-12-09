@@ -48,6 +48,10 @@ npm install
 
 Have a look at the [docs](https://docs.bitcoincomputer.io/node/).
 
+## OFAC SDN list
+
+On mainnet the node reads `/var/lib/bcn/sdn-list.json`. Compose mounts `./sdn` (or `SDN_LIST_DIR`) at `/var/lib/bcn`. Put `sdn-list.json` in that directory. Replacing the file updates the next broadcast. An image rebuild does not delete it. Regtest and testnet do not read it. Refresh steps are in `@bitcoin-computer/sdn-screen`.
+
 ## Database
 
 Postgres data lives in a Docker volume named `bcn-db-<chain>-<network>`. Litecoin regtest uses `bcn-db-LTC-regtest`. Each chain and network has its own volume.

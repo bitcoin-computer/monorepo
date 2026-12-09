@@ -1,3 +1,5 @@
+<!-- MIT License, Copyright (c) 2025-2026 BCDB Inc. See LICENSE.md. Security contact: clemens@bitcoincomputer.io or https://github.com/bitcoin-computer/monorepo/security. This software is not an offer of securities. -->
+
 <div align="center">
   <img src="./imgs/bitcoin-computer-lib@1x.png" alt="bitcoin-computer-logo" border="0" style="max-height: 180px"/>
   <h1>Bitcoin Computer Library</h1>

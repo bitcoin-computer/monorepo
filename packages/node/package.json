@@ -61,6 +61,7 @@
     "@babel/core": "^7.23.9",
     "@bitcoin-computer/lib": "^0.28.0-beta.0",
     "@bitcoin-computer/nakamotojs": "^0.28.0-beta.0",
+    "@bitcoin-computer/sdn-screen": "^0.28.0-beta.0",
     "@bitcoin-computer/secp256k1": "^0.28.0-beta.0",
     "@types/node": "^20.11.20",
     "axios": "1.20.0",

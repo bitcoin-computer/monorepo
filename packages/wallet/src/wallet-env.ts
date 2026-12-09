@@ -1,0 +1,131 @@
+/** Public wallet origin settings. No key material belongs in this file. */
+
+export const DEFAULT_NODE_URL = 'http://127.0.0.1:1031'
+export const DEFAULT_PORT = 1033
+
+/** Local parents used when FRAME_ANCESTORS is unset and the app is in development. */
+export const DEV_FRAME_ANCESTORS = [
+  'http://localhost:1032',
+  'http://127.0.0.1:1032',
+  'http://localhost:1033',
+  'http://127.0.0.1:1033',
+  'http://localhost:3000',
+  'http://127.0.0.1:3000',
+].join(' ')
+
+const CHAINS = new Set(['LTC', 'BTC', 'PEPE', 'DOGE'])
+const NETWORKS = new Set(['mainnet', 'testnet', 'regtest'])
+
+export type WalletConfig = {
+  chain: string
+  network: string
+  nodeUrl: string
+  walletOrigin: string
+  frameAncestors: string
+  /** Space-separated URLs. Each origin is added to connect-src. Unset adds nothing. */
+  connectSrc: string
+  dev: boolean
+}
+
+export type ConfigSource = {
+  env: Record<string, string | undefined>
+  pageOrigin: string
+  dev: boolean
+}
+
+function pick(env: Record<string, string | undefined>, keys: string[]): string | undefined {
+  for (const key of keys) {
+    const value = env[key]
+    if (typeof value !== 'string') continue
+    const trimmed = value.trim()
+    if (trimmed && trimmed !== 'undefined' && trimmed !== 'null') return trimmed
+  }
+  return undefined
+}
+
+export function originOf(url: string): string | undefined {
+  try {
+    return new URL(url).origin
+  } catch {
+    return undefined
+  }
+}
+
+/** Relying-party id is the wallet host itself, not a parent domain. */
+export function relyingPartyId(origin: string): string {
+  return new URL(origin).hostname
+}
+
+export function configFrom(source: ConfigSource): WalletConfig {
+  const chainRaw = pick(source.env, ['CHAIN', 'VITE_CHAIN'])?.toUpperCase()
+  const networkRaw = pick(source.env, ['NETWORK', 'VITE_NETWORK'])?.toLowerCase()
+  if (chainRaw && !CHAINS.has(chainRaw)) throw new Error(`Unknown chain ${chainRaw}.`)
+  if (networkRaw && !NETWORKS.has(networkRaw)) throw new Error(`Unknown network ${networkRaw}.`)
+  const chain = chainRaw ?? 'LTC'
+  const network = networkRaw ?? (source.dev ? 'regtest' : 'mainnet')
+  const nodeUrl = pick(source.env, ['NODE_URL', 'VITE_URL']) ?? DEFAULT_NODE_URL
+  const requestedOrigin = pick(source.env, ['WALLET_ORIGIN']) ?? source.pageOrigin
+  const walletOrigin = originOf(requestedOrigin) ?? source.pageOrigin
+  const frameAncestors =
+    pick(source.env, ['FRAME_ANCESTORS']) ?? (source.dev ? DEV_FRAME_ANCESTORS : "'none'")
+  const connectSrc = pick(source.env, ['CONNECT_SRC']) ?? ''
+  return { chain, network, nodeUrl, walletOrigin, frameAncestors, connectSrc, dev: source.dev }
+}
+
+function connectOrigins(value: string | undefined): string[] {
+  if (!value) return []
+  const origins: string[] = []
+  for (const part of value.split(/\s+/)) {
+    const origin = originOf(part)
+    if (origin && origin !== 'null') origins.push(origin)
+  }
+  return origins
+}
+
+export function contentSecurityPolicy(config: {
+  nodeUrl: string
+  frameAncestors: string
+  dev: boolean
+  connectSrc?: string
+}): string {
+  const connect = new Set(["'self'"])
+  const nodeOrigin = originOf(config.nodeUrl)
+  if (nodeOrigin) {
+    connect.add(nodeOrigin)
+    if (nodeOrigin.startsWith('http://')) connect.add(`ws://${nodeOrigin.slice('http://'.length)}`)
+    if (nodeOrigin.startsWith('https://'))
+      connect.add(`wss://${nodeOrigin.slice('https://'.length)}`)
+  }
+  for (const origin of connectOrigins(config.connectSrc)) connect.add(origin)
+  if (config.dev) {
+    connect.add('ws://localhost:1033')
+    connect.add('ws://127.0.0.1:1033')
+  }
+  const ancestors = config.frameAncestors.trim() || (config.dev ? DEV_FRAME_ANCESTORS : "'none'")
+  const scriptSrc = config.dev ? "script-src 'self' 'unsafe-inline'" : "script-src 'self'"
+  return [
+    "default-src 'none'",
+    scriptSrc,
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data:",
+    "font-src 'self'",
+    `connect-src ${[...connect].join(' ')}`,
+    `frame-ancestors ${ancestors}`,
+    "base-uri 'none'",
+    "form-action 'self'",
+    "object-src 'none'",
+  ].join('; ')
+}
+
+/** Runtime config for the page. Values here are public. */
+export function publicConfigScript(config: WalletConfig): string {
+  const body: Record<string, string> = {
+    WALLET_ORIGIN: config.walletOrigin,
+    NODE_URL: config.nodeUrl,
+    FRAME_ANCESTORS: config.frameAncestors,
+    CHAIN: config.chain,
+    NETWORK: config.network,
+  }
+  if (config.connectSrc) body.CONNECT_SRC = config.connectSrc
+  return `window.__BC_WALLET_CONFIG__ = ${JSON.stringify(body)}\n`
+}
