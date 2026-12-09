@@ -4,6 +4,7 @@ logs/
 .regtest/
 node_modules/
 data
+sdn/*.json
 .env
 .docker.config
 .DS_Store

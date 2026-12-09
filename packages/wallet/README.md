@@ -35,62 +35,61 @@ cd packages/wallet
 
 ## Usage
 
-### Start the Application Connecting to a Remote Node
+The wallet is an origin of its own. It keeps the seed in an encrypted IndexedDB vault on that origin. Creating a wallet always requires a password of at least 8 characters (scrypt and AES-GCM). When the browser supports WebAuthn PRF, the same seed can also be stored as a passkey copy. Unlock always offers the password, and offers the passkey when this device has one. The relying party id is the wallet host. Smart objects do not run on this page.
 
-Run the commands below and open [http://localhost:1033](http://localhost:1033).
+### Local development
 
-<font size=1>
-
-```bash
-# Create a .env file
-cp .env.remote.example .env
-
-# Start the app
-npm run start
-```
-
-</font>
-
-### Start the Application Connecting to a Local Node
-
-You need to have a [Bitcoin Computer Node](https://github.com/bitcoin-computer/monorepo/tree/main/packages/node#readme) installed and running. Then run the commands below and open [http://localhost:1033](http://localhost:1033).
+Run the commands below and open [http://localhost:1033](http://localhost:1033). Port 1033 is the wallet. Port 1032 is the explorer in development and the BTC regtest node's host port.
 
 <font size=1>
 
 ```bash
-# Create a .env file
 cp .env.local.example .env
-
-# Start the app
 npm run start
 ```
 
 </font>
+
+`.env.local.example` uses Litecoin regtest and `NODE_URL=http://127.0.0.1:1031`. `.env.remote.example` uses the public regtest node instead. `.env.example` is the production shape: Litecoin mainnet, with `https://wallet.bitcoincomputer.io` as the default origin a self-hoster replaces.
+
+To serve a production build on the same port:
+
+<font size=1>
+
+```bash
+npm run build:prod
+npm run serve
+```
+
+</font>
+
+`serve` reads `WALLET_ORIGIN`, `NODE_URL`, `FRAME_ANCESTORS`, `CHAIN`, `NETWORK`, and `WALLET_PORT` from the environment, and from `.env` when a key is not already set. `CONNECT_SRC` is optional. The Compose service sets the required keys itself. Build the static files first, then from this directory:
+
+<font size=1>
+
+```bash
+docker compose up
+```
+
+</font>
+
+### Configuration
+
+| Key | Role |
+| --- | --- |
+| `WALLET_ORIGIN` | Origin of this app. The passkey relying party id is its host. |
+| `NODE_URL` | Bitcoin Computer node the wallet talks to. |
+| `FRAME_ANCESTORS` | Space-separated origins allowed to frame the wallet (`Content-Security-Policy` `frame-ancestors`). |
+| `CHAIN` | `LTC` for launch. |
+| `NETWORK` | `mainnet` in production, `regtest` in local development. |
+| `WALLET_PORT` | Host and container port. Default `1033`. |
+| `CONNECT_SRC` | Optional. Space-separated URLs. Each origin is added to `connect-src` and published in `/config.js`. Unset adds nothing. |
+
+The page also accepts `VITE_URL`, `VITE_CHAIN`, and `VITE_NETWORK` as aliases of `NODE_URL`, `CHAIN`, and `NETWORK`.
 
 ### Fund the Wallet
 
 See [here](https://github.com/bitcoin-computer/monorepo/tree/main/packages/node#fund-the-wallet).
-
-### Configuration
-
-To change the configuration please edit the `.env` file.
-
-<font size=1>
-
-```bash
-# Application configuration
-REACT_APP_CHAIN=LTC
-REACT_APP_NETWORK=regtest
-REACT_APP_URL=https://rltc.node.bitcoincomputer.io
-
-# Application Port
-PORT=1033
-
-REACT_APP_EXPLORER_URL=https://explorer.bitcoincomputer.io/
-
-```
-
-</font>
 
 ## Documentation
 
