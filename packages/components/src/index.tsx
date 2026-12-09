@@ -1,3 +1,5 @@
+/* MIT License, Copyright (c) 2025-2026 BCDB Inc. See LICENSE.md. Security contact: clemens@bitcoincomputer.io or https://github.com/bitcoin-computer/monorepo/security. This software is not an offer of securities. */
+
 export { SnackBar, Toast, ToastHost } from './SnackBar'
 export { InlineAlert, FieldError } from './InlineAlert'
 export type { AlertVariant } from './InlineAlert'
