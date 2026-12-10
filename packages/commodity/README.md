@@ -282,6 +282,9 @@ await computer.faucet(config.FAUCET_AMOUNT)
 const helper = new CommodityHelper(computer)
 const mod = await helper.deploy()
 
+// Claiming opens 18000 blocks after this deploy. Until that block, claim()
+// throws "Issuance window is not open".
+
 // Off-chain: produce a competitive salt (implementation left to the miner)
 const salt = '…' // result of grinding
 

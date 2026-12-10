@@ -1283,24 +1283,27 @@ describe('Commodity – Canonical Min-Revision Digital Commodity', function () {
     })
 
     it('a second deployment is a different token and cannot claim before its own start', async () => {
-      const computer = await fundedComputer()
-      const first = await new CommodityHelper(computer).deploy()
+      // A few blocks, not 18000. The first copy is mined past its delay, so its
+      // window is open. The second copy is not. Both copies used to stay closed,
+      // and claim() then threw even if it used the first module's height.
+      const delay = 3
+      const computer = await fundedComputer(4, 5e8)
+      const first = await deployOpenCommodity(computer, delay)
+      await mineBlocks(computer, 1)
+      const firstDeploy = await computer.txIdToBlockHeight(first.split(':')[0].toLowerCase())
+      await mineBlocks(computer, delay)
       await ensureFunds(computer, 3e8)
-      const second = await new CommodityHelper(computer).deploy()
+      const second = await deployOpenCommodity(computer, delay)
       expect(second).to.not.eq(first)
       expect(Commodity.isThisRev(first, second)).to.eq(false)
 
-      await mineBlocks(computer, 1)
-      const mint = await computer.new(
-        Commodity,
-        [{ to: computer.getPublicKey(), salt: 'other-rev', amount: 0n }],
-        second,
-      )
+      const mint = await mintCommodity(computer, second, 'other-rev')
       const height = await confirmMint(computer, mint, second)
-      const deployHeight = await computer.txIdToBlockHeight(second.split(':')[0].toLowerCase())
-      const start = deployHeight + Commodity.START_DELAY
-      expect(height).to.be.below(start)
-      expect(Commodity.getSubsidy(height - start)).to.eq(0n)
+      const secondDeploy = await computer.txIdToBlockHeight(second.split(':')[0].toLowerCase())
+      expect(height - firstDeploy - delay).to.be.at.least(0)
+      expect(Commodity.getSubsidy(height - firstDeploy - delay)).to.eq(Commodity.SUBSIDY)
+      expect(height - secondDeploy - delay).to.be.below(0)
+      expect(Commodity.getSubsidy(height - secondDeploy - delay)).to.eq(0n)
       await expectClaimFails(mint, /Issuance window is not open/)
 
       const rows = await computer.getOTXOs({ mod: first, blockHeight: height })

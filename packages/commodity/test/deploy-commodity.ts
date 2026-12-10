@@ -2,10 +2,13 @@ import { Computer, SmartContract } from '@bitcoin-computer/lib'
 import { Commodity } from '../src/commodity.js'
 import { CommodityHelper } from '../src/helper.js'
 
-/** Deploy the real module source with the start delay patched to 0. Test-only. */
-export async function deployCommodity(computer: Computer): Promise<string> {
+/** Deploy the real module source with the start delay patched. Test-only. Default 0 opens at once. */
+export async function deployCommodity(computer: Computer, startDelay = 0): Promise<string> {
+  if (!Number.isInteger(startDelay) || startDelay < 0) {
+    throw new Error('start delay must be a non-negative integer')
+  }
   const source = CommodityHelper.moduleSource()
-  const next = source.replaceAll('deployHeight + 18000', 'deployHeight + 0')
+  const next = source.replaceAll('deployHeight + 18000', `deployHeight + ${startDelay}`)
   if (next === source) throw new Error("module source has no 'deployHeight + 18000'")
   return computer.deploy(next)
 }
