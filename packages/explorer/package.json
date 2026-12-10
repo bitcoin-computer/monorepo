@@ -17,6 +17,7 @@
     "lint:fix": "eslint . --fix",
     "preview": "vite preview",
     "start": "vite",
+    "test": "vitest run && node --test test/*.test.mjs",
     "types": "tsc --noEmit"
   },
   "dependencies": {

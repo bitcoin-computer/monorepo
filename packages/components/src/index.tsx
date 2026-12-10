@@ -20,6 +20,19 @@ export { Gallery, GalleryWithPagination, queryFromSearchParams } from './Gallery
 export { ObjectCard, ObjectCardSkeleton } from './ObjectCard'
 export { limitConcurrency } from './common/limitConcurrency'
 export { SmartObject } from './SmartObject'
+export { RenderEmbed } from './user-content/RenderEmbed'
+export { UserContentFrame } from './user-content/UserContentFrame'
+export { useSandboxChannel } from './user-content/channel'
+export {
+  USER_CONTENT_SANDBOX,
+  liveUserContentOrigin,
+  plainClassResult,
+  plainData,
+  classExpression,
+  readUserContentOrigin,
+  renderSourceOf,
+  isOpaqueSandboxEvent,
+} from './user-content/sandbox'
 export {
   Transaction,
   TransactionComponent,
