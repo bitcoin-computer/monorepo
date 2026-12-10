@@ -334,4 +334,26 @@ describe('OrdSaleHelper.checkSaleTx compares the sale with one it builds itself'
     )
     await expectRefused(tx, 'Unexpected module specifier')
   })
+
+  it('refuses a sale whose price output has another script of the same value', async () => {
+    const tx = await offer()
+    tx.updateOutput(2, { scriptPubKey: buyer.toScriptPubKey() })
+    await expectRefused(tx, 'Unexpected outputs')
+  })
+
+  it('refuses a sale whose ioMap is not the one its expression gives', async () => {
+    const tx = await offer()
+    expect(tx.ioMap).deep.eq([0, 3, 1, 2])
+    setIoMap(tx, [0, 3, 2, 1], seller)
+    await expectRefused(tx, 'Unexpected ioMap')
+  })
 })
+
+// Rewrites the data outputs of a transaction that has no funding with another ioMap. The data
+// outputs are not signed, so they can change after the seller signs.
+function setIoMap(tx: Transaction, ioMap: number[], computer: Computer) {
+  const metaData = { ...tx.onChainMetaData, ioMap }
+  tx.outs.splice(tx.ownerOutputsLength)
+  tx.createDataOuts([], metaData, computer.db.wallet)
+  expect(tx.ioMap).deep.eq(ioMap)
+}

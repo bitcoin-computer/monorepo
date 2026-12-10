@@ -44,7 +44,7 @@ export class StaticSwapHelper {
             throw new Error('Unexpected result');
         if (Object.keys(e).toString() !== 'a,b')
             throw new Error('Unexpected environment');
-        assertSameAsBuilt(tx, expected, { funded: true, ownerScripts: true });
+        assertSameAsBuilt(tx, expected, { funded: true });
         const { a, b } = e;
         if (a._owners.toString() !== pubKeyB)
             throw new Error('Unexpected owner');

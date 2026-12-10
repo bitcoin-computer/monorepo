@@ -67,7 +67,7 @@ export class SaleHelper {
             throw new Error('Unexpected result');
         if (Object.keys(effect.env).toString() !== 'o,p')
             throw new Error('Unexpected environment');
-        assertSameAsBuilt(tx, expected, { otherPartyInputs: [1] });
+        assertSameAsBuilt(tx, expected, { otherPartyInputs: [1], otherPartyOutputs: [1] });
         return tx.outs[0].value;
     }
     static finalizeSaleTx(tx, payment, scriptPubKey) {

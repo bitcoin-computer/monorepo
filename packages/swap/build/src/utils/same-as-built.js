@@ -1,5 +1,6 @@
+import { Transaction } from '@bitcoin-computer/lib';
 export function assertSameAsBuilt(tx, expected, opts = {}) {
-    const { otherPartyInputs = [], funded = false, ownerScripts = false, builderOutputs = [] } = opts;
+    const { otherPartyInputs = [], otherPartyOutputs = [], builderOutputs = [], funded = false, } = opts;
     const insFit = funded
         ? tx.ins.length >= expected.ins.length
         : tx.ins.length === expected.ins.length;
@@ -21,8 +22,12 @@ export function assertSameAsBuilt(tx, expected, opts = {}) {
         const got = tx.outs[i];
         if (got.value !== want.value)
             throw new Error('Unexpected outputs');
-        const compareScript = ownerScripts && i < expected.ownerOutputsLength && !builderOutputs.includes(i);
-        if (compareScript && !got.script.equals(want.script))
+        const holdsObject = i < expected.ownerOutputsLength;
+        const setElsewhere = otherPartyOutputs.includes(i) || builderOutputs.includes(i);
+        if (holdsObject && !setElsewhere && !got.script.equals(want.script))
             throw new Error('Unexpected outputs');
     });
+    const ioMap = (t) => JSON.stringify(Transaction.fromTransaction(t).ioMap);
+    if (ioMap(tx) !== ioMap(expected))
+        throw new Error('Unexpected ioMap');
 }

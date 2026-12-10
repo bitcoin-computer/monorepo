@@ -87,9 +87,10 @@ export class SaleHelper {
     if (Object.keys(effect.env).toString() !== 'o,p') throw new Error('Unexpected environment')
 
     // The maker signs input 0 and output 0 only, so the rest can change after signing, and the
-    // buyer's wallet pays for every output. Compare with the sale just built. Input 1 is the
+    // buyer's wallet pays for every output. Compare with the sale just built, including the
+    // script of the price in output 0, or replay would not keep the sale. Input 1 is the
     // payment, which the buyer sets, and so is output 1's script.
-    assertSameAsBuilt(tx, expected, { otherPartyInputs: [1] })
+    assertSameAsBuilt(tx, expected, { otherPartyInputs: [1], otherPartyOutputs: [1] })
     return tx.outs[0].value
   }
 

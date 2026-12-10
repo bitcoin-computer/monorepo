@@ -68,7 +68,7 @@ export class OrdSaleHelper {
             throw new Error('Unexpected result');
         if (Object.keys(effect.env).toString() !== 'b1,b2,nft,payment')
             throw new Error('Unexpected environment');
-        assertSameAsBuilt(tx, expected, { otherPartyInputs: [0, 1, 3] });
+        assertSameAsBuilt(tx, expected, { otherPartyInputs: [0, 1, 3], otherPartyOutputs: [0, 1, 3] });
         return price;
     }
     static finalizeSaleTx(tx, b1, b2, payment, scriptPubKey) {

@@ -85,8 +85,10 @@ export class OrdSaleHelper {
       throw new Error('Unexpected environment')
 
     // The seller signs input 2 and output 2 only, so the rest can change after signing, and the
-    // buyer's wallet pays for every output. Inputs 0, 1 and 3 are the buyer's.
-    assertSameAsBuilt(tx, expected, { otherPartyInputs: [0, 1, 3] })
+    // buyer's wallet pays for every output. Compare with the sale just built, including the
+    // script of the price in output 2, or replay would not keep the sale. Inputs 0, 1 and 3 are
+    // the buyer's, and so are the scripts of outputs 0, 1 and 3.
+    assertSameAsBuilt(tx, expected, { otherPartyInputs: [0, 1, 3], otherPartyOutputs: [0, 1, 3] })
     return price
   }
 

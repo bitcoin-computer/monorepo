@@ -52,11 +52,7 @@ export class SwapHelper {
     // inputs and outputs after these are that funding and change. The new Swap object belongs
     // to whoever builds the transaction.
     const swapOutput = Number(String(r._rev).split(':')[1])
-    assertSameAsBuilt(tx, expected, {
-      funded: true,
-      ownerScripts: true,
-      builderOutputs: [swapOutput],
-    })
+    assertSameAsBuilt(tx, expected, { funded: true, builderOutputs: [swapOutput] })
 
     const { a, b } = e
 

@@ -67,7 +67,7 @@ export class StaticSwapHelper {
 
     // Check the swap that was given, not only the one built here. Its builder funds it, so
     // inputs and outputs after these are that funding and change.
-    assertSameAsBuilt(tx, expected, { funded: true, ownerScripts: true })
+    assertSameAsBuilt(tx, expected, { funded: true })
 
     const { a, b } = e
 

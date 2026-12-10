@@ -37,11 +37,7 @@ export class SwapHelper {
         if (Object.keys(e).toString() !== 'a,b')
             throw new Error('Unexpected environment');
         const swapOutput = Number(String(r._rev).split(':')[1]);
-        assertSameAsBuilt(tx, expected, {
-            funded: true,
-            ownerScripts: true,
-            builderOutputs: [swapOutput],
-        });
+        assertSameAsBuilt(tx, expected, { funded: true, builderOutputs: [swapOutput] });
         const { a, b } = e;
         if (a._owners.toString() !== pubKeyB)
             throw new Error('Unexpected owner');
