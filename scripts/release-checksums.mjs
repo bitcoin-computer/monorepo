@@ -42,9 +42,9 @@
  *   playground (sandboxed user-content host)
  *
  * Pass dist directories to checksum those instead of the defaults.
- * Build the apps first (`build:prod`). This script does not rebuild them,
- * and `build:prod` does not run it. Run the command above by hand before
- * attaching the release files.
+ * Build each app with its own production build first. The repository root has
+ * no `build:prod` script. This script does not rebuild the apps, and no build
+ * runs it. Run the command above by hand before attaching the release files.
  * MINISIGN_PUBLIC_KEY must be unset, or it must be the same file as
  * minisign.pub. A different path is refused. The signature is verified
  * against the repository minisign.pub.
