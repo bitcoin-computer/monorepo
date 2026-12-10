@@ -83,7 +83,7 @@ docker compose up
 | `CHAIN` | `LTC` for launch. |
 | `NETWORK` | `mainnet` in production, `regtest` in local development. |
 | `WALLET_PORT` | Host and container port. Default `1033`. |
-| `CONNECT_SRC` | Optional. Space-separated URLs. Each origin is added to `connect-src` and published in `/config.js`. Unset adds nothing. |
+| `CONNECT_SRC` | Optional. Space-separated URLs. Each origin is added to `connect-src` and published in `/config.js`. Unset adds nothing. Compose passes the value through. An entry that contains `;` or `,` is refused. |
 | `SDN_LIST_FILE` | File `serve` returns for `GET /sdn-list.json`. Default `packages/node/sdn/sdn-list.json`, the same path as the dev server. Compose mounts `SDN_LIST_DIR` (default `packages/node/sdn`) at `/var/lib/bcn` and sets this to `/var/lib/bcn/sdn-list.json`. |
 | `VITE_SDN_LIST_URL` | Optional URL the wallet fetches instead of `/sdn-list.json`. Vite reads it when the app is built, so set it before `npm run build:prod`. A list on another origin has to be in `CONNECT_SRC`, or the page's content security policy blocks the fetch. |
 
