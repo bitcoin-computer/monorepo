@@ -18,6 +18,10 @@
  *   minisign -G -W -s /secure/bc-release.key -p minisign.pub
  *   MINISIGN_SECRET_KEY=/secure/bc-release.key npm run release:checksums
  *
+ * minisign 2.0 creates an SLH-DSA key by default. Its public-key comment says
+ * `minisign2`. This script accepts that key and an Ed25519 key (`minisign -G -E`).
+ * Verifying an SLH-DSA signature needs minisign 2.0.
+ *
  * Do not commit the secret key. The secret path is resolved with
  * realpathSync.native before the inside-repo check. Verifiers run both
  * commands. The signature alone does not show that the app files still match
@@ -133,8 +137,10 @@ export function isPlaceholderPublicKey(text) {
 export function isMinisignPublicKey(text) {
   const lines = text.trim().split(/\r?\n/);
   if (lines.length !== 2) return false;
-  if (!/^untrusted comment: minisign public key:? [0-9A-Fa-f]+$/.test(lines[0])) return false;
-  return /^RW[A-Za-z0-9+/]+={0,2}$/.test(lines[1]);
+  // minisign 2.0's default key is SLH-DSA. The comment says minisign2, and the
+  // key line does not start with the Ed25519 "RW" prefix.
+  if (!/^untrusted comment: minisign2? public key:? [0-9A-Fa-f]+$/.test(lines[0])) return false;
+  return /^[A-Za-z0-9+/]{40,}={0,2}$/.test(lines[1]);
 }
 
 export function resolvePublicKey(repoPubPath, envPubPath) {
