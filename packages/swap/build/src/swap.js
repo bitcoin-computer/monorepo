@@ -1,5 +1,6 @@
 import { Contract } from '@bitcoin-computer/lib';
 import { assertSameAsBuilt } from './utils/same-as-built.js';
+import { assertCannotSignFrom } from './utils/cannot-sign.js';
 export class Swap extends Contract {
     constructor(a, b) {
         super();
@@ -38,6 +39,7 @@ export class SwapHelper {
             throw new Error('Unexpected environment');
         const swapOutput = Number(String(r._rev).split(':')[1]);
         assertSameAsBuilt(tx, expected, { funded: true, builderOutputs: [swapOutput] });
+        await assertCannotSignFrom(this.computer, tx, expected.ins.length);
         const { a, b } = e;
         if (a._owners.toString() !== pubKeyB)
             throw new Error('Unexpected owner');

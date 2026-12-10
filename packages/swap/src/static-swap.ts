@@ -1,6 +1,7 @@
 import type { Transaction } from '@bitcoin-computer/lib'
 import { Contract } from '@bitcoin-computer/lib'
 import { assertSameAsBuilt } from './utils/same-as-built.js'
+import { assertCannotSignFrom } from './utils/cannot-sign.js'
 
 export class StaticSwap extends Contract {
   static exec(a: any, b: any) {
@@ -68,6 +69,11 @@ export class StaticSwapHelper {
     // Check the swap that was given, not only the one built here. Its builder funds it, so
     // inputs and outputs after these are that funding and change.
     assertSameAsBuilt(tx, expected, { funded: true })
+
+    // The other party signs the swap after this check, and `sign(tx)` signs every input its key
+    // can sign. The inputs after the swap's own are the builder's funding, so this computer's
+    // key must be able to sign none of them.
+    await assertCannotSignFrom(this.computer, tx, expected.ins.length)
 
     const { a, b } = e
 

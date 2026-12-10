@@ -113,8 +113,9 @@ describe('Static Swap', () => {
       // Alice builds, funds, and signs a swap transaction
       ;({ tx } = await swapHelper.createSwapTx(nftA, nftB))
 
-      // Bob checks the swap transaction
-      await swapHelper.checkSwapTx(tx, alice.getPublicKey(), bob.getPublicKey())
+      // Bob checks the swap transaction with his own computer, whose key signs it
+      const bobsSwapHelper = new StaticSwapHelper(bob, swapHelper.mod)
+      await bobsSwapHelper.checkSwapTx(tx, alice.getPublicKey(), bob.getPublicKey())
 
       // Bob signs the swap transaction
       await bob.sign(tx)
@@ -215,5 +216,13 @@ describe('StaticSwapHelper.checkSwapTx compares the swap with one it builds itse
     const nftB = await nftHelperB.mint('b', 'BBB', 'URL')
     const { tx } = await other.createSwapTx(nftA, nftB)
     await expectRefused(tx, 'Unexpected module specifier')
+  })
+
+  it('refuses a swap with an input the checker can sign besides its own object', async () => {
+    const tx = await offer()
+    const coin = await alice.send(100_000n, alice.getAddress())
+    await alice.waitForIndexed(coin)
+    tx.addInput(Buffer.from(coin, 'hex').reverse(), 0)
+    await expectRefused(tx, 'Unexpected inputs')
   })
 })

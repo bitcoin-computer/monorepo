@@ -2,6 +2,7 @@ import type { Transaction as TransactionType } from '@bitcoin-computer/lib'
 import { NFT } from '@bitcoin-computer/TBC721'
 import { Contract } from '@bitcoin-computer/lib'
 import { assertSameAsBuilt } from './utils/same-as-built.js'
+import { assertCannotSignFrom } from './utils/cannot-sign.js'
 
 export class Swap extends Contract {
   constructor(a: NFT, b: NFT) {
@@ -53,6 +54,11 @@ export class SwapHelper {
     // to whoever builds the transaction.
     const swapOutput = Number(String(r._rev).split(':')[1])
     assertSameAsBuilt(tx, expected, { funded: true, builderOutputs: [swapOutput] })
+
+    // The other party signs the swap after this check, and `sign(tx)` signs every input its key
+    // can sign. The inputs after the swap's own are the builder's funding, so this computer's
+    // key must be able to sign none of them.
+    await assertCannotSignFrom(this.computer, tx, expected.ins.length)
 
     const { a, b } = e
 
