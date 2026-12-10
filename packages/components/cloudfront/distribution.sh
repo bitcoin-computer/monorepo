@@ -10,7 +10,7 @@ CACHING_DISABLED=4135ea2d-6df8-44a3-9df3-4b5a84be39ad
 
 usage() {
   echo "Usage: distribution.sh prepare INPUT OUTPUT ARN ORIGIN_POLICY_ID OAC_ID ORIGIN_ID" >&2
-  echo "       distribution.sh check AFTER ARN ORIGIN_POLICY_ID OAC_ID ORIGIN_ID [BEFORE]" >&2
+  echo "       distribution.sh check AFTER ARN ORIGIN_POLICY_ID OAC_ID ORIGIN_ID BUCKET" >&2
   echo "       distribution.sh bucket-policy INPUT OUTPUT ACCOUNT DIST_ID BUCKET" >&2
   exit 1
 }
@@ -80,24 +80,26 @@ prepare() {
     | map(select((.OriginRequestPolicyId // "") != "" and .OriginRequestPolicyId != $originPolicy))
     | length > 0
   ' "$input" >/dev/null; then
-    echo "A behavior has an origin request policy other than $origin_policy. Point the behavior at that policy. It lists CloudFront-Viewer-Country and CloudFront-Viewer-Country-Region." >&2
+    echo "A behavior has an origin request policy other than $origin_policy. That policy forwards only CloudFront-Viewer-Country and CloudFront-Viewer-Country-Region. Moving the behavior to it drops cookies, query strings, or CORS headers the behavior still needs. Add the two headers to the behavior's own origin request policy, or point the behavior at $origin_policy only if it forwards nothing else you need." >&2
     exit 1
   fi
-  jq -r --arg originPolicy "$origin_policy" -f "$dir/warnings.jq" "$input" >&2
+  local legacy
+  legacy=$(jq -r -f "$dir/warnings.jq" "$input")
+  if [ -n "$legacy" ]; then
+    printf '%s\n' "$legacy" >&2
+    exit 1
+  fi
   jq --arg arn "$arn" --arg originPolicy "$origin_policy" --arg oac "$oac" --arg originId "$origin_id" \
     --arg cachingDisabled "$CACHING_DISABLED" \
     -f "$dir/prepare.jq" "$input" > "$output"
 }
 
 check() {
-  local after=$1 arn=$2 origin_policy=$3 oac=$4 origin_id=$5 before=${6:-}
+  local after=$1 arn=$2 origin_policy=$3 oac=$4 origin_id=$5 bucket=$6
   local errors
   require_config "$after"
-  if [ -n "$before" ]; then
-    require_config "$before"
-  fi
   errors=$(jq -r --arg arn "$arn" --arg originPolicy "$origin_policy" --arg oac "$oac" \
-    --arg originId "$origin_id" --arg cachingDisabled "$CACHING_DISABLED" \
+    --arg originId "$origin_id" --arg cachingDisabled "$CACHING_DISABLED" --arg bucket "$bucket" \
     -f "$dir/check.jq" "$after")
   if [ -n "$errors" ]; then
     echo "$errors" >&2
@@ -133,7 +135,7 @@ case "$cmd" in
     prepare "$@"
     ;;
   check)
-    [ "$#" -eq 5 ] || [ "$#" -eq 6 ] || usage
+    [ "$#" -eq 6 ] || usage
     check "$@"
     ;;
   bucket-policy)

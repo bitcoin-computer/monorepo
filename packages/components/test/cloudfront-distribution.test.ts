@@ -43,10 +43,8 @@ function prepareCmd(input: string, output: string) {
   return ['prepare', input, output, arn, originPolicy, oac, originId]
 }
 
-function checkCmd(after: string, before?: string) {
-  const args = ['check', after, arn, originPolicy, oac, originId]
-  if (before !== undefined) args.push(before)
-  return args
+function checkCmd(after: string, bucket = 'site') {
+  return ['check', after, arn, originPolicy, oac, originId, bucket]
 }
 
 function behavior(extra: Record<string, unknown> = {}) {
@@ -117,6 +115,7 @@ describe('distribution.sh prepare', () => {
     const all = behaviors(config)
     const assets = all.find((item) => item.PathPattern === '/assets/*')
     const sdn = all.find((item) => item.PathPattern === '/sdn-list.json')
+    expect(config.CacheBehaviors.Items[0].PathPattern).toBe('/sdn-list.json')
     expect(config.DefaultCacheBehavior.CachePolicyId).toBe('keep-me')
     expect(config.DefaultCacheBehavior.OriginRequestPolicyId).toBe(originPolicy)
     expect(assets?.CachePolicyId).toBe('keep-me')
@@ -239,7 +238,45 @@ describe('distribution.sh prepare', () => {
     expect(result.status).not.toBe(0)
     expect(result.stderr).toContain('origin request policy')
     expect(result.stderr).toContain(originPolicy)
+    expect(result.stderr).toContain('cookies, query strings, or CORS headers')
+    expect(result.stderr).toContain('own origin request policy')
+    expect(result.stderr).toContain('nothing else you need')
     expect(existsSync(output)).toBe(false)
+  })
+
+  it('stops on a legacy behavior with no cache policy and does not write a config', () => {
+    const dir = tempDir()
+    const body = distribution()
+    delete body.DistributionConfig.DefaultCacheBehavior.CachePolicyId
+    ;(body.DistributionConfig.DefaultCacheBehavior as { ForwardedValues?: unknown }).ForwardedValues = {
+      QueryString: false,
+      Cookies: { Forward: 'none' },
+    }
+    const input = write(dir, 'in.json', body)
+    const output = join(dir, 'out.json')
+    writeFileSync(output, 'stale')
+    const result = exec(prepareCmd(input, output))
+    expect(result.status).not.toBe(0)
+    expect(result.stderr).toContain('no cache policy')
+    expect(result.stderr).toContain('run prepare again')
+    expect(existsSync(output)).toBe(false)
+  })
+
+  it('puts /sdn-list.json ahead of an earlier json pattern', () => {
+    const dir = tempDir()
+    const body = distribution()
+    body.DistributionConfig.CacheBehaviors.Items.unshift(
+      behavior({ PathPattern: '*.json' }),
+    )
+    body.DistributionConfig.CacheBehaviors.Quantity = body.DistributionConfig.CacheBehaviors.Items.length
+    const input = write(dir, 'in.json', body)
+    const output = join(dir, 'out.json')
+    expect(exec(prepareCmd(input, output)).status).toBe(0)
+    const config = JSON.parse(readFileSync(output, 'utf8'))
+    const patterns = config.CacheBehaviors.Items.map((item: { PathPattern: string }) => item.PathPattern)
+    expect(patterns[0]).toBe('/sdn-list.json')
+    expect(patterns).toContain('*.json')
+    expect(patterns.indexOf('/sdn-list.json')).toBeLessThan(patterns.indexOf('*.json'))
   })
 
   it('refuses an empty argument and removes a previous output', () => {
@@ -264,27 +301,27 @@ describe('distribution.sh check', () => {
       ETag: 'NEW',
       DistributionConfig: JSON.parse(readFileSync(prepared, 'utf8')),
     })
-    const ok = exec(checkCmd(after, input))
+    const ok = exec(checkCmd(after))
     expect(ok.status).toBe(0)
     expect(ok.stdout).toContain('distribution check ok')
 
     const logsChanged = JSON.parse(readFileSync(after, 'utf8'))
     logsChanged.DistributionConfig.Origins.Items.find((item: { Id: string }) => item.Id === 'logs').OriginAccessControlId = ''
     const logsPath = write(dir, 'logs.json', logsChanged)
-    const logsOk = exec(checkCmd(logsPath, input))
+    const logsOk = exec(checkCmd(logsPath))
     expect(logsOk.status).toBe(0)
 
     const broken = JSON.parse(readFileSync(after, 'utf8'))
     broken.DistributionConfig.DefaultCacheBehavior.FunctionAssociations = { Quantity: 0 }
     const brokenPath = write(dir, 'broken.json', broken)
-    const failed = exec(checkCmd(brokenPath, input))
+    const failed = exec(checkCmd(brokenPath))
     expect(failed.status).not.toBe(0)
     expect(failed.stderr).toContain('viewer-request function')
 
     const site = JSON.parse(readFileSync(after, 'utf8'))
     site.DistributionConfig.Origins.Items.find((item: { Id: string }) => item.Id === 'site').OriginAccessControlId = ''
     const sitePath = write(dir, 'site.json', site)
-    const siteResult = exec(checkCmd(sitePath, input))
+    const siteResult = exec(checkCmd(sitePath))
     expect(siteResult.status).not.toBe(0)
     expect(siteResult.stderr).toContain('Origin Access Control')
   })
@@ -322,6 +359,17 @@ describe('distribution.sh check', () => {
     const legacyResult = exec(checkCmd(legacyPath))
     expect(legacyResult.status).not.toBe(0)
     expect(legacyResult.stderr).toContain('without a cache policy')
+
+    const good = write(dir, 'good.json', {
+      ETag: 'NEW',
+      DistributionConfig: JSON.parse(readFileSync(prepared, 'utf8')),
+    })
+    const wrongBucket = exec(checkCmd(good, 'other-bucket'))
+    expect(wrongBucket.status).not.toBe(0)
+    expect(wrongBucket.stdout).not.toContain('distribution check ok')
+    expect(wrongBucket.stderr).toContain('other-bucket')
+    expect(wrongBucket.stderr).toContain('site.s3.us-east-1.amazonaws.com')
+    expect(exec(checkCmd(good)).status).toBe(0)
   })
 
   it('fails when the config file is empty', () => {
@@ -340,7 +388,7 @@ describe('distribution.sh check', () => {
     expect(whitespace.stderr).toContain('no distribution config')
   })
 
-  it('fails when a failed fetch leaves an empty file', () => {
+  it('fails when a failed fetch leaves an empty file and does not need a previous config', () => {
     const dir = tempDir()
     const input = write(dir, 'in.json', distribution())
     const prepared = join(dir, 'prepared.json')
@@ -349,18 +397,14 @@ describe('distribution.sh check', () => {
       ETag: 'NEW',
       DistributionConfig: JSON.parse(readFileSync(prepared, 'utf8')),
     })
-    const before = join(dir, 'before.json')
-    const fetch = spawnSync('bash', ['-c', ': > "$1"; exit 1', 'fetch', before], { encoding: 'utf8' })
-    expect(fetch.status).not.toBe(0)
-    const failed = exec(checkCmd(after, before))
-    expect(failed.status).not.toBe(0)
-    expect(failed.stdout).not.toContain('distribution check ok')
-    expect(failed.stderr).toContain('no distribution config')
+    const ok = exec(checkCmd(after))
+    expect(ok.status).toBe(0)
+    expect(ok.stdout).toContain('distribution check ok')
 
     const afterFetch = join(dir, 'after-fetch.json')
     const fetched = spawnSync('bash', ['-c', ': > "$1"; exit 1', 'fetch', afterFetch], { encoding: 'utf8' })
     expect(fetched.status).not.toBe(0)
-    const afterFailed = exec(checkCmd(afterFetch, input))
+    const afterFailed = exec(checkCmd(afterFetch))
     expect(afterFailed.status).not.toBe(0)
     expect(afterFailed.stdout).not.toContain('distribution check ok')
     expect(afterFailed.stderr).toContain('no distribution config')

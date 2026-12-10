@@ -4,7 +4,7 @@
 
 CloudFront already resolves the viewer to a country and region, so the apps no longer ship or query an IP-to-location list.
 
-A viewer-request function can read `CloudFront-Viewer-Country` and `CloudFront-Viewer-Country-Region` when the origin request policy lists them. Put both headers on one origin request policy and keep the behavior's current cache policy, so the cache key stays the same. An origin request policy requires a cache policy on that same behavior. Every behavior that runs the function uses that policy. `prepare` sets it where a behavior has a cache policy and no origin request policy. It stops if a behavior already has a different origin request policy. A legacy behavior, with no cache policy, is left without an origin request policy. Give it a cache policy, then run `prepare` again. `check` fails if a behavior has no origin request policy or a different one.
+A viewer-request function can read `CloudFront-Viewer-Country` and `CloudFront-Viewer-Country-Region` when the origin request policy lists them. Put both headers on one origin request policy and keep the behavior's current cache policy, so the cache key stays the same. An origin request policy requires a cache policy on that same behavior. The policy this script creates forwards only those two headers. `prepare` sets it where a behavior has a cache policy and no origin request policy. It stops if a behavior already has a different origin request policy. Add the two headers to that behavior's own policy, or point the behavior at this one only if it forwards nothing else you need. Moving a behavior onto this policy drops cookies, query strings, or CORS headers it still needs. It stops if a behavior has legacy cache settings and no cache policy. Give that behavior a cache policy, then run `prepare` again. `check` fails if a behavior has no origin request policy, a different one from the id you passed, or an origin request policy without a cache policy. `check` also fails when `BUCKET` is not the bucket behind the site origin `ORIGIN_ID`.
 
 CloudFront does not add `CloudFront-Viewer-Country-Region` for requests that originate from the AWS network. A US or UA request with no region header is allowed. Any missing header this decision needs lets the request through.
 
@@ -80,7 +80,7 @@ If `prepare` stops because an origin is an S3 website endpoint, move that origin
 
 If `prepare` stops because a viewer-request function or a Lambda@Edge association is already attached, combine it with `geoblock.js` and run `prepare` again with the combined function's ARN. If the attached function is already this ARN, `prepare` keeps it.
 
-Read the warnings and the diff before applying them. The only cache policy that should change is `/sdn-list.json`, which uses CachingDisabled (`4135ea2d-6df8-44a3-9df3-4b5a84be39ad`). Every other behavior keeps its current cache policy. Every behavior that runs the function uses `$ORIGIN_POLICY_ID`. `prepare` stops if a behavior has a different origin request policy. A legacy behavior with no cache policy does not get an origin request policy. Give it a cache policy first, then run `prepare` again. The diff sets Origin Access Control on the origin `$ORIGIN_ID`, the site bucket. Skip an origin that is not `$ORIGIN_ID`. `/sdn-list.json` is not in this repo; the path behavior is there so a deployed list is not cached.
+Read the diff before applying it. The only cache policy that should change is `/sdn-list.json`, which uses CachingDisabled (`4135ea2d-6df8-44a3-9df3-4b5a84be39ad`). Every other behavior keeps its current cache policy. `prepare` adds `/sdn-list.json` as the first cache behavior, ahead of a wider pattern such as `*.json`, so that pattern does not cache the list. `prepare` stops if a behavior has a different origin request policy. `$ORIGIN_POLICY_ID` forwards only `CloudFront-Viewer-Country` and `CloudFront-Viewer-Country-Region`. Add those two headers to the behavior's own policy, or point the behavior at `$ORIGIN_POLICY_ID` only if it forwards nothing else you need. Cookies, query strings, or CORS headers the behavior still needs are not on this policy. `prepare` stops on a legacy behavior with no cache policy. Give it a cache policy, then run `prepare` again. The diff sets Origin Access Control on the origin `$ORIGIN_ID`, the site bucket. Skip an origin that is not `$ORIGIN_ID`. `/sdn-list.json` is not in this repo; the path behavior is there so a deployed list is not cached.
 
 Grant the bucket permission before `update-distribution`. `update-distribution` runs only when this run's `prepare` set `BC_DIST_PREPARED`, so a previous `/tmp/bc-dist-config.json` is not applied. If the bucket is private today with an origin access identity, switching the origin to Origin Access Control first would stop the site until this statement is in place. Keep the origin access identity statement. `put-bucket-policy` replaces the whole policy, so merge, then apply. If reading the policy fails for any reason other than a missing policy, stop. Do not apply an empty policy, and do not run `update-distribution` unless `put-bucket-policy` succeeds.
 
@@ -111,15 +111,16 @@ if [ -s /tmp/bc-bucket-policy.json ]; then
 fi
 ```
 
-After the distribution is deployed, and again after any later distribution change, fetch the config and check it. The check fails if the fetch failed and left an empty file, the config has no cache behaviors, a behavior lost the function, a behavior has no origin request policy or a different one, a behavior has an origin request policy without a cache policy, or the site bucket origin `$ORIGIN_ID` lost Origin Access Control.
+After the distribution is deployed, and again after any later distribution change, fetch the config and check it. The check fails if the fetch failed and left an empty file, the config has no cache behaviors, a behavior lost the function, a behavior has no origin request policy or a different one, a behavior has an origin request policy without a cache policy, the site bucket origin `$ORIGIN_ID` lost Origin Access Control, or `BUCKET` is not the bucket behind that origin. It does not read the previous config.
 
 ```bash
+BUCKET=your-site-bucket
 aws cloudfront get-distribution-config --id "$DIST_ID" > /tmp/bc-dist-after.json &&
   [ -s /tmp/bc-dist-after.json ] &&
-  bash "$SCRIPT" check /tmp/bc-dist-after.json "$ARN" "$ORIGIN_POLICY_ID" "$OAC_ID" "$ORIGIN_ID" /tmp/bc-dist.json
+  bash "$SCRIPT" check /tmp/bc-dist-after.json "$ARN" "$ORIGIN_POLICY_ID" "$OAC_ID" "$ORIGIN_ID" "$BUCKET"
 ```
 
-`check` prints `distribution check ok` only when the live config matches. An empty file, including one left by a failed fetch, does not. Turn on Block Public Access only after that line. A direct request for an object, such as `https://BUCKET.s3.amazonaws.com/index.html`, must then fail.
+`check` prints `distribution check ok` only when the live config matches. An empty file, including one left by a failed fetch, does not. A missing previous config does not matter: `check` does not take one. Turn on Block Public Access only after that line. A direct request for an object, such as `https://BUCKET.s3.amazonaws.com/index.html`, must then fail.
 
 ```bash
 aws s3api put-public-access-block \

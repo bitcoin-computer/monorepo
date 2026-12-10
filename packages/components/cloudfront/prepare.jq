@@ -11,6 +11,18 @@ def caching_off:
   .CachePolicyId = $cachingDisabled
   | del(.ForwardedValues, .MinTTL, .MaxTTL, .DefaultTTL);
 . as $doc
+| ($doc.DistributionConfig.CacheBehaviors.Items // []) as $items
+| (
+    ([$items[] | select(.PathPattern == "/sdn-list.json")][0]) as $existing
+    | if $existing == null then
+        $doc.DistributionConfig.DefaultCacheBehavior
+        | .PathPattern = "/sdn-list.json"
+      else
+        $existing
+      end
+    | caching_off
+    | arm
+  ) as $sdn
 | .DistributionConfig.Origins.Items |= map(
     if .Id == $originId and .S3OriginConfig then
       .OriginAccessControlId = $oac
@@ -18,20 +30,7 @@ def caching_off:
     else . end
   )
 | .DistributionConfig.CacheBehaviors.Items = (
-    [ ($doc.DistributionConfig.CacheBehaviors.Items // [])[]
-      | if .PathPattern == "/sdn-list.json" then caching_off else . end
-      | arm ]
-    + (
-        if any(($doc.DistributionConfig.CacheBehaviors.Items // [])[]; .PathPattern == "/sdn-list.json")
-        then []
-        else [
-          $doc.DistributionConfig.DefaultCacheBehavior
-          | .PathPattern = "/sdn-list.json"
-          | caching_off
-          | arm
-        ]
-        end
-      )
+    [$sdn] + [$items[] | select(.PathPattern != "/sdn-list.json") | arm]
   )
 | .DistributionConfig.CacheBehaviors.Quantity = (.DistributionConfig.CacheBehaviors.Items | length)
 | .DistributionConfig.DefaultCacheBehavior |= arm

@@ -140,6 +140,86 @@ describe('cloudfront README setup', () => {
     expect(updates()).toHaveLength(beforeFailed)
     expect(existsSync('/tmp/bc-dist-config.json')).toBe(false)
   })
+
+  function freshTmp() {
+    for (const name of tmpNames) {
+      const path = join('/tmp', name)
+      if (!saved.has(name)) saved.set(name, existsSync(path) ? readFileSync(path, 'utf8') : null)
+      rmSync(path, { force: true })
+    }
+    resetLog()
+  }
+
+  it.each(shells)('prepare stops on a legacy behavior with no cache policy in %s', (shell) => {
+    freshTmp()
+    const result = run(shell, `${perDistribution}\n${bucket}`, { AWS_NO_CACHE_POLICY: '1' })
+    expect(result.stderr, result.stdout).toContain('no cache policy')
+    expect(result.stderr).toContain('run prepare again')
+    expect(updates()).toHaveLength(0)
+    expect(existsSync('/tmp/bc-dist-config.json')).toBe(false)
+  })
+
+  it.each(shells)('prepare says an existing policy must keep the headers the behavior needs in %s', (shell) => {
+    freshTmp()
+    const result = run(shell, `${perDistribution}\n${bucket}`, { AWS_OTHER_POLICY: '1' })
+    expect(result.stderr, result.stdout).toContain('cookies, query strings, or CORS headers')
+    expect(result.stderr).toContain('own origin request policy')
+    expect(result.stderr).toContain('nothing else you need')
+    expect(updates()).toHaveLength(0)
+    expect(existsSync('/tmp/bc-dist-config.json')).toBe(false)
+  })
+
+  it.each(shells)('adds /sdn-list.json ahead of an earlier json pattern in %s', (shell) => {
+    freshTmp()
+    const result = run(shell, `${perDistribution}\n${bucket}`, { AWS_STAR_JSON: '1' })
+    expect(result.status, result.stderr + result.stdout).toBe(0)
+    const applied = updates()
+    expect(applied).toHaveLength(1)
+    const config = JSON.parse(applied[0].config) as {
+      CacheBehaviors: { Items: { PathPattern?: string }[] }
+    }
+    const patterns = config.CacheBehaviors.Items.map((item) => item.PathPattern)
+    expect(patterns[0]).toBe('/sdn-list.json')
+    expect(patterns.indexOf('/sdn-list.json')).toBeLessThan(patterns.indexOf('*.json'))
+  })
+
+  const recheck = blocks.find((block) => block.includes('bc-dist-after.json'))
+
+  it('re-check does not pass a previous config file', () => {
+    expect(recheck).toBeTruthy()
+    expect(recheck).not.toContain('/tmp/bc-dist.json')
+    expect(recheck).toContain('"$BUCKET"')
+  })
+
+  it.each(shells)('check fails when BUCKET is not the site origin bucket in %s', (shell) => {
+    freshTmp()
+    const script = `${perDistribution}
+rm -f /tmp/bc-dist.json
+jq -n --slurpfile c /tmp/bc-dist-config.json '{ETag:"X",DistributionConfig:$c[0]}' > /tmp/bc-dist-after.json
+BUCKET=other-bucket
+bash "$SCRIPT" check /tmp/bc-dist-after.json "$ARN" "$ORIGIN_POLICY_ID" "$OAC_ID" "$ORIGIN_ID" "$BUCKET"
+`
+    const result = run(shell, script)
+    expect(result.status, result.stderr + result.stdout).not.toBe(0)
+    expect(result.stdout).not.toContain('distribution check ok')
+    expect(result.stderr).toContain('other-bucket')
+    expect(result.stderr).toContain('your-site-bucket.s3.us-east-1.amazonaws.com')
+    expect(existsSync('/tmp/bc-dist.json')).toBe(false)
+  })
+
+  it.each(shells)('check passes a correct config when the previous file is absent in %s', (shell) => {
+    freshTmp()
+    const script = `${perDistribution}
+rm -f /tmp/bc-dist.json
+jq -n --slurpfile c /tmp/bc-dist-config.json '{ETag:"X",DistributionConfig:$c[0]}' > /tmp/bc-dist-after.json
+BUCKET=your-site-bucket
+bash "$SCRIPT" check /tmp/bc-dist-after.json "$ARN" "$ORIGIN_POLICY_ID" "$OAC_ID" "$ORIGIN_ID" "$BUCKET"
+`
+    const result = run(shell, script)
+    expect(result.status, result.stderr + result.stdout).toBe(0)
+    expect(result.stdout).toContain('distribution check ok')
+    expect(existsSync('/tmp/bc-dist.json')).toBe(false)
+  })
 })
 
 mkdirSync(bin, { recursive: true })
@@ -188,17 +268,19 @@ if (text.includes('get-distribution-config')) {
       Comment: 'dist-' + id + '-' + n,
       Origins: { Quantity: 1, Items: [{
         Id: 'your-site-origin',
-        DomainName: 'site.s3.us-east-1.amazonaws.com',
+        DomainName: 'your-site-bucket.s3.us-east-1.amazonaws.com',
         S3OriginConfig: { OriginAccessIdentity: '' },
       }]},
-      DefaultCacheBehavior: {
+      DefaultCacheBehavior: Object.assign({
         TargetOriginId: 'your-site-origin',
         ViewerProtocolPolicy: 'redirect-to-https',
-        CachePolicyId: 'keep-me',
         FunctionAssociations: { Quantity: 0 },
-      },
+      }, process.env.AWS_NO_CACHE_POLICY === '1'
+        ? { ForwardedValues: { QueryString: false, Cookies: { Forward: 'none' } } }
+        : { CachePolicyId: 'keep-me' },
+      process.env.AWS_OTHER_POLICY === '1' ? { OriginRequestPolicyId: 'cookies-and-cors' } : {}),
       CacheBehaviors: { Quantity: 1, Items: [{
-        PathPattern: '/added-' + id + '-' + n,
+        PathPattern: process.env.AWS_STAR_JSON === '1' ? '*.json' : '/added-' + id + '-' + n,
         TargetOriginId: 'your-site-origin',
         ViewerProtocolPolicy: 'redirect-to-https',
         CachePolicyId: 'keep-me',
