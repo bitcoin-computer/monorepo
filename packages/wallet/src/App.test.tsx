@@ -1,7 +1,10 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import App from './App'
 import { memoryStore, openKeystore } from './keystore'
 import type { WalletConfig } from './wallet-env'
+
+const PHRASE =
+  'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about'
 
 const config: WalletConfig = {
   chain: 'LTC',
@@ -32,5 +35,26 @@ describe('App', () => {
     expect(document.body.textContent?.includes(phrase)).toBe(false)
     getItem.mockRestore()
     localStorage.removeItem('BIP_39_KEY')
+  })
+
+  it('shows the 404 page for /assets and /objects/x after unlock', async () => {
+    const store = memoryStore()
+    const keystore = openKeystore(config, store)
+    await keystore.createWithPassword(PHRASE, 'secret-password')
+    keystore.lock()
+
+    for (const path of ['/assets', '/objects/x']) {
+      window.history.pushState({}, '', path)
+      const view = render(<App config={config} keystore={openKeystore(config, store)} />)
+      fireEvent.change(await screen.findByLabelText(/^Password$/), {
+        target: { value: 'secret-password' },
+      })
+      fireEvent.click(screen.getByRole('button', { name: 'Unlock' }))
+      expect(await screen.findByText('404')).toBeInTheDocument()
+      expect(screen.getByText(/can't find that page/i)).toBeInTheDocument()
+      view.unmount()
+    }
+
+    window.history.pushState({}, '', '/')
   })
 })

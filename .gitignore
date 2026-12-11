@@ -128,4 +128,6 @@ commit-context/
 release-context/
 
 # Minisign secret key. Never commit this. The public key is minisign.pub.
+# minisign 2.0 writes the default secret key as minisign2.key.
 minisign.key
+minisign2.key
