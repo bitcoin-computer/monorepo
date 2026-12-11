@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
+import { createServer } from 'node:http'
 import { existsSync, mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -8,6 +9,7 @@ import { fileURLToPath } from 'node:url'
 
 const packageDir = fileURLToPath(new URL('..', import.meta.url))
 const port = 18041
+const parentPort = 18042
 
 function findChrome() {
   const candidates = [
@@ -151,10 +153,53 @@ function devtools(ws) {
     })
 }
 
+function coepParentHtml(frameUrl) {
+  return `<!doctype html>
+<html lang="en">
+  <body>
+    <pre id="out">pending</pre>
+    <script>
+      const frameUrl = ${JSON.stringify(frameUrl)}
+      const report = {}
+      function watch(name, sandbox) {
+        const frame = document.createElement('iframe')
+        if (sandbox) frame.setAttribute('sandbox', 'allow-scripts')
+        frame.title = name
+        window.addEventListener('message', (event) => {
+          if (event.source !== frame.contentWindow) return
+          report[name] = event.origin === 'null'
+            ? event.data
+            : { origin: event.origin, error: 'origin-not-opaque' }
+          if (report.sandboxed && report.bare) {
+            document.getElementById('out').textContent = JSON.stringify(report)
+          }
+        })
+        frame.src = frameUrl
+        document.body.append(frame)
+      }
+      watch('sandboxed', true)
+      watch('bare', false)
+    </script>
+  </body>
+</html>`
+}
+
+function startCoepParent(frameUrl) {
+  const server = createServer((req, res) => {
+    res.setHeader('Content-Type', 'text/html; charset=utf-8')
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin')
+    res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp')
+    res.end(coepParentHtml(frameUrl))
+  })
+  return new Promise((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(parentPort, '127.0.0.1', () => resolve(server))
+  })
+}
+
 async function readProbe(ws) {
   const call = devtools(ws)
   const expression = `(() => {
-    if (!location.href.includes('parent-probe')) return ''
     const text = document.getElementById('out')?.textContent ?? ''
     return text && text !== 'pending' ? text : ''
   })()`
@@ -175,15 +220,19 @@ async function readProbe(ws) {
 describe('opaque sandbox origin', () => {
   /** @type {import('node:child_process').ChildProcess} */
   let server
+  /** @type {import('node:http').Server | undefined} */
+  let parent
 
   before(async () => {
     const started = startServer()
     server = started.child
     await started.ready
+    parent = await startCoepParent(`http://127.0.0.1:${port}/sandbox.html?probe=1`)
   })
 
   after(() => {
     kill(server)
+    parent?.close()
   })
 
   it('gives the framed document an opaque origin that cannot read parent storage', { skip: chromeBin ? false : 'Chrome is not installed' }, async () => {
@@ -194,5 +243,16 @@ describe('opaque sandbox origin', () => {
     assert.match(text, /"cookie":"threw"/)
     assert.equal(text.includes('do-not-leak'), false)
     assert.equal(text.includes('origin-not-opaque'), false)
+  })
+
+  it('frames sandbox.html from a parent that sends COEP require-corp', { skip: chromeBin ? false : 'Chrome is not installed' }, async () => {
+    const text = await pageText(`http://127.0.0.1:${parentPort}/`)
+    const report = JSON.parse(text)
+    for (const name of ['sandboxed', 'bare']) {
+      assert.equal(report[name].origin, 'null', name)
+      assert.equal(report[name].storage, 'threw', name)
+      assert.equal(report[name].cookie, 'threw', name)
+      assert.equal(report[name].error, undefined, name)
+    }
   })
 })

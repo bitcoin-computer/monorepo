@@ -19,13 +19,12 @@ function filesUnder(path) {
 }
 
 describe('official user-content name', () => {
-  it('is not hard-coded outside the stack example env and its notes', () => {
+  it('is not hard-coded in this repo', () => {
     const roots = [
       fileURLToPath(new URL('..', import.meta.url)),
       fileURLToPath(new URL('../../components/src/user-content/', import.meta.url)),
       fileURLToPath(new URL('../../explorer/src/components/playground/', import.meta.url)),
       fileURLToPath(new URL('../../wallet/src/wallet-env.ts', import.meta.url)),
-      fileURLToPath(new URL('../../../../stack/docker-compose.yml', import.meta.url)),
     ]
     for (const root of roots) {
       for (const file of filesUnder(root)) {
@@ -34,8 +33,6 @@ describe('official user-content name', () => {
         assert.equal(source.includes('bcusercontent.io'), false, file)
       }
     }
-    const example = readFileSync(fileURLToPath(new URL('../../../../stack/.env.example', import.meta.url)), 'utf8')
-    assert.match(example, /^USER_CONTENT_ORIGIN=https:\/\/bcusercontent\.io$/m)
     assert.equal(here.includes('bcusercontent.io'), false)
   })
 })

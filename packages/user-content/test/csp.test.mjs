@@ -11,6 +11,7 @@ describe('user-content CSP', () => {
     assert.match(csp, /frame-src 'none'/)
     assert.match(csp, /form-action 'none'/)
     assert.match(csp, /frame-ancestors \*/)
+    assert.equal(csp.includes('navigate-to'), false)
     const script = csp.split('; ').find((part) => part.startsWith('script-src'))
     const connect = csp.split('; ').find((part) => part.startsWith('connect-src'))
     assert.equal(script.includes('*'), false)

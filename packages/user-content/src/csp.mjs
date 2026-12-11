@@ -35,7 +35,6 @@ export function userContentCsp(options = {}) {
     "base-uri 'none'",
     "form-action 'none'",
     "object-src 'none'",
-    "navigate-to 'self'",
   ].join('; ')
 }
 

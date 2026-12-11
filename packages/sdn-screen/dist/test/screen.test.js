@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { address as bAddress, networks, payments } from '@bitcoin-computer/nakamotojs';
 import * as chai from 'chai';
-import { SOURCE_URL, assertNotListed, isListed, refresh } from '../src/index.js';
+import { SOURCE_URL, assertNotListed, isListed, listedScripts, refresh } from '../src/index.js';
 import { assertNotListed as browserAssertNotListed, isListed as browserIsListed, loadList, } from '../src/browser.js';
 const { expect } = chai;
 const fixture = fileURLToPath(new URL('../../test/fixture.xml', import.meta.url));
@@ -96,6 +96,17 @@ describe('sdn-screen', () => {
         expect(isListed(newer, 'LTC')).to.equal(true);
         expect(isListed(seg.toUpperCase(), 'LTC')).to.equal(true);
         expect(isListed('LtcRandomUnusedAddress', 'LTC')).to.equal(false);
+        const padded = { ...list, sha256: 'padded', chains: { LTC: [` ${older} `, ` ${seg} `] } };
+        writeFileSync(process.env.SDN_LIST_PATH, JSON.stringify(padded));
+        expect(isListed(newer, 'LTC')).to.equal(true);
+        expect(isListed(seg, 'LTC')).to.equal(true);
+        const scripts = listedScripts(padded, 'LTC');
+        const before = scripts.size;
+        scripts.add('ff');
+        scripts.clear();
+        const again = listedScripts(padded, 'LTC');
+        expect(again.size).to.equal(before);
+        expect(again.has('ff')).to.equal(false);
     });
     it('refuses an empty list and a list dated in the future', async () => {
         const xml = readFileSync(fixture, 'utf8').replace(/<DistinctParties>[\s\S]*<\/DistinctParties>/, '<DistinctParties></DistinctParties>');

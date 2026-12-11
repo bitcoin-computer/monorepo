@@ -4,11 +4,11 @@
  * in the block, and a transfer is an update, not a creation.
  */
 import { expect } from 'chai'
-import { Computer, SmartContract } from '@bitcoin-computer/lib'
-import { EscrowAuditor, TBC20, TBC777 } from '@bitcoin-computer/TBC777'
+import { Computer } from '@bitcoin-computer/lib'
 import dotenv from 'dotenv'
 import path from 'path'
 import { Commodity, config } from '../src/commodity.js'
+import { deployCommodity, mintCommodity } from './deploy-commodity.js'
 
 for (const envPath of [
   path.resolve(process.cwd(), './packages/node/.env'),
@@ -21,19 +21,9 @@ for (const envPath of [
 const url = process.env.BCN_URL ?? config.DEFAULT_URL
 const chain = process.env.BCN_CHAIN ?? config.DEFAULT_CHAIN
 const network = process.env.BCN_NETWORK ?? config.DEFAULT_NETWORK
-const MINE_SINK_ADDRESS = 'mrpdUjdfFZQWRYaqgqjgoXTJqn5rwahTHr'
 const MAX_TRANSFERS = 20
 
-function stripComments(source: string): string {
-  return source
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/\/\/.*$/gm, '')
-    .split('\n')
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0)
-    .join('\n')
-}
-
+const MINE_SINK_ADDRESS = 'mrpdUjdfFZQWRYaqgqjgoXTJqn5rwahTHr'
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 async function mine(computer: Computer): Promise<void> {
@@ -54,36 +44,25 @@ describe('C7: same-block transfer vs. commodity block winner', function () {
   this.timeout(600_000)
 
   it('a genuine mint still claims when a lower-sorting transfer rev shares its block', async function () {
+    this.timeout(600_000)
     // Fund everything up front: faucet() mines, which would split the target block.
     const computer = new Computer({ url, chain, network })
     const bob = new Computer({ url, chain, network })
     for (let i = 0; i < 4; i++) await computer.faucet(5e8)
     for (let i = 0; i < 2; i++) await bob.faucet(5e8)
 
-    const mod = await computer.deploy(`
-      export ${stripComments(TBC20.toString())}
-      export ${stripComments(EscrowAuditor.toString())}
-      export ${stripComments(TBC777.toString())}
-      export ${stripComments(Commodity.toString())}
-    `)
-    await mine(computer)
+    // Test module: the on-chain delay is patched to 0. A real deploy cannot claim yet.
+    const mod = await deployCommodity(computer)
 
     // An older object of the same module, confirmed in an earlier block.
-    const other = (await computer.new(
-      Commodity,
-      [{ to: computer.getPublicKey(), salt: 'older', amount: 0n }],
-      mod,
-    )) as SmartContract<typeof Commodity>
+    const other = await mintCommodity(computer, mod, 'older')
     await mine(computer)
     await computer.waitForIndexed(other._rev)
+    const start = await computer.txIdToBlockHeight(mod.split(':')[0].toLowerCase())
 
     // Target block: the only creation is mint M. Then ordinary whole-balance
     // transfers of `other` until one of their revs sorts below M._id.
-    const mint = (await computer.new(
-      Commodity,
-      [{ to: computer.getPublicKey(), salt: 'target', amount: 0n }],
-      mod,
-    )) as SmartContract<typeof Commodity>
+    const mint = await mintCommodity(computer, mod, 'target')
     // A self-transfer changes no state and broadcasts nothing, so pass `other`
     // back and forth between two wallets.
     let lowest = ''
@@ -114,12 +93,12 @@ describe('C7: same-block transfer vs. commodity block winner', function () {
     expect(revs).to.include(lowest) // the index ranks transfer revs alongside creations
 
     await mint.claim()
-    expect(mint.amount).to.eq(Commodity.getSubsidy(height))
+    expect(mint.amount).to.eq(Commodity.getSubsidy(height - start))
 
     // A fresh validator replays claim() when syncing the claimed revision.
     await mine(computer)
     await waitConfirmed(computer, mint._rev)
     const replayed = await new Computer({ url, chain, network }).sync<typeof Commodity>(mint._rev)
-    expect(replayed.amount).to.eq(Commodity.getSubsidy(height))
+    expect(replayed.amount).to.eq(Commodity.getSubsidy(height - start))
   })
 })

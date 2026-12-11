@@ -19,7 +19,12 @@ services:
       FRAME_ANCESTORS: ${FRAME_ANCESTORS:-https://dex.bitcoincomputer.io https://explorer.bitcoincomputer.io https://market.bitcoincomputer.io}
       CHAIN: ${CHAIN:-LTC}
       NETWORK: ${NETWORK:-regtest}
+      CONNECT_SRC: ${CONNECT_SRC:-}
+      # Same default file as vite.config.ts and serve.mjs. The directory is mounted so a
+      # missing list does not become an empty directory inside the container.
+      SDN_LIST_FILE: /var/lib/bcn/sdn-list.json
     volumes:
       - ./dist:/app/dist:ro
       - ./serve.mjs:/app/serve.mjs:ro
       - ./src/wallet-env.ts:/app/src/wallet-env.ts:ro
+      - ${SDN_LIST_DIR:-../node/sdn}:/var/lib/bcn:ro
