@@ -90,6 +90,9 @@ VITE_NETWORK=regtest
 
 # Application Port
 VITE_PORT=1032
+
+# User-content host. Playground code and render() load /sandbox.html from here.
+VITE_USER_CONTENT_ORIGIN=http://127.0.0.1:1040
 ```
 
 </font>
