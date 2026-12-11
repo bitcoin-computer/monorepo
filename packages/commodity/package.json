@@ -24,7 +24,7 @@
     "start": "node build/src/main.js",
     "test": "rm -rf dist && tsc -p tsconfig.test.json && npm run build:contract && mocha --config .mocharc.json",
     "test:rerun": "rm -rf dist && tsc -p tsconfig.test.json && node ../../scripts/rerun-failed.js",
-    "types": "tsc --noEmit"
+    "types": "tsc -p tsconfig.release.json && tsc --noEmit"
   },
   "dependencies": {
     "@bitcoin-computer/TBC20": "^0.28.0-beta.0",

@@ -63,7 +63,7 @@ npm run serve
 
 </font>
 
-`serve` reads `WALLET_ORIGIN`, `NODE_URL`, `FRAME_ANCESTORS`, `CHAIN`, `NETWORK`, and `WALLET_PORT` from the environment, and from `.env` when a key is not already set. `CONNECT_SRC` is optional. The Compose service sets the required keys itself. Build the static files first, then from this directory:
+`serve` reads `WALLET_ORIGIN`, `NODE_URL`, `FRAME_ANCESTORS`, `CHAIN`, `NETWORK`, `WALLET_PORT`, and `SDN_LIST_FILE` from the environment, and from `.env` when a key is not already set. `CONNECT_SRC` and `SDN_LIST_FILE` are optional. The Compose service sets the required keys itself and mounts the sanctions list. Build the static files first, then from this directory:
 
 <font size=1>
 
@@ -83,7 +83,9 @@ docker compose up
 | `CHAIN` | `LTC` for launch. |
 | `NETWORK` | `mainnet` in production, `regtest` in local development. |
 | `WALLET_PORT` | Host and container port. Default `1033`. |
-| `CONNECT_SRC` | Optional. Space-separated URLs. Each origin is added to `connect-src` and published in `/config.js`. Unset adds nothing. |
+| `CONNECT_SRC` | Optional. Space-separated URLs. Each origin is added to `connect-src` and published in `/config.js`. Unset adds nothing. Compose passes the value through. An entry that contains `;` or `,` is refused. |
+| `SDN_LIST_FILE` | File `serve` returns for `GET /sdn-list.json`. Default `packages/node/sdn/sdn-list.json`, the same path as the dev server. Compose mounts `SDN_LIST_DIR` (default `packages/node/sdn`) at `/var/lib/bcn` and sets this to `/var/lib/bcn/sdn-list.json`. |
+| `VITE_SDN_LIST_URL` | Optional URL the wallet fetches instead of `/sdn-list.json`. Vite reads it when the app is built, so set it before `npm run build:prod`. A list on another origin has to be in `CONNECT_SRC`, or the page's content security policy blocks the fetch. |
 
 The page also accepts `VITE_URL`, `VITE_CHAIN`, and `VITE_NETWORK` as aliases of `NODE_URL`, `CHAIN`, and `NETWORK`.
 
