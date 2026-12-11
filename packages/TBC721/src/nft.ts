@@ -1,3 +1,9 @@
+/**
+ * This module is software people may run. It is not an offering of securities
+ * by BCDB Inc. There is no promise of profit, dividend, or repurchase. BCDB
+ * Inc. does not custody user keys or user inventory in this module.
+ * MIT License.
+ */
 import { Contract, Computer, SmartContract } from '@bitcoin-computer/lib'
 
 export class NFT extends Contract {
