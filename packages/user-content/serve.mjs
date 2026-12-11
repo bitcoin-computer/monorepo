@@ -38,16 +38,23 @@ const csp = userContentCsp({
 })
 
 function policyFor(urlPath) {
+  const path = (urlPath || '/').split('?')[0]
   // The probe page is the test parent. It has to frame sandbox.html on this host.
   // frame-src stays 'self', so the page still cannot frame the wallet.
-  if (urlPath.split('?')[0] === '/parent-probe.html') {
+  if (path === '/parent-probe.html') {
     return csp.replace("frame-src 'none'", "frame-src 'self'")
   }
+  // An iframe without a sandbox attribute would otherwise run this document at the
+  // real user-content origin. The CSP sandbox gives it an opaque origin instead.
+  if (path === '/sandbox.html') return `${csp}; sandbox allow-scripts`
   return csp
 }
 
 const server = createServer(async (req, res) => {
   res.setHeader('Content-Security-Policy', policyFor(req.url || '/'))
+  // Embedders such as the explorer send COEP require-corp. Without this header
+  // Chrome refuses to frame sandbox.html.
+  res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp')
   // Module scripts in the opaque frame are CORS requests from origin "null".
   res.setHeader('Access-Control-Allow-Origin', '*')
   res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin')

@@ -50,6 +50,9 @@ jobs:
       - name: Test nakamotojs
         run: npm test -w @bitcoin-computer/nakamotojs
 
+      - name: Test user-content
+        run: npm test -w @bitcoin-computer/user-content
+
       - name: Test apps
         run: |
           for app in chat explorer wallet; do
