@@ -125,8 +125,9 @@ describe('Ord Sale', () => {
       // Alice creates a swap transaction
       const { tx } = await saleHelperA.createSaleTx(b1Mock, b2Mock, nftA, paymentMock)
 
-      // Bob checks the swap transaction
-      OrdSaleHelper.checkSaleTx()
+      // Bob checks the sale transaction
+      const saleHelperB = new OrdSaleHelper(bob, saleHelperA.mod)
+      expect(await saleHelperB.checkSaleTx(tx)).eq(nftPrice)
 
       // Bob creates the payment and finalizes the transaction
       const payment = await bob.new(Payment, [nftPrice])
@@ -241,3 +242,118 @@ describe('Ord Sale', () => {
     })
   })
 })
+
+describe('OrdSaleHelper.checkSaleTx compares the sale with one it builds itself', () => {
+  const nftPrice = BigInt(1e8)
+  const seller = new Computer({ url, chain, network })
+  const buyer = new Computer({ url, chain, network })
+  const sellerHelper = new OrdSaleHelper(seller)
+  let checker: OrdSaleHelper
+  let otherTxId: string
+
+  // A fresh offer: the seller signs input 2 (the NFT) and output 2 (the price) only.
+  async function offer(nft?: NFT): Promise<Transaction> {
+    const n = nft ?? (await seller.new(NFT, ['a', 'artist', 'URL']))
+    const { tx } = await sellerHelper.createSaleTx(
+      new PaymentMock(mockSatoshis),
+      new PaymentMock(mockSatoshis),
+      n,
+      new PaymentMock(nftPrice),
+    )
+    return tx
+  }
+
+  async function expectRefused(tx: Transaction, message: string | RegExp, opts = {}) {
+    try {
+      await checker.checkSaleTx(tx, opts)
+      expect.fail('should have thrown')
+    } catch (err) {
+      const got = (err as Error).message
+      if (typeof message === 'string') expect(got).eq(message)
+      else expect(got).match(message)
+    }
+  }
+
+  before(async () => {
+    const { txId } = await seller.faucet(3e8)
+    await seller.waitForIndexed(txId)
+    ;({ txId: otherTxId } = await buyer.faucet(1e8))
+    await buyer.waitForIndexed(otherTxId)
+    checker = new OrdSaleHelper(buyer, await sellerHelper.deploy())
+  })
+
+  it('returns the price of an honest sale', async () => {
+    expect(await checker.checkSaleTx(await offer())).eq(nftPrice)
+  })
+
+  it('returns the price of a sale of the given revision', async () => {
+    const nft = await seller.new(NFT, ['a', 'artist', 'URL'])
+    expect(await checker.checkSaleTx(await offer(nft), { objectRev: nft._rev })).eq(nftPrice)
+  })
+
+  it('refuses a sale of another object', async () => {
+    const shown = await seller.new(NFT, ['a', 'artist', 'URL'])
+    await expectRefused(await offer(), 'Unexpected object', { objectRev: shown._rev })
+  })
+
+  it('refuses a sale with an output added after it was signed', async () => {
+    const tx = await offer()
+    tx.addOutput(seller.toScriptPubKey(), 100_000n)
+    await expectRefused(tx, 'Unexpected outputs')
+  })
+
+  it('refuses a sale whose last output asks for more', async () => {
+    const tx = await offer()
+    const last = tx.outs.length - 1
+    expect(last).to.be.greaterThan(3)
+    tx.updateOutput(last, { value: tx.outs[last].value + 100_000n })
+    await expectRefused(tx, 'Unexpected outputs')
+  })
+
+  it('refuses a sale whose NFT output asks for more', async () => {
+    const tx = await offer()
+    tx.updateOutput(1, { value: tx.outs[1].value + 100_000n })
+    await expectRefused(tx, 'Unexpected outputs')
+  })
+
+  it('refuses a sale with an input added', async () => {
+    const tx = await offer()
+    tx.addInput(Buffer.from(otherTxId, 'hex').reverse(), 0)
+    await expectRefused(tx, 'Unexpected inputs')
+  })
+
+  it('refuses a sale under another module', async () => {
+    const other = new OrdSaleHelper(seller)
+    await other.deploy()
+    const nft = await seller.new(NFT, ['a', 'artist', 'URL'])
+    const { tx } = await other.createSaleTx(
+      new PaymentMock(mockSatoshis),
+      new PaymentMock(mockSatoshis),
+      nft,
+      new PaymentMock(nftPrice),
+    )
+    await expectRefused(tx, 'Unexpected module specifier')
+  })
+
+  it('refuses a sale whose price output has another script of the same value', async () => {
+    const tx = await offer()
+    tx.updateOutput(2, { scriptPubKey: buyer.toScriptPubKey() })
+    await expectRefused(tx, 'Unexpected outputs')
+  })
+
+  it('refuses a sale whose ioMap is not the one its expression gives', async () => {
+    const tx = await offer()
+    expect(tx.ioMap).deep.eq([0, 3, 1, 2])
+    setIoMap(tx, [0, 3, 2, 1], seller)
+    await expectRefused(tx, 'Unexpected ioMap')
+  })
+})
+
+// Rewrites the data outputs of a transaction that has no funding with another ioMap. The data
+// outputs are not signed, so they can change after the seller signs.
+function setIoMap(tx: Transaction, ioMap: number[], computer: Computer) {
+  const metaData = { ...tx.onChainMetaData, ioMap }
+  tx.outs.splice(tx.ownerOutputsLength)
+  tx.createDataOuts([], metaData, computer.db.wallet)
+  expect(tx.ioMap).deep.eq(ioMap)
+}
