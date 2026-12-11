@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router-dom'
-import { Modal, Auth, Drawer, ComputerContext } from '@bitcoin-computer/components'
+import { ComputerContext, useWalletSession } from '@bitcoin-computer/components'
 import { useContext, useEffect, useRef, useState } from 'react'
 import { ExplorerSearch } from './SearchBar'
 import { ChevronDownIcon, MenuIcon } from './ui/icons'
@@ -135,20 +135,17 @@ function PrimaryNavLinks({ mobile }: { mobile?: boolean }) {
 }
 
 function AuthNavItem() {
-  if (Auth.isLoggedIn()) {
-    return (
-      <li>
-        <span className={navLinkClass}>
-          <Drawer.ShowDrawer text="Wallet" id="wallet-drawer" />
-        </span>
-      </li>
-    )
-  }
+  const session = useWalletSession()
+  const connected = session?.connected === true
   return (
     <li>
-      <span className={navLinkClass}>
-        <Modal.ShowButton text="Sign in" id="sign-in-modal" />
-      </span>
+      <button
+        type="button"
+        className={navLinkClass}
+        onClick={() => void (connected ? session?.disconnect() : session?.connect())}
+      >
+        {connected ? 'Disconnect' : 'Connect wallet'}
+      </button>
     </li>
   )
 }

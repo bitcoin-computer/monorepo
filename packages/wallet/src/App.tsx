@@ -14,6 +14,7 @@ import { Details } from './components/Details'
 import Transactions from './components/Transactions'
 import { SideBar } from './components/Sidebar'
 import { Gate } from './components/Gate'
+import { DrawerApp } from './components/DrawerApp'
 import { readConfig } from './config'
 import { openKeystore, type Keystore, type Session } from './keystore'
 import type { WalletConfig } from './wallet-env'
@@ -25,14 +26,24 @@ export default function App({
   config?: WalletConfig
   keystore?: Keystore
 }) {
-  const [config] = useState(() => configProp ?? readConfig())
-  const [keystore] = useState(() => keystoreProp ?? openKeystore(config))
+  const [loaded] = useState(() => {
+    if (configProp) return { config: configProp, error: '' }
+    try {
+      return { config: readConfig(), error: '' }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Invalid wallet configuration.'
+      return { config: undefined, error: message }
+    }
+  })
+  const config = loaded.config
+  const [keystore] = useState(() => (config ? (keystoreProp ?? openKeystore(config)) : undefined))
   const [phase, setPhase] = useState<'loading' | 'empty' | 'locked' | 'unlocked' | 'error'>(
     'loading',
   )
   const [session, setSession] = useState<Session | null>(null)
 
   useEffect(() => {
+    if (!keystore) return
     let live = true
     keystore.hasVault().then(
       (has) => {
@@ -48,10 +59,21 @@ export default function App({
   }, [keystore])
 
   function lock() {
-    keystore.lock()
+    keystore?.lock()
     setSession(null)
     setPhase('locked')
   }
+
+  if (!config || !keystore) {
+    return (
+      <p className="p-8 text-sm text-red-600" role="alert">
+        {loaded.error || 'Invalid wallet configuration.'}
+      </p>
+    )
+  }
+
+  const drawer =
+    window.location.pathname === '/drawer' || window.location.pathname.startsWith('/drawer/')
 
   if (phase === 'loading') {
     return (
@@ -71,6 +93,23 @@ export default function App({
           This browser cannot store the wallet.
         </p>
       </div>
+    )
+  }
+
+  if (drawer) {
+    return (
+      <UtilsContext.UtilsProvider>
+        <DrawerApp
+          config={config}
+          keystore={keystore}
+          locked={phase === 'locked'}
+          session={phase === 'unlocked' ? session : null}
+          onUnlocked={(next) => {
+            setSession(next)
+            setPhase('unlocked')
+          }}
+        />
+      </UtilsContext.UtilsProvider>
     )
   }
 

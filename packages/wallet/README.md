@@ -37,6 +37,8 @@ cd packages/wallet
 
 The wallet is an origin of its own. It keeps the seed in an encrypted IndexedDB vault on that origin. Creating a wallet always requires a password of at least 8 characters (scrypt and AES-GCM). When the browser supports WebAuthn PRF, the same seed can also be stored as a passkey copy. Unlock always offers the password, and offers the passkey when this device has one. The relying party id is the wallet host. Smart objects do not run on this page.
 
+Apps that open the drawer must be on the same site as the wallet. Browsers partition storage by site, so a drawer on another site cannot read this vault. Localhost ports are the same site. `127.0.0.1` and `localhost` are not. Do not serve the wallet on the user-content origin.
+
 ### Local development
 
 Run the commands below and open [http://localhost:1033](http://localhost:1033). Port 1033 is the wallet. Port 1032 is the explorer in development and the BTC regtest node's host port.
@@ -63,7 +65,9 @@ npm run serve
 
 </font>
 
-`serve` reads `WALLET_ORIGIN`, `NODE_URL`, `FRAME_ANCESTORS`, `CHAIN`, `NETWORK`, `WALLET_PORT`, and `SDN_LIST_FILE` from the environment, and from `.env` when a key is not already set. `CONNECT_SRC` and `SDN_LIST_FILE` are optional. The Compose service sets the required keys itself and mounts the sanctions list. Build the static files first, then from this directory:
+`serve` reads `WALLET_ORIGIN`, `NODE_URL`, `USER_CONTENT_ORIGIN`, `FRAME_ANCESTORS`, `CHAIN`, `NETWORK`, `WALLET_PORT`, and `SDN_LIST_FILE` from the environment, and from `.env` when a key is not already set. `CONNECT_SRC` and `SDN_LIST_FILE` are optional. The Compose service sets the required keys itself and mounts the sanctions list. Build the static files first, then from this directory:
+
+The key page does not allow `unsafe-eval` and does not set `report-uri` or `report-to`. The library's caught constructor probes would otherwise be reported. Its `frame-src` is the wallet origin, so the drawer can load `/frame.html`. `/frame.html` is a separate document. Its response header allows `unsafe-eval`, lists the wallet origin in `script-src` (a null origin does not match `'self'`), sets `frame-ancestors` to the wallet origin plus `FRAME_ANCESTORS`, and sets `sandbox allow-scripts`. It does not set `Cross-Origin-Opener-Policy`. The frame and the drawer both set `Cross-Origin-Embedder-Policy: require-corp`. A drawer with that policy cannot load a frame that omits it. `serve` sets `Cross-Origin-Opener-Policy` on the drawer only. Opening the frame URL directly cannot read the wallet's storage. Production (CloudFront) must send that same frame header, plus `Access-Control-Allow-Origin: *` and `Cross-Origin-Resource-Policy: cross-origin`. A meta tag cannot set `sandbox`.
 
 <font size=1>
 

@@ -9,6 +9,8 @@ import { capitalizeFirstLetter, isValidRevString, toObject } from './common/util
 import { methodNamesFrom, SmartObjectFunctions } from './SmartObjectFunctions'
 import { ComputerContext } from './ComputerContext'
 import { InlineAlert } from './InlineAlert'
+import { RenderEmbed } from './user-content/RenderEmbed'
+import { plainData, renderSourceOf } from './user-content/sandbox'
 
 const keywords = ['_id', '_rev', '_owners', '_root', '_satoshis', '_readers', '_url']
 /** Safety cap when walking first → next → … for the timeline */
@@ -937,6 +939,12 @@ function Component({ title, compact }: { title?: string; compact?: boolean }) {
     }
   }, [computer, smartObject, mod])
 
+  const appSource = useMemo(
+    () => (smartObject ? renderSourceOf(smartObject) : undefined),
+    [smartObject],
+  )
+  const appState = useMemo(() => (smartObject ? plainData(smartObject) : {}), [smartObject])
+
   const [txId, outNum] = rev.split(':')
   const notSmartObject = indexedIsObject === false
   const loading = !smartObject && !loadError && !notSmartObject
@@ -1076,7 +1084,7 @@ function Component({ title, compact }: { title?: string; compact?: boolean }) {
         </div>
       ) : null}
 
-      {/* Order: State → Methods → Revision history → Metadata */}
+      {/* Order: State → App → Methods → Revision history → Metadata */}
       {smartObject ? (
         <>
           <section
@@ -1094,6 +1102,26 @@ function Component({ title, compact }: { title?: string; compact?: boolean }) {
             </div>
             <SmartObjectValues smartObject={smartObject} />
           </section>
+
+          {appSource ? (
+            <section
+              className="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-sm overflow-hidden"
+              aria-label="App"
+            >
+              <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-700">
+                <h2 className="text-base sm:text-lg font-semibold text-gray-900 dark:text-white">
+                  App
+                </h2>
+                <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                  This module defines render(). The app runs in a sandboxed frame on the
+                  user-content origin.
+                </p>
+              </div>
+              <div className="p-4">
+                <RenderEmbed renderSource={appSource} state={appState} />
+              </div>
+            </section>
+          ) : null}
 
           <SmartObjectFunctions
             smartObject={smartObject}

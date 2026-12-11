@@ -1,5 +1,6 @@
 import { Computer, Transaction } from '@bitcoin-computer/lib'
 import { address as bAddress, networks } from '@bitcoin-computer/nakamotojs'
+import { canSignLocally } from '../provider/computer'
 
 async function listSpendableUtxos(computer: Computer, modSpecs: string[]) {
   const utxos = await computer.getUTXOs({
@@ -168,7 +169,8 @@ export async function signAndBroadcastSpendUtxos(
   let adjustable: number | undefined
   if (!hasRecipient || sendMax) adjustable = 0
   else if (tx.outs.length > 1) adjustable = tx.outs.length - 1
-  if (adjustable !== undefined) {
+  // A watch-only computer signs through the drawer. Trial signatures would open it more than once.
+  if (adjustable !== undefined && canSignLocally(computer)) {
     for (let attempt = 0; attempt < 3; attempt += 1) {
       const trial = tx.clone()
       await computer.sign(trial)

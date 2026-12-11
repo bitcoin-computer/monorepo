@@ -1,6 +1,6 @@
 import { useContext, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Auth, ComputerContext } from '@bitcoin-computer/components'
+import { ComputerContext, useWalletConnected } from '@bitcoin-computer/components'
 import { CreateNew } from './CreateNew'
 import { ExecuteExpression } from './ExecuteExpression'
 import { DeployModule } from './DeployModule'
@@ -54,7 +54,7 @@ export function Playground() {
     })
   })
 
-  const loggedIn = Auth.isLoggedIn()
+  const loggedIn = useWalletConnected()
   const chain = tryGet(() => computer.getChain(), '')
   const network = tryGet(() => computer.getNetwork(), '')
 
@@ -100,7 +100,7 @@ export function Playground() {
                   : 'bg-amber-50 text-amber-900 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-900'
               }`}
             >
-              {loggedIn ? 'Wallet signed in' : 'Guest — sign in to fund & broadcast'}
+              {loggedIn ? 'Wallet connected' : 'Guest — connect a wallet to fund and broadcast'}
             </span>
           </>
         }
@@ -113,8 +113,9 @@ export function Playground() {
           className="rounded-lg border border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/30 px-3 py-2.5 text-sm text-amber-900 dark:text-amber-200"
           role="status"
         >
-          You can edit and <strong className="font-semibold">Preview</strong> as a guest. Sign in
-          before <strong className="font-semibold">Create / Execute / Deploy</strong> to broadcast.
+          You can edit and <strong className="font-semibold">Preview</strong> as a guest. Connect a
+          wallet before <strong className="font-semibold">Create / Execute / Deploy</strong> to
+          broadcast.
         </div>
       ) : null}
 

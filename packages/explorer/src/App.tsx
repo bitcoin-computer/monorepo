@@ -1,14 +1,12 @@
-import { useEffect, useState } from 'react'
+
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import {
-  Auth,
+  AppProviders,
   Gallery,
   SmartObject,
   Transaction,
   Error404,
   UtilsContext,
-  Wallet,
-  ComputerContext,
   DecodeTransactionComponent,
 } from '@bitcoin-computer/components'
 import { Navbar } from './components/Navbar'
@@ -57,25 +55,13 @@ function AppRoutes() {
 }
 
 export default function App() {
-  const [computer, setComputer] = useState(() => Auth.getComputer())
-
-  useEffect(
-    () =>
-      Auth.onLogin(() => {
-        setComputer(Auth.getComputer())
-      }),
-    [],
-  )
-
   return (
     <BrowserRouter>
       <UtilsContext.UtilsProvider>
-        <ComputerContext.Provider value={computer}>
-          <Auth.LoginModal />
-          <Wallet />
+        <AppProviders>
           <Navbar />
           <AppRoutes />
-        </ComputerContext.Provider>
+        </AppProviders>
       </UtilsContext.UtilsProvider>
     </BrowserRouter>
   )
