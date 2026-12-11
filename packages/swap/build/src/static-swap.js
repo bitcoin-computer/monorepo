@@ -1,4 +1,6 @@
 import { Contract } from '@bitcoin-computer/lib';
+import { assertSameAsBuilt } from './utils/same-as-built.js';
+import { assertCannotSignFrom } from './utils/cannot-sign.js';
 export class StaticSwap extends Contract {
     static exec(a, b) {
         const [ownerA] = a._owners;
@@ -38,11 +40,13 @@ export class StaticSwapHelper {
             throw new Error('Unexpected expression');
         if (mod !== this.mod)
             throw new Error('Unexpected module specifier');
-        const { effect: { res: r, env: e }, } = await this.computer.encode({ exp, env, mod });
+        const { tx: expected, effect: { res: r, env: e }, } = await this.computer.encode({ exp, env, mod, fund: false, sign: false });
         if (r !== undefined)
             throw new Error('Unexpected result');
         if (Object.keys(e).toString() !== 'a,b')
             throw new Error('Unexpected environment');
+        assertSameAsBuilt(tx, expected, { funded: true });
+        await assertCannotSignFrom(this.computer, tx, expected.ins.length);
         const { a, b } = e;
         if (a._owners.toString() !== pubKeyB)
             throw new Error('Unexpected owner');

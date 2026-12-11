@@ -113,8 +113,9 @@ describe('Static Swap', () => {
       // Alice builds, funds, and signs a swap transaction
       ;({ tx } = await swapHelper.createSwapTx(nftA, nftB))
 
-      // Bob checks the swap transaction
-      await swapHelper.checkSwapTx(tx, alice.getPublicKey(), bob.getPublicKey())
+      // Bob checks the swap transaction with his own computer, whose key signs it
+      const bobsSwapHelper = new StaticSwapHelper(bob, swapHelper.mod)
+      await bobsSwapHelper.checkSwapTx(tx, alice.getPublicKey(), bob.getPublicKey())
 
       // Bob signs the swap transaction
       await bob.sign(tx)
@@ -145,5 +146,83 @@ describe('Static Swap', () => {
         _owners: [alice.getPublicKey()],
       })
     })
+  })
+})
+
+describe('StaticSwapHelper.checkSwapTx compares the swap with one it builds itself', () => {
+  const alice = new Computer({ url, chain, network })
+  const bob = new Computer({ url, chain, network })
+  const carol = new Computer({ url, chain, network })
+  let swapHelperA: StaticSwapHelper
+  let swapHelperB: StaticSwapHelper
+  let nftHelperA: NftHelper
+  let nftHelperB: NftHelper
+
+  // Bob builds and funds a swap of Alice's NFT for his. Alice checks it before she signs.
+  async function offer() {
+    const nftA = await nftHelperA.mint('a', 'AAA', 'URL')
+    const nftB = await nftHelperB.mint('b', 'BBB', 'URL')
+    const { tx } = await swapHelperB.createSwapTx(nftA, nftB)
+    return tx
+  }
+
+  async function expectRefused(tx: any, message: string) {
+    try {
+      await swapHelperA.checkSwapTx(tx, alice.getPublicKey(), bob.getPublicKey())
+      expect.fail('should have thrown')
+    } catch (err) {
+      expect((err as Error).message).eq(message)
+    }
+  }
+
+  before(async () => {
+    for (const c of [alice, bob, bob]) {
+      const { txId } = await c.faucet(3e8)
+      await c.waitForIndexed(txId)
+    }
+    nftHelperA = new NftHelper(alice)
+    swapHelperA = new StaticSwapHelper(alice)
+    await nftHelperA.deploy()
+    await swapHelperA.deploy()
+    nftHelperB = new NftHelper(bob, nftHelperA.mod)
+    swapHelperB = new StaticSwapHelper(bob, swapHelperA.mod)
+  })
+
+  it('returns the objects of the swap it was given', async () => {
+    const tx = await offer()
+    const { a, b } = await swapHelperA.checkSwapTx(tx, alice.getPublicKey(), bob.getPublicKey())
+    expect(a._owners).deep.eq([bob.getPublicKey()])
+    expect(b._owners).deep.eq([alice.getPublicKey()])
+  })
+
+  it('refuses a swap that sends an object to someone else', async () => {
+    const tx = await offer()
+    expect(tx.ownerOutputsLength).eq(2)
+    tx.updateOutput(0, { scriptPubKey: carol.toScriptPubKey() })
+    await expectRefused(tx, 'Unexpected outputs')
+  })
+
+  it('refuses a swap whose data output holds another value', async () => {
+    const tx = await offer()
+    const data = tx.ownerOutputsLength
+    tx.updateOutput(data, { value: tx.outs[data].value + 1000n })
+    await expectRefused(tx, 'Unexpected outputs')
+  })
+
+  it('refuses a swap under another module', async () => {
+    const other = new StaticSwapHelper(bob)
+    await other.deploy()
+    const nftA = await nftHelperA.mint('a', 'AAA', 'URL')
+    const nftB = await nftHelperB.mint('b', 'BBB', 'URL')
+    const { tx } = await other.createSwapTx(nftA, nftB)
+    await expectRefused(tx, 'Unexpected module specifier')
+  })
+
+  it('refuses a swap with an input the checker can sign besides its own object', async () => {
+    const tx = await offer()
+    const coin = await alice.send(100_000n, alice.getAddress())
+    await alice.waitForIndexed(coin)
+    tx.addInput(Buffer.from(coin, 'hex').reverse(), 0)
+    await expectRefused(tx, 'Unexpected inputs')
   })
 })

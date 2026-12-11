@@ -316,7 +316,7 @@ function NetworkInput({
 function UrlInput({
   urlInputRef,
 }: {
-  urlInputRef: React.RefObject<HTMLInputElement>;
+  urlInputRef: RefObject<HTMLInputElement | null>;
 }) {
   return (
     <>
