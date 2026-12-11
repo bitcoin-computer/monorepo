@@ -56,6 +56,12 @@ jobs:
             (cd "packages/$app" && npx vitest run)
           done
 
+      - name: Install zsh
+        run: sudo apt-get update && sudo apt-get install -y zsh
+
+      - name: Test residency function and gate
+        run: npm run test:unit -w @bitcoin-computer/components
+
       - name: Install minisign 2.0
         run: |
           curl -fsSL -o /tmp/minisign-2.0.0-linux.tar.gz https://github.com/jedisct1/minisign/releases/download/2.0.0/minisign-2.0.0-linux.tar.gz
