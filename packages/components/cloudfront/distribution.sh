@@ -80,7 +80,7 @@ prepare() {
     | map(select((.OriginRequestPolicyId // "") != "" and .OriginRequestPolicyId != $originPolicy))
     | length > 0
   ' "$input" >/dev/null; then
-    echo "A behavior has an origin request policy other than $origin_policy. That policy forwards only CloudFront-Viewer-Country and CloudFront-Viewer-Country-Region. Moving the behavior to it drops cookies, query strings, or CORS headers the behavior still needs. Add the two headers to the behavior's own origin request policy, or point the behavior at $origin_policy only if it forwards nothing else you need." >&2
+    echo "A behavior has an origin request policy other than $origin_policy. prepare and check accept only ORIGIN_POLICY_ID. Add the two headers to the behavior's own origin request policy, then pass that policy's id as ORIGIN_POLICY_ID. Point the behavior at $origin_policy only if it forwards nothing else you need. Moving the behavior drops cookies, query strings, or CORS headers the behavior still needs." >&2
     exit 1
   fi
   local legacy

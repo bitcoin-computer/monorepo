@@ -469,4 +469,55 @@ describe('distribution.sh bucket-policy', () => {
     expect(emptyAccount.stderr).toContain('Usage')
     expect(existsSync(stale)).toBe(false)
   })
+
+  it('keeps a public-read statement for bucket-policy and drops it before Block Public Access', () => {
+    const dir = tempDir()
+    const input = write(dir, 'policy.json', {
+      Version: '2012-10-17',
+      Statement: [
+        {
+          Sid: 'PublicReadGetObject',
+          Effect: 'Allow',
+          Principal: '*',
+          Action: 's3:GetObject',
+          Resource: 'arn:aws:s3:::site/*',
+        },
+        {
+          Sid: 'AllowOAI',
+          Effect: 'Allow',
+          Principal: { AWS: 'arn:aws:iam::cloudfront:user/CloudFront Origin Access Identity EOLD' },
+          Action: 's3:GetObject',
+          Resource: 'arn:aws:s3:::site/*',
+        },
+        {
+          Sid: 'PublicReadAwsStar',
+          Effect: 'Allow',
+          Principal: { AWS: '*' },
+          Action: ['s3:GetObject'],
+          Resource: 'arn:aws:s3:::site/*',
+        },
+      ],
+    })
+    const merged = join(dir, 'merged.json')
+    expect(exec(['bucket-policy', input, merged, '111122223333', 'E123EXAMPLE', 'site']).status).toBe(0)
+    const kept = JSON.parse(readFileSync(merged, 'utf8')) as { Statement: { Sid: string }[] }
+    expect(kept.Statement.map((item) => item.Sid)).toEqual([
+      'PublicReadGetObject',
+      'AllowOAI',
+      'PublicReadAwsStar',
+      'AllowCloudFrontServicePrincipalReadOnly-E123EXAMPLE',
+    ])
+
+    const jq = spawnSync(
+      'jq',
+      ['-f', join(dirname(script), 'drop-public-read.jq'), merged],
+      { encoding: 'utf8' },
+    )
+    expect(jq.status).toBe(0)
+    const policy = JSON.parse(jq.stdout) as { Statement: { Sid: string }[] }
+    expect(policy.Statement.map((item) => item.Sid)).toEqual([
+      'AllowOAI',
+      'AllowCloudFrontServicePrincipalReadOnly-E123EXAMPLE',
+    ])
+  })
 })
