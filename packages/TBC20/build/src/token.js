@@ -70,7 +70,7 @@ export class TBC20Helper {
     async getBags(publicKey, root) {
         const revs = await this.computer.getOUTXOs({ publicKey, mod: this.mod });
         const bags = await Promise.all(revs.map(async (rev) => this.computer.sync(rev)));
-        return bags.flatMap((bag) => bag.root === root ? [bag] : []);
+        return bags.filter((bag) => bag._root === root);
     }
     async balanceOf(publicKey, root) {
         if (typeof root === 'undefined')
@@ -81,6 +81,9 @@ export class TBC20Helper {
     async transfer(to, amount, root) {
         const owner = this.computer.getPublicKey();
         const bags = await this.getBags(owner, root);
+        const total = bags.reduce((sum, bag) => sum + bag.amount, 0n);
+        if (total < amount)
+            throw new Error('Could not send entire amount');
         const results = [];
         while (amount > 0 && bags.length > 0) {
             const [bag] = bags.splice(0, 1);
