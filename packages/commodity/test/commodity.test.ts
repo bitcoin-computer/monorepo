@@ -23,6 +23,7 @@ import { fileURLToPath } from 'url'
 import { Commodity, config, type CommodityConstructorParams } from '../src/commodity.js'
 import { CommodityHelper, bagIsGenuine } from '../src/helper.js'
 import { Sha256 } from '../src/sha256.js'
+import { COMMODITY_CLASS_HASH } from '../src/listing.js'
 import { deployCommodity as deployOpenCommodity, mintCommodity } from './deploy-commodity.js'
 
 const envPaths = [
@@ -1694,9 +1695,7 @@ describe('Commodity.getSubsidy(hostBlockHeight)', () => {
     expect(src).to.not.include('START_DELAY')
     expect(src).to.not.include('ISSUANCE_BLOCKS')
     // The inlined start and the window error are part of this digest.
-    expect(Sha256.hash(src)).to.eq(
-      '61828673ac0bd1ad6ac35c180c0fdee106d23521fbb14097de71f6585a821220',
-    )
+    expect(Sha256.hash(src)).to.eq(COMMODITY_CLASS_HASH)
   })
 
   it('is zero before the start, the subsidy at the start, and zero after the window', () => {
