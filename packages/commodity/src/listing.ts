@@ -13,7 +13,32 @@ import { Sha256 } from './sha256.js'
 export const COMMODITY_CLASS_HASH =
   '61828673ac0bd1ad6ac35c180c0fdee106d23521fbb14097de71f6585a821220'
 
-/** Published class hashes. A new class is added by publishing its source hash. */
+/**
+ * SHA-256 of `export ${Class}` for the four order-book classes a registry
+ * trades through. Sale is the swap package. BuyOrder, SellTxWrapper, and
+ * BuyOrderTxWrapper are the dex-contracts release build. A registry qualifies
+ * only when each deployed module matches its own hash, the same check as
+ * `COMMODITY_CLASS_HASH`.
+ */
+export const SALE_CLASS_HASH =
+  '1bfb0acb92fa3758c8487ec89bbcc1a44ddd164ecf13fcd2e13484d0182d0786'
+export const BUY_ORDER_CLASS_HASH =
+  'eaa8fb00864e45caac754ad652e90193ff135e80a181350b885f9a12b1ed3339'
+export const SELL_TX_WRAPPER_CLASS_HASH =
+  '103676bd2f22f03f508a0b3214e724335f1532e4a3956bbfa7f5bf4809b80528'
+export const BUY_ORDER_TX_WRAPPER_CLASS_HASH =
+  'a1af3b481ed228b6ef49993efa0e7be6657dde4138d3f9940ef638e05d03bdbf'
+
+export const ORDER_BOOK_CLASS_HASHES = {
+  sale: SALE_CLASS_HASH,
+  buyOrder: BUY_ORDER_CLASS_HASH,
+  sellTxWrapper: SELL_TX_WRAPPER_CLASS_HASH,
+  buyOrderTxWrapper: BUY_ORDER_TX_WRAPPER_CLASS_HASH,
+} as const
+
+export type OrderBookClass = keyof typeof ORDER_BOOK_CLASS_HASHES
+
+/** Published token-class hashes. A new token class is added by publishing its source hash. */
 export const PUBLISHED_CLASS_HASHES: readonly string[] = [COMMODITY_CLASS_HASH]
 
 export function moduleSourceHash(source: string): string {
@@ -55,6 +80,18 @@ export function classHashQualifies(sourceHash: string, extraHashes: readonly str
 /** True when `source` is the text of a qualifying module. */
 export function moduleQualifies(source: string, extraHashes: readonly string[] = []): boolean {
   return classHashQualifies(moduleSourceHash(source), extraHashes)
+}
+
+/** True when `sourceHash` is exactly the published hash `published`. */
+export function classHashIs(sourceHash: string, published: string): boolean {
+  const hash = normalizedHash(sourceHash)
+  const expected = normalizedHash(published)
+  return isHash(hash) && hash === expected
+}
+
+/** True when `source` is the deployed text of one order-book class. */
+export function orderBookSourceQualifies(kind: OrderBookClass, source: string): boolean {
+  return classHashIs(moduleSourceHash(source), ORDER_BOOK_CLASS_HASHES[kind])
 }
 
 export type ListingSort = 'moduleId' | 'name' | 'date'
