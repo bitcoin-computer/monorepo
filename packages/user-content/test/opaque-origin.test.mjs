@@ -209,8 +209,11 @@ async function readProbe(ws) {
       const value = result?.result?.value
       if (typeof value === 'string' && value) return value
     } catch (error) {
-      const destroyed = error instanceof Error && error.message.includes('Execution context was destroyed')
-      if (!destroyed) throw error
+      const message = error instanceof Error ? error.message : ''
+      const retry =
+        message.includes('Execution context was destroyed') ||
+        message.includes('Cannot find default execution context')
+      if (!retry) throw error
     }
     await new Promise((resolve) => setTimeout(resolve, 100))
   }
