@@ -32,21 +32,37 @@ export function classNameFromExports(smartObject, exports) {
     catch {
         proto = null;
     }
+    const matches = [];
     for (const name of Object.getOwnPropertyNames(exports)) {
         const value = exports[name];
         if (typeof value !== 'function')
             continue;
         try {
-            if (proto && proto === value.prototype)
+            const { prototype } = value;
+            if (proto && proto === prototype)
                 return name;
-            if (smartObject instanceof value)
-                return name;
+            if (smartObject instanceof value) {
+                matches.push({ name, prototype });
+            }
         }
         catch {
             // continue
         }
     }
-    return undefined;
+    // `instanceof` also holds for every class the object's class extends. Name the most
+    // specific match: the one that has every other match's prototype on its chain.
+    const specific = matches.find((match) => matches.every((other) => other.prototype === match.prototype || isOnPrototypeChain(other.prototype, match.prototype)));
+    return (specific ?? matches[0])?.name;
+}
+function isOnPrototypeChain(ancestor, prototype) {
+    if (ancestor === null || (typeof ancestor !== 'object' && typeof ancestor !== 'function'))
+        return false;
+    try {
+        return Object.prototype.isPrototypeOf.call(ancestor, prototype);
+    }
+    catch {
+        return false;
+    }
 }
 /** Upgrade a prototype name via module exports, then the create expression. */
 export async function refineObjectClassName(computer, smartObject, mod) {
