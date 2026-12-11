@@ -110,4 +110,25 @@ describe('wallet env', () => {
     expect(relyingPartyId('https://wallet.bitcoincomputer.io')).toBe('wallet.bitcoincomputer.io')
     expect(relyingPartyId('http://localhost:1033')).toBe('localhost')
   })
+
+  it('never lets the user-content origin frame the wallet', () => {
+    const config = configFrom({
+      env: {
+        WALLET_ORIGIN: 'https://wallet.example',
+        USER_CONTENT_ORIGIN: 'https://apps.example/sandbox',
+        FRAME_ANCESTORS:
+          'https://explorer.example https://apps.example https://play.apps.example *',
+      },
+      pageOrigin: 'https://wallet.example',
+      dev: false,
+    })
+    expect(config.frameAncestors).toBe('https://explorer.example')
+    expect(config.frameAncestors).not.toContain('apps.example')
+    expect(config.frameAncestors).not.toContain('*')
+    const csp = contentSecurityPolicy(config)
+    expect(csp).toContain('frame-ancestors https://explorer.example')
+    expect(csp).not.toContain('apps.example')
+    expect(csp).not.toContain('unsafe-eval')
+    expect(publicConfigScript(config)).not.toContain('USER_CONTENT_ORIGIN')
+  })
 })

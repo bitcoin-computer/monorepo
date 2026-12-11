@@ -28,6 +28,8 @@ export type WalletConfig = {
   frameAncestors: string
   /** Space-separated URLs. Each origin is added to connect-src. Unset adds nothing. */
   connectSrc: string
+  /** Set only so frame-ancestors can drop this host. The wallet does not embed it. */
+  userContentOrigin?: string
   dev: boolean
 }
 
@@ -55,6 +57,33 @@ export function originOf(url: string): string | undefined {
   }
 }
 
+function hostnameOf(value: string | undefined): string | undefined {
+  if (!value) return undefined
+  try {
+    return new URL(value).hostname.toLowerCase()
+  } catch {
+    return undefined
+  }
+}
+
+/** Drops the user-content host, its subdomains, and a wildcard ancestor. */
+export function withoutUserContentAncestors(
+  ancestors: string,
+  userContentOrigin: string | undefined,
+): string {
+  const banned = hostnameOf(userContentOrigin)
+  if (!banned) return ancestors
+  const trimmed = ancestors.trim()
+  if (!trimmed || trimmed === "'none'") return trimmed || "'none'"
+  const kept = trimmed.split(/\s+/).filter((part) => {
+    if (part === '*') return false
+    const host = hostnameOf(part)
+    if (!host) return true
+    return host !== banned && !host.endsWith(`.${banned}`)
+  })
+  return kept.length > 0 ? kept.join(' ') : "'none'"
+}
+
 /** Relying-party id is the wallet host itself, not a parent domain. */
 export function relyingPartyId(origin: string): string {
   return new URL(origin).hostname
@@ -70,10 +99,23 @@ export function configFrom(source: ConfigSource): WalletConfig {
   const nodeUrl = pick(source.env, ['NODE_URL', 'VITE_URL']) ?? DEFAULT_NODE_URL
   const requestedOrigin = pick(source.env, ['WALLET_ORIGIN']) ?? source.pageOrigin
   const walletOrigin = originOf(requestedOrigin) ?? source.pageOrigin
-  const frameAncestors =
-    pick(source.env, ['FRAME_ANCESTORS']) ?? (source.dev ? DEV_FRAME_ANCESTORS : "'none'")
+  const userContentRaw = pick(source.env, ['USER_CONTENT_ORIGIN'])
+  const userContentOrigin = userContentRaw ? originOf(userContentRaw) : undefined
+  const frameAncestors = withoutUserContentAncestors(
+    pick(source.env, ['FRAME_ANCESTORS']) ?? (source.dev ? DEV_FRAME_ANCESTORS : "'none'"),
+    userContentOrigin,
+  )
   const connectSrc = pick(source.env, ['CONNECT_SRC']) ?? ''
-  return { chain, network, nodeUrl, walletOrigin, frameAncestors, connectSrc, dev: source.dev }
+  return {
+    chain,
+    network,
+    nodeUrl,
+    walletOrigin,
+    frameAncestors,
+    connectSrc,
+    userContentOrigin,
+    dev: source.dev,
+  }
 }
 
 function connectOrigins(value: string | undefined): string[] {
@@ -111,14 +153,20 @@ function connectSrcList(config: { nodeUrl: string; dev: boolean; connectSrc?: st
  * to eight calls). This policy does not set report-uri or report-to, so those
  * caught probes are not delivered to a report endpoint. A meta tag cannot add
  * unsafe-eval or sandbox, so the frame page has its own response header.
+ *
+ * frame-ancestors also drops the user-content origin. The wallet does not embed it.
  */
 export function contentSecurityPolicy(config: {
   nodeUrl: string
   frameAncestors: string
   dev: boolean
   connectSrc?: string
+  userContentOrigin?: string
 }): string {
-  const ancestors = config.frameAncestors.trim() || (config.dev ? DEV_FRAME_ANCESTORS : "'none'")
+  const ancestors = withoutUserContentAncestors(
+    config.frameAncestors.trim() || (config.dev ? DEV_FRAME_ANCESTORS : "'none'"),
+    config.userContentOrigin,
+  )
   const scriptSrc = config.dev ? "script-src 'self' 'unsafe-inline'" : "script-src 'self'"
   return [
     "default-src 'none'",

@@ -60,7 +60,7 @@ export function PlaygroundWorkspace({
   reportResult: (result: PlaygroundResult) => void
   onPreviewDone?: () => void
   onBroadcastDone?: () => void
-  buildEncode?: (opts: { fund: boolean; sign: boolean }) => EncodePayload
+  buildEncode?: (opts: { fund: boolean; sign: boolean }) => EncodePayload | Promise<EncodePayload>
   onPreview?: () => void | Promise<void>
   onBroadcast?: () => void | Promise<void>
   previewLabel?: string

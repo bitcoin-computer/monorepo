@@ -50,7 +50,7 @@ export function usePlaygroundEncode({
   reportResult: (result: PlaygroundResult) => void
   onPreviewDone?: () => void
   onBroadcastDone?: () => void
-  buildEncode?: (opts: { fund: boolean; sign: boolean }) => EncodePayload
+  buildEncode?: (opts: { fund: boolean; sign: boolean }) => EncodePayload | Promise<EncodePayload>
   onPreview?: () => void | Promise<void>
   onBroadcast?: () => void | Promise<void>
   finishBroadcast?: BroadcastFinish
@@ -70,7 +70,7 @@ export function usePlaygroundEncode({
       try {
         showLoader(true)
         const watchOnly = !canSignLocally(computer)
-        const payload = buildEncode({ fund: broadcast, sign: broadcast && !watchOnly })
+        const payload = await buildEncode({ fund: broadcast, sign: broadcast && !watchOnly })
         const { tx, effect } = await computer.encode(payload)
         if (!broadcast) {
           setEffectPreview({
