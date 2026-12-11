@@ -12,6 +12,8 @@ export declare class OrdSaleHelper {
     constructor(computer: any, mod?: string);
     deploy(): Promise<string>;
     createSaleTx(b1Mock: PaymentMock, b2Mock: PaymentMock, nft: NFT, paymentMock: PaymentMock): Promise<any>;
-    static checkSaleTx(): void;
+    checkSaleTx(tx: TransactionType, opts?: {
+        objectRev?: string;
+    }): Promise<bigint>;
     static finalizeSaleTx(tx: TransactionType, b1: Payment, b2: Payment, payment: Payment, scriptPubKey: Buffer): TransactionType;
 }
