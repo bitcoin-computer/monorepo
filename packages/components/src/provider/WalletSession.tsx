@@ -13,6 +13,7 @@ import { networks, Psbt } from '@bitcoin-computer/nakamotojs'
 import type { AppConfig } from './app-config'
 import { broadcastTx } from './broadcast'
 import { WalletClient } from './client'
+import { plainJson } from './PreSignView'
 import { finalizePsbt, initPsbtEcc, txHexToPsbt } from './psbt'
 import {
   CLOSED,
@@ -31,6 +32,7 @@ export type WalletSessionValue = {
   disconnect: () => Promise<void>
   signPsbt: (params: {
     psbt: string
+    signInputs?: number[]
     effect?: EffectView
     build?: EncodeBuild
     broadcast?: boolean
@@ -148,6 +150,7 @@ export function WalletSessionProvider({
   const signPsbt = useCallback(
     async (params: {
       psbt: string
+      signInputs?: number[]
       effect?: EffectView
       build?: EncodeBuild
       broadcast?: boolean
@@ -157,9 +160,11 @@ export function WalletSessionProvider({
       try {
         const result = (await client.request('signPsbt', {
           psbt: params.psbt,
-          signInputs: { [address]: inputIndexes(params.psbt, config.CHAIN, config.NETWORK) },
+          signInputs: {
+            [address]: params.signInputs ?? inputIndexes(params.psbt, config.CHAIN, config.NETWORK),
+          },
           broadcast: params.broadcast === true,
-          effect: params.effect,
+          effect: params.effect === undefined ? undefined : plainJson(params.effect),
           build: params.build,
         })) as SignPsbtResult
         if (!result?.psbt) throw new Error('The wallet did not return a signed PSBT.')

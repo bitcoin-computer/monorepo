@@ -57,6 +57,20 @@ export function originOf(url: string): string | undefined {
   }
 }
 
+/** Strips a path or trailing slash. A set but invalid value is an error. */
+export function requireHttpOrigin(value: string): string {
+  let url: URL
+  try {
+    url = new URL(value)
+  } catch {
+    throw new Error(`WALLET_ORIGIN is not a valid origin: ${value}`)
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    throw new Error(`WALLET_ORIGIN is not a valid origin: ${value}`)
+  }
+  return url.origin
+}
+
 function hostnameOf(value: string | undefined): string | undefined {
   if (!value) return undefined
   try {
@@ -97,8 +111,8 @@ export function configFrom(source: ConfigSource): WalletConfig {
   const chain = chainRaw ?? 'LTC'
   const network = networkRaw ?? (source.dev ? 'regtest' : 'mainnet')
   const nodeUrl = pick(source.env, ['NODE_URL', 'VITE_URL']) ?? DEFAULT_NODE_URL
-  const requestedOrigin = pick(source.env, ['WALLET_ORIGIN']) ?? source.pageOrigin
-  const walletOrigin = originOf(requestedOrigin) ?? source.pageOrigin
+  const requestedOrigin = pick(source.env, ['WALLET_ORIGIN'])
+  const walletOrigin = requestedOrigin ? requireHttpOrigin(requestedOrigin) : source.pageOrigin
   const userContentRaw = pick(source.env, ['USER_CONTENT_ORIGIN'])
   const userContentOrigin = userContentRaw ? originOf(userContentRaw) : undefined
   const frameAncestors = withoutUserContentAncestors(
@@ -165,12 +179,14 @@ export function contentSecurityPolicy(config: {
   dev: boolean
   connectSrc?: string
   userContentOrigin?: string
+  walletOrigin?: string
 }): string {
   const ancestors = withoutUserContentAncestors(
     config.frameAncestors.trim() || (config.dev ? DEV_FRAME_ANCESTORS : "'none'"),
     config.userContentOrigin,
   )
   const scriptSrc = config.dev ? "script-src 'self' 'unsafe-inline'" : "script-src 'self'"
+  const frameSrc = config.walletOrigin ?? "'self'"
   return [
     "default-src 'none'",
     scriptSrc,
@@ -178,11 +194,32 @@ export function contentSecurityPolicy(config: {
     "img-src 'self' data:",
     "font-src 'self'",
     `connect-src ${connectSrcList(config)}`,
+    `frame-src ${frameSrc}`,
     `frame-ancestors ${ancestors}`,
     "base-uri 'none'",
     "form-action 'self'",
     "object-src 'none'",
   ].join('; ')
+}
+
+function framePageAncestors(config: {
+  walletOrigin?: string
+  frameAncestors?: string
+  userContentOrigin?: string
+  dev?: boolean
+}): string {
+  const base = withoutUserContentAncestors(
+    config.frameAncestors?.trim() || (config.dev ? DEV_FRAME_ANCESTORS : "'none'"),
+    config.userContentOrigin,
+  )
+  const parts: string[] = []
+  if (config.walletOrigin) parts.push(config.walletOrigin)
+  if (base && base !== "'none'") {
+    for (const part of base.split(/\s+/)) {
+      if (part && !parts.includes(part)) parts.push(part)
+    }
+  }
+  return parts.length > 0 ? parts.join(' ') : "'none'"
 }
 
 /**
@@ -196,6 +233,8 @@ export function frameContentSecurityPolicy(config: {
   dev: boolean
   connectSrc?: string
   walletOrigin?: string
+  frameAncestors?: string
+  userContentOrigin?: string
 }): string {
   // A sandboxed document has a null origin, so 'self' does not match this host.
   // The wallet origin is listed so the frame can still load its own scripts.
@@ -210,7 +249,7 @@ export function frameContentSecurityPolicy(config: {
     "img-src 'self' data:",
     "font-src 'self'",
     `connect-src ${connectSrcList(config)}`,
-    "frame-ancestors 'self'",
+    `frame-ancestors ${framePageAncestors(config)}`,
     "base-uri 'none'",
     "form-action 'none'",
     "object-src 'none'",

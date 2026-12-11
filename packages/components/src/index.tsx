@@ -79,7 +79,7 @@ export type {
   ProviderResponse,
 } from './provider/protocol'
 export { WalletClient } from './provider/client'
-export { PreSignView, formatEffect } from './provider/PreSignView'
+export { PreSignView, formatEffect, plainJson } from './provider/PreSignView'
 export type { PreSignEffect } from './provider/PreSignView'
 export {
   WalletSessionProvider,
@@ -89,7 +89,7 @@ export {
 export type { WalletSessionValue } from './provider/WalletSession'
 export { readAppConfig, configFromEnv, publicAppConfigScript, APP_CONFIG_KEYS } from './provider/app-config'
 export type { AppConfig } from './provider/app-config'
-export { txHexToPsbt, finalizePsbt, sameUnsignedTransaction, initPsbtEcc } from './provider/psbt'
+export { txHexToPsbt, finalizePsbt, sameUnsignedTransaction, psbtCoversUnfunded, initPsbtEcc } from './provider/psbt'
 export { txIdFromBroadcastBody, broadcastTx } from './provider/broadcast'
 export {
   watchOnlyComputer,

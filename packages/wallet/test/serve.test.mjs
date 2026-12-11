@@ -130,14 +130,26 @@ describe('serve without a sanctions list', () => {
   })
 
   it('sets the frame CSP header and keeps unsafe-eval off the key page', async () => {
-    const frame = await request('/frame.html')
+    const frame = await request('/frame.html', missingPort)
     assert.equal(frame.headers['content-security-policy'].includes('sandbox allow-scripts'), true)
     assert.equal(frame.headers['content-security-policy'].includes('unsafe-eval'), true)
+    assert.equal(
+      frame.headers['content-security-policy'].includes(`frame-ancestors http://localhost:${missingPort}`),
+      true,
+    )
     assert.equal(frame.headers['access-control-allow-origin'], '*')
     assert.equal(frame.headers['cross-origin-resource-policy'], 'cross-origin')
-    const key = await request('/config.js')
+    assert.equal(frame.headers['cross-origin-embedder-policy'], 'require-corp')
+    assert.equal(frame.headers['cross-origin-opener-policy'], undefined)
+    const key = await request('/config.js', missingPort)
     assert.equal(key.headers['content-security-policy'].includes('unsafe-eval'), false)
     assert.equal(key.headers['content-security-policy'].includes('sandbox'), false)
     assert.equal(key.headers['content-security-policy'].includes('report-uri'), false)
+    assert.equal(
+      key.headers['content-security-policy'].includes(`frame-src http://localhost:${missingPort}`),
+      true,
+    )
+    assert.equal(key.headers['cross-origin-embedder-policy'], 'require-corp')
+    assert.equal(key.headers['cross-origin-opener-policy'], 'same-origin')
   })
 })

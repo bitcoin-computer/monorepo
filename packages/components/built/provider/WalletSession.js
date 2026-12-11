@@ -4,6 +4,7 @@ import { Computer } from '@bitcoin-computer/lib';
 import { networks, Psbt } from '@bitcoin-computer/nakamotojs';
 import { broadcastTx } from './broadcast';
 import { WalletClient } from './client';
+import { plainJson } from './PreSignView';
 import { finalizePsbt, initPsbtEcc, txHexToPsbt } from './psbt';
 import { CLOSED, } from './protocol';
 const WalletSessionContext = createContext(null);
@@ -105,9 +106,11 @@ export function WalletSessionProvider({ config, children, }) {
         try {
             const result = (await client.request('signPsbt', {
                 psbt: params.psbt,
-                signInputs: { [address]: inputIndexes(params.psbt, config.CHAIN, config.NETWORK) },
+                signInputs: {
+                    [address]: params.signInputs ?? inputIndexes(params.psbt, config.CHAIN, config.NETWORK),
+                },
                 broadcast: params.broadcast === true,
-                effect: params.effect,
+                effect: params.effect === undefined ? undefined : plainJson(params.effect),
                 build: params.build,
             }));
             if (!result?.psbt)

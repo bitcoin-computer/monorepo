@@ -21,6 +21,7 @@ function fakeComputer(utxoSatoshis: bigint[]) {
   const computer = {
     getAddress: () => walletAddress,
     getPublicKey: () => '02' + '00'.repeat(32),
+    getPrivateKey: () => 'local-test-key',
     getChain: () => 'LTC',
     getNetwork: () => 'regtest',
     getFee: () => 2,

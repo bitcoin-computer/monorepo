@@ -78,7 +78,9 @@ const server = createServer(async (req, res) => {
   res.setHeader('Content-Security-Policy', frame ? frameCsp : csp)
   res.setHeader('Access-Control-Allow-Origin', '*')
   res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin')
-  // COOP same-origin keeps a sandboxed frame on this origin. The key page still sets it.
+  // A COEP document can frame this page only when the frame also sends COEP.
+  // COOP stays off the frame: same-origin would undo the sandbox.
+  res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp')
   if (!frame) res.setHeader('Cross-Origin-Opener-Policy', 'same-origin')
   res.setHeader('X-Content-Type-Options', 'nosniff')
   if (pathOnly === '/config.js') {

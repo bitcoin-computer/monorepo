@@ -10,6 +10,7 @@ export type WalletSessionValue = {
     disconnect: () => Promise<void>;
     signPsbt: (params: {
         psbt: string;
+        signInputs?: number[];
         effect?: EffectView;
         build?: EncodeBuild;
         broadcast?: boolean;

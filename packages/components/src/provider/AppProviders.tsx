@@ -21,7 +21,16 @@ function ComputerFromSession({
 
 /** Wallet drawer plus a watch-only computer. The app does not keep a seed. */
 export function AppProviders({ children }: { children: ReactNode }) {
-  const config = useMemo(() => readAppConfig(), [])
+  const loaded = useMemo(() => {
+    try {
+      return { config: readAppConfig() }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Invalid configuration.'
+      return { message }
+    }
+  }, [])
+  if (!loaded.config) return <p role="alert">{loaded.message}</p>
+  const config = loaded.config
   return (
     <WalletSessionProvider config={config}>
       <ComputerFromSession config={config}>{children}</ComputerFromSession>

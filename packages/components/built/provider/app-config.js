@@ -41,11 +41,28 @@ function pick(env, keys) {
     }
     return undefined;
 }
+/** Strips a path or trailing slash. A set but invalid value is an error. */
+export function walletOriginOf(value, fallback) {
+    if (!value)
+        return fallback;
+    let url;
+    try {
+        url = new URL(value);
+    }
+    catch {
+        throw new Error(`WALLET_ORIGIN is not a valid origin: ${value}`);
+    }
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+        throw new Error(`WALLET_ORIGIN is not a valid origin: ${value}`);
+    }
+    return url.origin;
+}
 export function configFromEnv(env = {}) {
     const config = {};
     for (const key of APP_CONFIG_KEYS) {
         config[key] = pick(env, ALIASES[key] || [key]) || LOCAL[key];
     }
+    config.WALLET_ORIGIN = walletOriginOf(pick(env, ['WALLET_ORIGIN']), LOCAL.WALLET_ORIGIN);
     return config;
 }
 export function publicAppConfigScript(config) {

@@ -38,11 +38,9 @@ function cspPlugin(keyCsp: string, frameCsp: string): Plugin {
     res.setHeader('Content-Security-Policy', frame ? frameCsp : keyCsp)
     res.setHeader('Access-Control-Allow-Origin', '*')
     res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin')
-    // COOP and COEP on the frame document undo the sandbox. The key page still sets both.
-    if (!frame) {
-      res.setHeader('Cross-Origin-Opener-Policy', 'same-origin')
-      res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp')
-    }
+    // COOP on the frame document undoes the sandbox. COEP stays so the key page can embed it.
+    res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp')
+    if (!frame) res.setHeader('Cross-Origin-Opener-Policy', 'same-origin')
     next()
   }
   return {

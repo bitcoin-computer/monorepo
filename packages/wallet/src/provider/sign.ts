@@ -62,8 +62,13 @@ export function signListedInputs(options: {
   for (const index of options.indexes) {
     const hex = options.previous[index]
     if (!hex) throw new Error(`Missing previous transaction for input ${index}.`)
-    psbt.updateInput(index, { nonWitnessUtxo: Buffer.from(hex, 'hex') })
-    psbt.signInput(index, options.signer)
+    const input = psbt.data.inputs[index]
+    if (!input?.nonWitnessUtxo) {
+      psbt.updateInput(index, { nonWitnessUtxo: Buffer.from(hex, 'hex') })
+    }
+    // nakamotojs rejects a PSBT sighash that is not in this list. Sale inputs are not SIGHASH_ALL.
+    const sighash = input?.sighashType
+    psbt.signInput(index, options.signer, sighash ? [sighash] : undefined)
   }
   return psbt.toBase64()
 }

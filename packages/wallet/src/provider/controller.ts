@@ -76,24 +76,34 @@ export class DrawerController {
       this.fail(event.origin, request.id, 'No inputs for this address.')
       return
     }
+    if (params.effect && !params.build) {
+      this.fail(event.origin, request.id, 'An effect requires a transaction build.')
+      return
+    }
+    this.pending = {
+      origin: event.origin,
+      id: request.id,
+      psbt: params.psbt,
+      indexes,
+      previous: {},
+      broadcast: params.broadcast === true,
+    }
     try {
-      let effect = params.effect
+      let effect: EffectView | undefined
       if (params.build) {
         if (!this.options.verifyBuild) throw new Error('This wallet cannot build the transaction.')
         effect = await this.options.verifyBuild(params.build, params.psbt)
       }
       const described = await this.options.describe(params.psbt)
-      this.pending = {
-        origin: event.origin,
-        id: request.id,
-        psbt: params.psbt,
-        indexes,
-        previous: described.previous,
-        broadcast: params.broadcast === true,
-      }
+      if (this.pending?.id !== request.id) return
+      this.pending = { ...this.pending, previous: described.previous }
       this.card = { ...described, effect }
       this.options.onChange?.()
     } catch (error) {
+      if (this.pending?.id === request.id) {
+        this.pending = null
+        this.card = null
+      }
       this.fail(
         event.origin,
         request.id,
@@ -104,7 +114,7 @@ export class DrawerController {
 
   async confirm(): Promise<void> {
     const pending = this.pending
-    if (!pending || this.signing) return
+    if (!pending || this.signing || !this.card) return
     this.signing = true
     try {
       const psbt = await this.options.sign(pending.psbt, pending.indexes, pending.previous)

@@ -1,4 +1,5 @@
 import { Computer } from '@bitcoin-computer/lib'
+import { plainJson } from '@bitcoin-computer/components'
 import { containsKeyMaterial, FRAME_CHANNEL, type FrameRequest } from './protocol'
 
 /**
@@ -26,6 +27,8 @@ window.addEventListener('message', (event) => {
   void encode(data.id, build)
 })
 
+window.parent.postMessage({ channel: FRAME_CHANNEL, ready: true }, '*')
+
 async function encode(id: string, build: FrameRequest['build']) {
   try {
     const computer = new Computer({
@@ -39,12 +42,12 @@ async function encode(id: string, build: FrameRequest['build']) {
       exp: build.exp,
       env: build.env,
       mod: build.mod,
-      fund: build.fund,
+      fund: false,
       sign: false,
     })
     reply(id, {
       txHex: tx ? tx.toHex() : '',
-      effect: { res: effect?.res, env: effect?.env },
+      effect: plainJson({ res: effect?.res, env: effect?.env }),
     })
   } catch (error) {
     reply(id, { error: { message: error instanceof Error ? error.message : 'Encode failed.' } })

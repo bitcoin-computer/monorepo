@@ -7,6 +7,8 @@ import { isRecord } from './protocol';
 export class WalletClient {
     constructor(options) {
         this.iframe = null;
+        this.opened = false;
+        this.queue = [];
         this.pending = new Map();
         this.handleMessage = (event) => {
             if (event.origin !== this.walletOrigin)
@@ -15,6 +17,11 @@ export class WalletClient {
                 return;
             if (!isRecord(event.data) || event.data.channel !== PROVIDER_CHANNEL)
                 return;
+            if (event.data.ready === true) {
+                this.opened = true;
+                this.flush();
+                return;
+            }
             if (typeof event.data.id !== 'string')
                 return;
             const waiting = this.pending.get(event.data.id);
@@ -30,20 +37,20 @@ export class WalletClient {
         this.walletOrigin = options.walletOrigin;
     }
     attach(iframe) {
+        if (this.iframe === iframe)
+            return;
         this.iframe = iframe;
+        this.opened = false;
     }
     drawerUrl() {
         return new URL('/drawer', this.walletOrigin).href;
     }
     request(method, params) {
-        const target = this.iframe?.contentWindow;
-        if (!target)
-            return Promise.reject(new Error('The wallet is not open.'));
         const id = crypto.randomUUID();
         const result = new Promise((resolve, reject) => {
             this.pending.set(id, { method, resolve, reject });
         });
-        target.postMessage({ channel: PROVIDER_CHANNEL, id, method, params }, this.walletOrigin);
+        this.enqueue({ id, method, params });
         return result;
     }
     /** Drop the iframe. Pending signPsbt calls reject and nothing is signed. */
@@ -51,6 +58,21 @@ export class WalletClient {
         for (const waiting of this.pending.values())
             waiting.reject(new Error(CLOSED));
         this.pending.clear();
+        this.queue.length = 0;
+        this.opened = false;
         this.iframe = null;
+    }
+    enqueue(item) {
+        const target = this.iframe?.contentWindow;
+        if (!this.opened || !target) {
+            this.queue.push(item);
+            return;
+        }
+        target.postMessage({ channel: PROVIDER_CHANNEL, id: item.id, method: item.method, params: item.params }, this.walletOrigin);
+    }
+    flush() {
+        const queued = this.queue.splice(0);
+        for (const item of queued)
+            this.enqueue(item);
     }
 }

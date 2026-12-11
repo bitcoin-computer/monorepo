@@ -9,6 +9,8 @@ export type WalletClientOptions = {
 export declare class WalletClient {
     readonly walletOrigin: string;
     private iframe;
+    private opened;
+    private readonly queue;
     private readonly pending;
     constructor(options: WalletClientOptions);
     attach(iframe: HTMLIFrameElement): void;
@@ -17,4 +19,6 @@ export declare class WalletClient {
     request(method: ProviderMethod, params?: unknown): Promise<unknown>;
     /** Drop the iframe. Pending signPsbt calls reject and nothing is signed. */
     close(): void;
+    private enqueue;
+    private flush;
 }

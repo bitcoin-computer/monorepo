@@ -3,13 +3,24 @@ export type PreSignEffect = {
   env?: unknown
 }
 
+function jsonReplacer(_key: string, item: unknown): unknown {
+  return typeof item === 'bigint' ? item.toString() : item
+}
+
 export function formatEffect(value: unknown): string {
   try {
-    const text = JSON.stringify(value, (_key, item) => (typeof item === 'bigint' ? item.toString() : item), 2)
+    const text = JSON.stringify(value, jsonReplacer, 2)
     return text ?? 'undefined'
   } catch {
     return String(value)
   }
+}
+
+/** A structured-clone copy. postMessage cannot send a smart object or a bigint. */
+export function plainJson(value: unknown): unknown {
+  const text = JSON.stringify(value, jsonReplacer)
+  if (text === undefined) return undefined
+  return JSON.parse(text) as unknown
 }
 
 /**

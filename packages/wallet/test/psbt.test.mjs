@@ -41,6 +41,34 @@ describe('Litecoin PSBT', () => {
     )
     assert.match(psbt.finalizeAllInputs().extractTransaction().getId(), /^[0-9a-f]{64}$/)
   })
+
+  it('signs an input that already has nonWitnessUtxo', () => {
+    const signer = signerFromMnemonic(PHRASE, 'LTC', 'regtest')
+    const network = networks.getNetwork('LTC', 'regtest')
+    const payment = payments.p2pkh({ pubkey: signer.publicKey, network })
+    const prev = new Transaction()
+    prev.addInput(Buffer.alloc(32, 1), 0)
+    prev.addOutput(payment.output, 100000n)
+    const spend = new Transaction()
+    spend.addInput(prev.getHash(), 0)
+    spend.addOutput(payment.output, 90000n)
+    const psbt = Psbt.fromBase64(txHexToPsbt(spend.toHex(), network), { network })
+    psbt.updateInput(0, { nonWitnessUtxo: Buffer.from(prev.toHex(), 'hex') })
+    const signed = signListedInputs({
+      psbt: psbt.toBase64(),
+      indexes: [0],
+      signer,
+      network,
+      previous: { 0: prev.toHex() },
+    })
+    const parsed = Psbt.fromBase64(signed, { network })
+    assert.equal(
+      parsed.validateSignaturesOfInput(0, (pubkey, hash, signature) =>
+        ECPair.fromPublicKey(pubkey).verify(hash, signature),
+      ),
+      true,
+    )
+  })
 })
 
 describe('transaction view', () => {

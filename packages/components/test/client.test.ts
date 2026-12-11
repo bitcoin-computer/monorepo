@@ -23,6 +23,23 @@ describe('WalletClient', () => {
     const { posted, source, iframe } = frame()
     client.attach(iframe)
     const pending = client.request('getAddresses')
+    expect(posted).toEqual([])
+    client.handleMessage({
+      origin: 'https://evil.example',
+      source,
+      data: { channel: PROVIDER_CHANNEL, ready: true },
+    } as MessageEvent)
+    client.handleMessage({
+      origin: 'https://wallet.example',
+      source: {},
+      data: { channel: PROVIDER_CHANNEL, ready: true },
+    } as MessageEvent)
+    expect(posted).toEqual([])
+    client.handleMessage({
+      origin: 'https://wallet.example',
+      source,
+      data: { channel: PROVIDER_CHANNEL, ready: true },
+    } as MessageEvent)
     const id = (posted[0] as { id: string }).id
     client.handleMessage({
       origin: 'https://evil.example',

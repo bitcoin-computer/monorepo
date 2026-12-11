@@ -13,6 +13,8 @@ export function txHexToPsbt(txHex, network) {
     initPsbtEcc();
     const tx = Transaction.fromHex(txHex);
     const psbt = new Psbt({ network });
+    psbt.version = tx.version;
+    psbt.locktime = tx.locktime;
     for (const input of tx.ins) {
         psbt.addInput({
             hash: input.hash,
@@ -53,4 +55,55 @@ export function sameUnsignedTransaction(psbtBase64, txHex, network) {
             return false;
     }
     return true;
+}
+function sequenceOf(value) {
+    return value === undefined ? 0xffffffff : value;
+}
+function txidOf(hash) {
+    return Buffer.from(hash).reverse().toString('hex');
+}
+/**
+ * The PSBT must contain the unfunded encode, with the same version, locktime,
+ * and sequences. Extra inputs and outputs are returned for the wallet to check.
+ */
+export function psbtCoversUnfunded(psbtBase64, txHex, network) {
+    try {
+        initPsbtEcc();
+        const psbt = Psbt.fromBase64(psbtBase64, { network });
+        const tx = Transaction.fromHex(txHex);
+        if (psbt.version !== tx.version || psbt.locktime !== tx.locktime)
+            return { ok: false };
+        const usedInputs = new Set();
+        for (const input of tx.ins) {
+            const match = psbt.txInputs.findIndex((candidate, index) => !usedInputs.has(index) &&
+                candidate.index === input.index &&
+                Buffer.from(candidate.hash).equals(Buffer.from(input.hash)) &&
+                sequenceOf(candidate.sequence) === sequenceOf(input.sequence));
+            if (match < 0)
+                return { ok: false };
+            usedInputs.add(match);
+        }
+        const extraInputs = psbt.txInputs.flatMap((input, index) => usedInputs.has(index) ? [] : [{ txid: txidOf(input.hash), vout: input.index }]);
+        const outputs = psbt.txOutputs.map((output) => ({
+            script: output.script,
+            value: BigInt(output.value),
+            used: false,
+        }));
+        for (const output of tx.outs) {
+            const match = outputs.findIndex((candidate) => !candidate.used &&
+                candidate.script.equals(output.script) &&
+                candidate.value === BigInt(output.value));
+            if (match < 0)
+                return { ok: false };
+            outputs[match].used = true;
+        }
+        return {
+            ok: true,
+            extraInputs,
+            extraOutputs: outputs.filter((output) => !output.used).map((output) => ({ script: output.script })),
+        };
+    }
+    catch {
+        return { ok: false };
+    }
 }

@@ -1,12 +1,22 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
+function jsonReplacer(_key, item) {
+    return typeof item === 'bigint' ? item.toString() : item;
+}
 export function formatEffect(value) {
     try {
-        const text = JSON.stringify(value, (_key, item) => (typeof item === 'bigint' ? item.toString() : item), 2);
+        const text = JSON.stringify(value, jsonReplacer, 2);
         return text ?? 'undefined';
     }
     catch {
         return String(value);
     }
+}
+/** A structured-clone copy. postMessage cannot send a smart object or a bigint. */
+export function plainJson(value) {
+    const text = JSON.stringify(value, jsonReplacer);
+    if (text === undefined)
+        return undefined;
+    return JSON.parse(text);
 }
 /**
  * The app's pre-sign view of encode's effect. Revisions inside the effect

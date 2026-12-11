@@ -11,6 +11,17 @@ function ComputerFromSession({ config, children, }) {
 }
 /** Wallet drawer plus a watch-only computer. The app does not keep a seed. */
 export function AppProviders({ children }) {
-    const config = useMemo(() => readAppConfig(), []);
+    const loaded = useMemo(() => {
+        try {
+            return { config: readAppConfig() };
+        }
+        catch (error) {
+            const message = error instanceof Error ? error.message : 'Invalid configuration.';
+            return { message };
+        }
+    }, []);
+    if (!loaded.config)
+        return _jsx("p", { role: "alert", children: loaded.message });
+    const config = loaded.config;
     return (_jsx(WalletSessionProvider, { config: config, children: _jsx(ComputerFromSession, { config: config, children: children }) }));
 }

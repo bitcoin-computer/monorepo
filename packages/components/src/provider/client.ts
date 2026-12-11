@@ -12,6 +12,8 @@ export type WalletClientOptions = {
 export class WalletClient {
   readonly walletOrigin: string
   private iframe: HTMLIFrameElement | null = null
+  private opened = false
+  private readonly queue: { id: string; method: ProviderMethod; params?: unknown }[] = []
   private readonly pending = new Map<
     string,
     { method: ProviderMethod; resolve: (value: unknown) => void; reject: (error: Error) => void }
@@ -22,7 +24,9 @@ export class WalletClient {
   }
 
   attach(iframe: HTMLIFrameElement): void {
+    if (this.iframe === iframe) return
     this.iframe = iframe
+    this.opened = false
   }
 
   drawerUrl(): string {
@@ -33,6 +37,11 @@ export class WalletClient {
     if (event.origin !== this.walletOrigin) return
     if (!this.iframe || event.source !== this.iframe.contentWindow) return
     if (!isRecord(event.data) || event.data.channel !== PROVIDER_CHANNEL) return
+    if (event.data.ready === true) {
+      this.opened = true
+      this.flush()
+      return
+    }
     if (typeof event.data.id !== 'string') return
     const waiting = this.pending.get(event.data.id)
     if (!waiting) return
@@ -43,13 +52,11 @@ export class WalletClient {
   }
 
   request(method: ProviderMethod, params?: unknown): Promise<unknown> {
-    const target = this.iframe?.contentWindow
-    if (!target) return Promise.reject(new Error('The wallet is not open.'))
     const id = crypto.randomUUID()
     const result = new Promise((resolve, reject) => {
       this.pending.set(id, { method, resolve, reject })
     })
-    target.postMessage({ channel: PROVIDER_CHANNEL, id, method, params }, this.walletOrigin)
+    this.enqueue({ id, method, params })
     return result
   }
 
@@ -57,6 +64,25 @@ export class WalletClient {
   close(): void {
     for (const waiting of this.pending.values()) waiting.reject(new Error(CLOSED))
     this.pending.clear()
+    this.queue.length = 0
+    this.opened = false
     this.iframe = null
+  }
+
+  private enqueue(item: { id: string; method: ProviderMethod; params?: unknown }): void {
+    const target = this.iframe?.contentWindow
+    if (!this.opened || !target) {
+      this.queue.push(item)
+      return
+    }
+    target.postMessage(
+      { channel: PROVIDER_CHANNEL, id: item.id, method: item.method, params: item.params },
+      this.walletOrigin,
+    )
+  }
+
+  private flush(): void {
+    const queued = this.queue.splice(0)
+    for (const item of queued) this.enqueue(item)
   }
 }
