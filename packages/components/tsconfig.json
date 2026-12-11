@@ -23,5 +23,5 @@
     }
   },
   "include": ["src"],
-  "exclude": ["./built/*"]
+  "exclude": ["./built/*", "src/**/*.test.ts", "src/**/*.test.tsx"]
 }

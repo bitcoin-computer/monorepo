@@ -7,6 +7,8 @@ import {
   DEFAULT_PORT,
   configFrom,
   contentSecurityPolicy,
+  frameContentSecurityPolicy,
+  isFramePath,
   publicConfigScript,
 } from './src/wallet-env.ts'
 
@@ -33,7 +35,7 @@ function loadEnvFile(file) {
 
 loadEnvFile(join(here, '.env'))
 
-const root = join(here, 'dist')
+const root = process.env.WALLET_DIST || join(here, 'dist')
 const port = Number(process.env.WALLET_PORT || process.env.VITE_PORT) || DEFAULT_PORT
 const config = configFrom({
   env: process.env,
@@ -41,6 +43,7 @@ const config = configFrom({
   dev: false,
 })
 const csp = contentSecurityPolicy(config)
+const frameCsp = frameContentSecurityPolicy(config)
 const script = publicConfigScript(config)
 
 const types = {
@@ -68,10 +71,14 @@ function fileFor(urlPath) {
 }
 
 const server = createServer(async (req, res) => {
-  res.setHeader('Content-Security-Policy', csp)
-  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin')
-  res.setHeader('X-Content-Type-Options', 'nosniff')
   const url = req.url || '/'
+  const frame = isFramePath(url)
+  res.setHeader('Content-Security-Policy', frame ? frameCsp : csp)
+  res.setHeader('Access-Control-Allow-Origin', '*')
+  res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin')
+  // COOP same-origin keeps a sandboxed frame on this origin. The key page still sets it.
+  if (!frame) res.setHeader('Cross-Origin-Opener-Policy', 'same-origin')
+  res.setHeader('X-Content-Type-Options', 'nosniff')
   if (url.split('?')[0] === '/config.js') {
     res.setHeader('Content-Type', 'application/javascript; charset=utf-8')
     res.setHeader('Cache-Control', 'no-store')
@@ -97,7 +104,7 @@ const server = createServer(async (req, res) => {
     res.setHeader('Content-Type', types[ext] || 'application/octet-stream')
     res.end(data)
   } catch {
-    if (ext && ext !== '.html') {
+    if (frame || (ext && ext !== '.html')) {
       res.statusCode = 404
       res.end('Not found')
       return

@@ -65,6 +65,8 @@ npm run serve
 
 `serve` reads `WALLET_ORIGIN`, `NODE_URL`, `FRAME_ANCESTORS`, `CHAIN`, `NETWORK`, and `WALLET_PORT` from the environment, and from `.env` when a key is not already set. `CONNECT_SRC` is optional. The Compose service sets the required keys itself. Build the static files first, then from this directory:
 
+The key page does not allow `unsafe-eval` and does not set `report-uri` or `report-to`. The library's caught constructor probes would otherwise be reported. `/frame.html` is a separate document. Its response header allows `unsafe-eval`, lists the wallet origin in `script-src` (a null origin does not match `'self'`), and sets `sandbox allow-scripts`. It does not set `Cross-Origin-Opener-Policy`. Opening that URL directly cannot read the wallet's storage. Production (CloudFront) must send that same frame header, plus `Access-Control-Allow-Origin: *` and `Cross-Origin-Resource-Policy: cross-origin`. A meta tag cannot set `sandbox`.
+
 <font size=1>
 
 ```bash

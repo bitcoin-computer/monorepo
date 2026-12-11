@@ -9,6 +9,8 @@ import {
   DEFAULT_PORT,
   configFrom,
   contentSecurityPolicy,
+  frameContentSecurityPolicy,
+  isFramePath,
   publicConfigScript,
 } from './src/wallet-env'
 
@@ -20,7 +22,38 @@ function walletConfig(mode: string, env: Record<string, string>) {
     pageOrigin: `http://localhost:${port}`,
     dev,
   })
-  return { port, config, csp: contentSecurityPolicy(config) }
+  return {
+    port,
+    config,
+    csp: contentSecurityPolicy(config),
+    frameCsp: frameContentSecurityPolicy(config),
+  }
+}
+
+/** CSP is per request. The frame page is the only document allowed to eval. */
+function cspPlugin(keyCsp: string, frameCsp: string): Plugin {
+  const apply: Connect.NextHandleFunction = (req, res, next) => {
+    const url = req.url || '/'
+    const frame = isFramePath(url)
+    res.setHeader('Content-Security-Policy', frame ? frameCsp : keyCsp)
+    res.setHeader('Access-Control-Allow-Origin', '*')
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin')
+    // COOP and COEP on the frame document undo the sandbox. The key page still sets both.
+    if (!frame) {
+      res.setHeader('Cross-Origin-Opener-Policy', 'same-origin')
+      res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp')
+    }
+    next()
+  }
+  return {
+    name: 'wallet-csp',
+    configureServer(server) {
+      server.middlewares.use(apply)
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use(apply)
+    },
+  }
 }
 
 function configScriptPlugin(source: string): Plugin {
@@ -79,14 +112,10 @@ function sdnList(listFile: string) {
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
   const listFile = env.SDN_LIST_FILE || path.resolve(__dirname, '../node/sdn/sdn-list.json')
-  const { port, config, csp } = walletConfig(mode, env)
-  const headers = {
-    'Content-Security-Policy': csp,
-    'Cross-Origin-Opener-Policy': 'same-origin',
-    'Cross-Origin-Embedder-Policy': 'require-corp',
-  }
+  const { port, config, csp, frameCsp } = walletConfig(mode, env)
   return {
     plugins: [
+      cspPlugin(csp, frameCsp),
       sdnList(listFile),
       react(),
       configScriptPlugin(publicConfigScript(config)),
@@ -107,13 +136,19 @@ export default defineConfig(({ mode }) => {
       host: '127.0.0.1',
       port,
       strictPort: true,
-      headers,
     },
     preview: {
       host: '127.0.0.1',
       port,
       strictPort: true,
-      headers,
+    },
+    build: {
+      rollupOptions: {
+        input: {
+          main: path.resolve(__dirname, 'index.html'),
+          frame: path.resolve(__dirname, 'frame.html'),
+        },
+      },
     },
     optimizeDeps: {
       esbuildOptions: {

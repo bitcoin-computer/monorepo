@@ -1,4 +1,10 @@
-import { configFrom, contentSecurityPolicy, publicConfigScript, relyingPartyId } from './wallet-env'
+import {
+  configFrom,
+  contentSecurityPolicy,
+  frameContentSecurityPolicy,
+  publicConfigScript,
+  relyingPartyId,
+} from './wallet-env'
 
 describe('wallet env', () => {
   it('reads WALLET_ORIGIN and NODE_URL from env and does not require the official host', () => {
@@ -54,6 +60,17 @@ describe('wallet env', () => {
       "script-src 'self' 'unsafe-inline'",
     )
     expect(dev).not.toContain('unsafe-eval')
+    expect(csp).not.toContain('report-uri')
+    expect(csp).not.toContain('report-to')
+    expect(csp).not.toContain('sandbox')
+
+    const frame = frameContentSecurityPolicy({
+      nodeUrl: 'http://127.0.0.1:1031',
+      dev: false,
+    })
+    expect(frame).toContain("script-src 'self' 'unsafe-eval'")
+    expect(frame).toContain('sandbox allow-scripts')
+    expect(frame).not.toContain('report-uri')
   })
 
   it('rejects an unknown chain or network and keeps the defaults when unset', () => {

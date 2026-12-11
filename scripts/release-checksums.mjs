@@ -244,6 +244,37 @@ async function deleteOldSignatures(dir) {
   }
 }
 
+/** Local module script in index.html, relative to dist. Remote URLs are ignored. */
+export function moduleScriptSrc(html) {
+  const tags = html.match(/<script\b[^>]*>/gi) || [];
+  for (const tag of tags) {
+    if (!/\btype\s*=\s*["']module["']/i.test(tag)) continue;
+    const src = tag.match(/\bsrc\s*=\s*["']([^"']+)["']/i);
+    if (!src) continue;
+    if (/^[a-z][a-z0-9+.-]*:/i.test(src[1])) continue;
+    return src[1].replace(/^\//, "");
+  }
+  return undefined;
+}
+
+/**
+ * Per-release integrity for the wallet (or app) entry script.
+ * Written before the checksum list so the signed sums cover entry.txt.
+ * Skipped when index.html has no local module script.
+ */
+export async function writeEntryIntegrity(dir) {
+  const indexPath = path.join(dir, "index.html");
+  if (!existsSync(indexPath)) return;
+  const html = await readFile(indexPath, "utf8");
+  const relative = moduleScriptSrc(html);
+  if (!relative) return;
+  const target = path.join(dir, relative);
+  if (!existsSync(target)) return;
+  const data = await readFile(target);
+  const sri = `sha256-${createHash("sha256").update(data).digest("base64")}`;
+  await writeFile(path.join(dir, "entry.txt"), `${relative}\n${sri}\n`);
+}
+
 export async function writeChecksums(dir, keyPath, pubPath) {
   const { app, version } = await releaseIdentity(dir);
   const { sums, sig } = artifactNames(app, version);
@@ -254,6 +285,7 @@ export async function writeChecksums(dir, keyPath, pubPath) {
   let files;
   try {
     await deleteOldSignatures(dir);
+    await writeEntryIntegrity(dir);
     files = await listFiles(dir);
   } catch (error) {
     if (error && error.code === "ENOENT") {

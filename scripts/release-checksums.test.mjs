@@ -7,7 +7,14 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { dexSkipWarning, isMinisignPublicKey, resolvePublicKey, writeChecksums } from "./release-checksums.mjs";
+import {
+  dexSkipWarning,
+  isMinisignPublicKey,
+  moduleScriptSrc,
+  resolvePublicKey,
+  writeChecksums,
+  writeEntryIntegrity,
+} from "./release-checksums.mjs";
 
 const scriptPath = path.join(path.dirname(fileURLToPath(import.meta.url)), "release-checksums.mjs");
 const monorepoRoot = path.resolve(path.dirname(scriptPath), "..");
@@ -28,6 +35,31 @@ async function generateKey(dir) {
   assert.equal(generated.status, 0, generated.stderr || generated.stdout);
   return { secret, pub };
 }
+
+test("entry integrity is written only for a local module script", async () => {
+  assert.equal(moduleScriptSrc("<p>wallet</p>\n"), undefined);
+  assert.equal(
+    moduleScriptSrc('<script type="module" src="/assets/index-abc.js"></script>'),
+    "assets/index-abc.js",
+  );
+  assert.equal(
+    moduleScriptSrc('<script type="module" src="https://cdn.example/app.js"></script>'),
+    undefined,
+  );
+  const dir = await mkdtemp(path.join(tmpdir(), "bc-entry-"));
+  try {
+    await writeFile(path.join(dir, "index.html"), '<script type="module" src="/assets/app.js"></script>\n');
+    await mkdir(path.join(dir, "assets"));
+    const source = "console.log(1)\n";
+    await writeFile(path.join(dir, "assets/app.js"), source);
+    await writeEntryIntegrity(dir);
+    const entry = await readFile(path.join(dir, "entry.txt"), "utf8");
+    const sri = createHash("sha256").update(source).digest("base64");
+    assert.equal(entry, `assets/app.js\nsha256-${sri}\n`);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
 
 test("release build writes an app-version checksum and a verified signature", async () => {
   const dir = await mkdtemp(path.join(tmpdir(), "bc-release-"));

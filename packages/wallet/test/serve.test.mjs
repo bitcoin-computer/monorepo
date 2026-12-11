@@ -18,7 +18,13 @@ function request(path) {
     })
     socket.on('end', () => {
       const [head, body = ''] = data.split('\r\n\r\n')
-      resolve({ status: Number(head.split(' ')[1]), body })
+      const lines = head.split('\r\n')
+      const headers = {}
+      for (const line of lines.slice(1)) {
+        const index = line.indexOf(':')
+        if (index > 0) headers[line.slice(0, index).toLowerCase()] = line.slice(index + 1).trim()
+      }
+      resolve({ status: Number(lines[0].split(' ')[1]), body, headers })
     })
     socket.on('error', reject)
   })
@@ -63,5 +69,17 @@ describe('serve', () => {
     const again = await request('/')
     assert.ok(again.status >= 200)
     assert.equal(child.exitCode, null)
+  })
+
+  it('sets the frame CSP header and keeps unsafe-eval off the key page', async () => {
+    const frame = await request('/frame.html')
+    assert.equal(frame.headers['content-security-policy'].includes('sandbox allow-scripts'), true)
+    assert.equal(frame.headers['content-security-policy'].includes('unsafe-eval'), true)
+    assert.equal(frame.headers['access-control-allow-origin'], '*')
+    assert.equal(frame.headers['cross-origin-resource-policy'], 'cross-origin')
+    const key = await request('/config.js')
+    assert.equal(key.headers['content-security-policy'].includes('unsafe-eval'), false)
+    assert.equal(key.headers['content-security-policy'].includes('sandbox'), false)
+    assert.equal(key.headers['content-security-policy'].includes('report-uri'), false)
   })
 })

@@ -17,6 +17,7 @@ import { Details } from './components/Details'
 import Transactions from './components/Transactions'
 import { SideBar } from './components/Sidebar'
 import { Gate } from './components/Gate'
+import { DrawerApp } from './components/DrawerApp'
 import { readConfig } from './config'
 import { openKeystore, type Keystore, type Session } from './keystore'
 import type { WalletConfig } from './wallet-env'
@@ -56,6 +57,9 @@ export default function App({
     setPhase('locked')
   }
 
+  const drawer =
+    window.location.pathname === '/drawer' || window.location.pathname.startsWith('/drawer/')
+
   if (phase === 'loading') {
     return (
       <div className="p-8 mx-auto max-w-lg dark:bg-gray-800 min-h-screen">
@@ -74,6 +78,23 @@ export default function App({
           This browser cannot store the wallet.
         </p>
       </div>
+    )
+  }
+
+  if (drawer) {
+    return (
+      <UtilsContext.UtilsProvider>
+        <DrawerApp
+          config={config}
+          keystore={keystore}
+          locked={phase === 'locked'}
+          session={phase === 'unlocked' ? session : null}
+          onUnlocked={(next) => {
+            setSession(next)
+            setPhase('unlocked')
+          }}
+        />
+      </UtilsContext.UtilsProvider>
     )
   }
 

@@ -1,3 +1,4 @@
+/* MIT License, Copyright (c) 2025-2026 BCDB Inc. See LICENSE.md. Security contact: clemens@bitcoincomputer.io or https://github.com/bitcoin-computer/monorepo/security. This software is not an offer of securities. */
 export { SnackBar, Toast, ToastHost } from './SnackBar';
 export { InlineAlert, FieldError } from './InlineAlert';
 export { Auth } from './Auth';
@@ -6,7 +7,7 @@ export { Gallery, GalleryWithPagination, queryFromSearchParams } from './Gallery
 export { ObjectCard, ObjectCardSkeleton } from './ObjectCard';
 export { limitConcurrency } from './common/limitConcurrency';
 export { SmartObject } from './SmartObject';
-export { Transaction, TransactionComponent, ObjectLinks, transitionComponent, TransitionUnavailable } from './Transaction';
+export { Transaction, TransactionComponent, ObjectLinks, transitionComponent, TransitionUnavailable, } from './Transaction';
 export { DecodeTransactionComponent } from './DecodeTransaction';
 export { Error404 } from './Error404';
 export { UtilsContext, UtilsProvider, useUtilsComponents } from './UtilsContext';
@@ -19,3 +20,12 @@ export { TypeSelectionDropdown } from './common/TypeSelectionDropdown';
 export * from './common/utils';
 export { getSpendableUtxosTotalSatoshis, signAndBroadcastSpendUtxos, isValidAddressForComputer, } from './common/spendUtxos';
 export { PrimaryActionButton, SecondaryActionButton } from './ActionButtons';
+export { PROVIDER_CHANNEL, DRAWER_PATH, DECLINED, CLOSED, parseRequest, parentOrigins, originAllowed, indexesForAddress, } from './provider/protocol';
+export { WalletClient } from './provider/client';
+export { PreSignView, formatEffect } from './provider/PreSignView';
+export { WalletSessionProvider, useWalletSession, useWalletConnected, } from './provider/WalletSession';
+export { readAppConfig, configFromEnv, publicAppConfigScript, APP_CONFIG_KEYS } from './provider/app-config';
+export { txHexToPsbt, finalizePsbt, sameUnsignedTransaction, initPsbtEcc } from './provider/psbt';
+export { txIdFromBroadcastBody, broadcastTx } from './provider/broadcast';
+export { watchOnlyComputer, computerForSession, canSignLocally, watchAddress, WATCH_PUBLIC_KEY, } from './provider/computer';
+export { AppProviders } from './provider/AppProviders';

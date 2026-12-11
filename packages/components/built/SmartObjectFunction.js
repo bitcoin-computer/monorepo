@@ -6,25 +6,12 @@ import { getErrorMessage, isMissingOrSpentError, isValidRev, toObject } from './
 import { UtilsContext } from './UtilsContext';
 import { ComputerContext } from './ComputerContext';
 import { FieldError } from './InlineAlert';
+import { PreSignView } from './provider/PreSignView';
+import { canSignLocally } from './provider/computer';
+import { useWalletSession } from './provider/WalletSession';
 export { getErrorMessage };
 const PREVIEW_NOTE = 'Encoded without funding or signing. Nothing was broadcast.';
 const previewBtnClassName = 'text-sm font-medium text-blue-700 border border-blue-600 rounded-lg px-3 py-1.5 hover:bg-blue-50 dark:text-blue-400 dark:border-blue-500 dark:hover:bg-blue-950/40 disabled:opacity-40 disabled:cursor-not-allowed';
-function safeStringify(value) {
-    try {
-        if (value !== null && typeof value === 'object') {
-            return toObject(value);
-        }
-        return String(value);
-    }
-    catch {
-        try {
-            return JSON.stringify(value, (_k, v) => (typeof v === 'bigint' ? v.toString() : v), 2);
-        }
-        catch {
-            return String(value);
-        }
-    }
-}
 function MethodEffectPanel({ data, onPreview, previewDisabled, onDismiss, previewId, }) {
     const isPreview = data?.kind === 'preview';
     const hasData = Boolean(data);
@@ -34,7 +21,7 @@ function MethodEffectPanel({ data, onPreview, previewDisabled, onDismiss, previe
 }
 function EffectBody({ data }) {
     const isPreview = data.kind === 'preview';
-    return (_jsxs(_Fragment, { children: [data.note ? (_jsx("p", { className: "text-xs text-gray-500 dark:text-gray-400 mb-2", children: data.note })) : null, _jsxs("div", { className: "space-y-3", children: [_jsxs("div", { children: [_jsx("p", { className: "text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-1", children: "effect.res" }), _jsx("pre", { className: "text-xs font-mono p-2.5 rounded-md bg-slate-50 dark:bg-gray-900 border border-gray-100 dark:border-gray-700 overflow-x-auto max-h-56 whitespace-pre-wrap break-words", tabIndex: 0, children: safeStringify(data.res) })] }), data.env && Object.keys(data.env).length > 0 ? (_jsxs("div", { children: [_jsx("p", { className: "text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-1", children: "effect.env" }), _jsx("pre", { className: "text-xs font-mono p-2.5 rounded-md bg-slate-50 dark:bg-gray-900 border border-gray-100 dark:border-gray-700 overflow-x-auto max-h-40 whitespace-pre-wrap break-words", children: safeStringify(data.env) })] })) : null, data.txId ? (_jsxs("p", { className: "text-xs text-gray-600 dark:text-gray-400 font-mono break-all", children: ["txId ", data.txId] })) : null, data.txHexLength != null ? (_jsxs("p", { className: "text-xs text-gray-500 dark:text-gray-400", children: ["Encoded tx ~", data.txHexLength, " hex chars", isPreview ? ' (unsigned / unfunded if dry-run)' : ''] })) : null] })] }));
+    return (_jsxs(_Fragment, { children: [_jsx(PreSignView, { effect: { res: data.res, env: data.env }, note: data.note }), data.txId ? (_jsxs("p", { className: "text-xs text-gray-600 dark:text-gray-400 font-mono break-all", children: ["txId ", data.txId] })) : null, data.txHexLength != null ? (_jsxs("p", { className: "text-xs text-gray-500 dark:text-gray-400", children: ["Encoded tx ~", data.txHexLength, " hex chars", isPreview ? ' (unsigned / unfunded if dry-run)' : ''] })) : null] }));
 }
 const getValueForType = (type, stringValue) => {
     switch (type) {
@@ -149,6 +136,7 @@ export const SmartObjectFunction = ({ smartObject, functionsExist, options, func
     const [effectPreview, setEffectPreview] = useState(null);
     const { showLoader, toast } = UtilsContext.useUtilsComponents();
     const computer = useContext(ComputerContext);
+    const session = useWalletSession();
     const navigate = useNavigate();
     // Keep form fields in sync if parameter list resolves after mount
     useEffect(() => {
@@ -168,11 +156,13 @@ export const SmartObjectFunction = ({ smartObject, functionsExist, options, func
                 revMap[param] = paramValue;
             }
         });
-        return computer.encode({
-            exp: `smartObject.${fnName}(${getParameters(params, fnName, formState)})`,
-            env: { smartObject: smartObj._rev, ...revMap },
-            ...opts,
-        });
+        const exp = `smartObject.${fnName}(${getParameters(params, fnName, formState)})`;
+        const env = { smartObject: smartObj._rev, ...revMap };
+        return computer.encode({ exp, env, ...opts }).then((encoded) => ({
+            ...encoded,
+            exp,
+            env,
+        }));
     };
     const handlePreview = async () => {
         setFormError(null);
@@ -204,11 +194,53 @@ export const SmartObjectFunction = ({ smartObject, functionsExist, options, func
         setCallResult(null);
         showLoader(true);
         try {
-            const { tx, effect } = await encodeMethod(smartObj, fnName, params);
+            const watchOnly = !canSignLocally(computer);
+            const { tx, effect, exp, env } = await encodeMethod(smartObj, fnName, params, watchOnly ? { fund: true, sign: false } : {});
             // Getters / pure methods do not create an on-chain update, so encode returns tx: null.
             if (!tx) {
                 setCallResult(formatReturnValue(effect?.res));
                 setEffectPreview(null);
+                return;
+            }
+            if (watchOnly) {
+                if (!session?.connected)
+                    throw new Error('Connect the wallet to broadcast.');
+                setEffectPreview({
+                    kind: 'preview',
+                    res: effect?.res,
+                    env: effect?.env,
+                    txHexLength: tx.toHex?.()?.length,
+                    note: 'Confirm in the wallet to sign. This app broadcasts the signed transaction.',
+                });
+                showLoader(false);
+                const signed = await session.signAndBroadcast(tx.toHex(), { res: effect?.res, env: effect?.env }, {
+                    exp,
+                    env,
+                    fund: true,
+                    address: computer.getAddress(),
+                    publicKey: computer.getPublicKey(),
+                    chain: computer.getChain(),
+                    network: computer.getNetwork(),
+                    url: computer.getUrl(),
+                });
+                showLoader(true);
+                await computer.waitForIndexed(signed.txId);
+                const rev = await computer.latest(smartObject._id);
+                if (rev && rev !== smartObject._rev) {
+                    toast.success(`Method “${fnName}” executed. Showing the latest revision.`, {
+                        title: 'Success',
+                        durationMs: 8000,
+                    });
+                    navigate(`/objects/${rev}`);
+                    return;
+                }
+                setEffectPreview({
+                    kind: 'broadcast',
+                    res: effect?.res,
+                    env: effect?.env,
+                    txId: signed.txId,
+                    note: `Signed revisions: ${signed.outRevs.join(', ')}`,
+                });
                 return;
             }
             await computer.broadcast(tx);

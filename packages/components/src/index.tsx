@@ -45,3 +45,44 @@ export {
 } from './common/spendUtxos'
 export type { SignAndBroadcastSpendUtxosOptions } from './common/spendUtxos'
 export { PrimaryActionButton, SecondaryActionButton } from './ActionButtons'
+export {
+  PROVIDER_CHANNEL,
+  DRAWER_PATH,
+  DECLINED,
+  CLOSED,
+  parseRequest,
+  parentOrigins,
+  originAllowed,
+  indexesForAddress,
+} from './provider/protocol'
+export type {
+  EffectView,
+  EncodeBuild,
+  SignPsbtParams,
+  AddressResult,
+  SignPsbtResult,
+  ProviderMethod,
+  ProviderRequest,
+  ProviderResponse,
+} from './provider/protocol'
+export { WalletClient } from './provider/client'
+export { PreSignView, formatEffect } from './provider/PreSignView'
+export type { PreSignEffect } from './provider/PreSignView'
+export {
+  WalletSessionProvider,
+  useWalletSession,
+  useWalletConnected,
+} from './provider/WalletSession'
+export type { WalletSessionValue } from './provider/WalletSession'
+export { readAppConfig, configFromEnv, publicAppConfigScript, APP_CONFIG_KEYS } from './provider/app-config'
+export type { AppConfig } from './provider/app-config'
+export { txHexToPsbt, finalizePsbt, sameUnsignedTransaction, initPsbtEcc } from './provider/psbt'
+export { txIdFromBroadcastBody, broadcastTx } from './provider/broadcast'
+export {
+  watchOnlyComputer,
+  computerForSession,
+  canSignLocally,
+  watchAddress,
+  WATCH_PUBLIC_KEY,
+} from './provider/computer'
+export { AppProviders } from './provider/AppProviders'

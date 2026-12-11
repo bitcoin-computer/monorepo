@@ -1,22 +1,6 @@
-import { toObject } from '@bitcoin-computer/components'
+import { PreSignView } from '@bitcoin-computer/components'
 import { secondaryBtnClassName } from './classes'
 import { Panel } from './ui'
-
-function safeStringify(value: unknown): string {
-  try {
-    if (value !== null && typeof value === 'object') {
-      // Prefer explorer-style bigint-safe stringify when possible
-      return toObject(value)
-    }
-    return String(value)
-  } catch {
-    try {
-      return JSON.stringify(value, (_k, v) => (typeof v === 'bigint' ? v.toString() : v), 2)
-    } catch {
-      return String(value)
-    }
-  }
-}
 
 export type EffectPreviewData = {
   /** Dry-run vs broadcast */
@@ -113,46 +97,16 @@ function EffectBody({ data }: { data: EffectPreviewData }) {
 
   return (
     <>
-      {data.note ? (
-        <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">{data.note}</p>
+      <PreSignView effect={{ res: data.res, env: data.env }} note={data.note} />
+      {data.txId ? (
+        <p className="text-xs text-gray-600 dark:text-gray-400 font-mono break-all">txId {data.txId}</p>
       ) : null}
-
-      <div className="space-y-3">
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-1">
-            effect.res
-          </p>
-          <pre
-            className="text-xs font-mono p-2.5 rounded-md bg-slate-50 dark:bg-gray-900 border border-gray-100 dark:border-gray-700 overflow-x-auto max-h-56 whitespace-pre-wrap break-words"
-            tabIndex={0}
-          >
-            {safeStringify(data.res)}
-          </pre>
-        </div>
-
-        {data.env && Object.keys(data.env).length > 0 ? (
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-1">
-              effect.env
-            </p>
-            <pre className="text-xs font-mono p-2.5 rounded-md bg-slate-50 dark:bg-gray-900 border border-gray-100 dark:border-gray-700 overflow-x-auto max-h-40 whitespace-pre-wrap break-words">
-              {safeStringify(data.env)}
-            </pre>
-          </div>
-        ) : null}
-
-        {data.txId ? (
-          <p className="text-xs text-gray-600 dark:text-gray-400 font-mono break-all">
-            txId {data.txId}
-          </p>
-        ) : null}
-        {data.txHexLength != null ? (
-          <p className="text-xs text-gray-500 dark:text-gray-400">
-            Encoded tx ~{data.txHexLength} hex chars
-            {isPreview ? ' (unsigned / unfunded if dry-run)' : ''}
-          </p>
-        ) : null}
-      </div>
+      {data.txHexLength != null ? (
+        <p className="text-xs text-gray-500 dark:text-gray-400">
+          Encoded tx ~{data.txHexLength} hex chars
+          {isPreview ? ' (unsigned / unfunded if dry-run)' : ''}
+        </p>
+      ) : null}
     </>
   )
 }
