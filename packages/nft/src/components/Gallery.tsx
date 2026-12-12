@@ -1,3 +1,4 @@
+import type { JSX } from 'react'
 import { Computer } from '@bitcoin-computer/lib'
 import { useContext, useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
