@@ -219,6 +219,17 @@ function DrawerHost({ config, session }: { config: WalletConfig; session: Sessio
             void controller.confirm().finally(() => setBusy(false))
           }}
         />
+      ) : controller.hasRequest ? (
+        <div className="space-y-3">
+          <p className="text-sm text-gray-500 dark:text-gray-400">A request is being prepared.</p>
+          <button
+            type="button"
+            className="text-gray-900 bg-white border border-gray-300 font-medium rounded-lg text-sm px-5 py-2.5"
+            onClick={() => controller.decline()}
+          >
+            Cancel
+          </button>
+        </div>
       ) : (
         <p className="text-sm text-gray-500 dark:text-gray-400">Waiting for a request.</p>
       )}

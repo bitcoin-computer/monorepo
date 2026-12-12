@@ -18,4 +18,4 @@ The log line `user-content http://127.0.0.1:1040 listening on 1040` means it is 
 
 ## Self-hosting
 
-In a workspace checkout, DNS, TLS, and Compose are in [stack/README.md](../../../stack/README.md).
+In a workspace checkout, DNS, TLS, and Compose are in the workspace's stack/README.md.

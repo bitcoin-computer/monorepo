@@ -171,7 +171,7 @@ Create a wallet, fund the address from the node README, and connect it in the ex
 ### Templates & Docs
 
 - [`nextjs-template`](packages/nextjs-template) /
-  [`cra-template`](packages/cra-template) /
+  [`vite-template`](packages/vite-template) /
   [`nodejs-template`](packages/nodejs-template) — Starter projects
 - [`docs-2`](packages/docs-2) — Source for the official documentation
 - [`website`](packages/website) — Source for bitcoincomputer.io

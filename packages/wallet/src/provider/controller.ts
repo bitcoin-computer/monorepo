@@ -44,6 +44,10 @@ export class DrawerController {
   private pending: Pending | null = null
   private signing = false
 
+  get hasRequest(): boolean {
+    return this.pending !== null
+  }
+
   constructor(private readonly options: DrawerControllerOptions) {}
 
   async onParentMessage(event: MessageEvent): Promise<void> {
@@ -88,6 +92,7 @@ export class DrawerController {
       previous: {},
       broadcast: params.broadcast === true,
     }
+    this.options.onChange?.()
     try {
       let effect: EffectView | undefined
       if (params.build) {
@@ -103,6 +108,7 @@ export class DrawerController {
       if (this.pending?.id === request.id) {
         this.pending = null
         this.card = null
+        this.options.onChange?.()
       }
       this.fail(
         event.origin,

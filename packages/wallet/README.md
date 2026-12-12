@@ -73,7 +73,7 @@ The key page does not allow `unsafe-eval` and does not set `report-uri` or `repo
 
 ### Docker
 
-This package has no Compose file. In a workspace checkout, build the static files with the `build:prod` command above, copy `stack/.env.example` to `stack/.env`, set the origins, and follow [stack/README.md](../../../stack/README.md).
+This package has no Compose file. In a workspace checkout, build the static files with the `build:prod` command above, copy `stack/.env.example` to `stack/.env`, set the origins, and follow the workspace's stack/README.md.
 
 ### Configuration
 
