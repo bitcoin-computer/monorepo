@@ -24,7 +24,7 @@ const LOCAL: AppConfig = {
   EXPLORER_ORIGIN: 'http://localhost:1032',
   MARKET_ORIGIN: 'http://localhost:1034',
   NODE_URL: 'http://127.0.0.1:1031',
-  USER_CONTENT_ORIGIN: 'http://localhost:1036',
+  USER_CONTENT_ORIGIN: 'http://127.0.0.1:1040',
   FRAME_ANCESTORS: 'http://localhost:1030 http://localhost:1032 http://localhost:1034',
   CHAIN: 'LTC',
   NETWORK: 'regtest',

@@ -39,9 +39,11 @@ The wallet is an origin of its own. It keeps the seed in an encrypted IndexedDB 
 
 Apps that open the drawer must be on the same site as the wallet. Browsers partition storage by site, so a drawer on another site cannot read this vault. Localhost ports are the same site. `127.0.0.1` and `localhost` are not. Do not serve the wallet on the user-content origin.
 
+The drawer is this app at `/drawer`. An app does not hold the seed. It sets `WALLET_ORIGIN` to this origin (http://localhost:1033 in local development) and opens `/drawer` in an iframe. List that app's origin in `FRAME_ANCESTORS`, or the browser refuses the frame. The local example includes the explorer on port 1032 and the DEX on port 1030. The user unlocks with the password and confirms in the drawer. The app then broadcasts the signed transaction.
+
 ### Local development
 
-Run the commands below and open [http://localhost:1033](http://localhost:1033). Port 1033 is the wallet. Port 1032 is the explorer in development and the BTC regtest node's host port.
+Run the commands below and open [http://localhost:1033](http://localhost:1033). This process is the wallet. Vite prints `http://127.0.0.1:1033/`. Open `http://localhost:1033` instead. `127.0.0.1` is a different site, so a page opened there cannot use this drawer. The explorer in local development is [http://localhost:1032](http://localhost:1032). Open that on `localhost` too.
 
 <font size=1>
 
@@ -65,17 +67,13 @@ npm run serve
 
 </font>
 
-`serve` reads `WALLET_ORIGIN`, `NODE_URL`, `USER_CONTENT_ORIGIN`, `FRAME_ANCESTORS`, `CHAIN`, `NETWORK`, `WALLET_PORT`, and `SDN_LIST_FILE` from the environment, and from `.env` when a key is not already set. `CONNECT_SRC` and `SDN_LIST_FILE` are optional. The Compose service sets the required keys itself and mounts the sanctions list. Build the static files first, then from this directory:
+`serve` reads `WALLET_ORIGIN`, `NODE_URL`, `USER_CONTENT_ORIGIN`, `FRAME_ANCESTORS`, `CHAIN`, `NETWORK`, `WALLET_PORT`, and `SDN_LIST_FILE` from the environment, and from `.env` when a key is not already set. `CONNECT_SRC` and `SDN_LIST_FILE` are optional.
 
 The key page does not allow `unsafe-eval` and does not set `report-uri` or `report-to`. The library's caught constructor probes would otherwise be reported. Its `frame-src` is the wallet origin, so the drawer can load `/frame.html`. `/frame.html` is a separate document. Its response header allows `unsafe-eval`, lists the wallet origin in `script-src` (a null origin does not match `'self'`), sets `frame-ancestors` to the wallet origin plus `FRAME_ANCESTORS`, and sets `sandbox allow-scripts`. It does not set `Cross-Origin-Opener-Policy`. The frame and the drawer both set `Cross-Origin-Embedder-Policy: require-corp`. A drawer with that policy cannot load a frame that omits it. `serve` sets `Cross-Origin-Opener-Policy` on the drawer only. Opening the frame URL directly cannot read the wallet's storage. Production (CloudFront) must send that same frame header, plus `Access-Control-Allow-Origin: *` and `Cross-Origin-Resource-Policy: cross-origin`. A meta tag cannot set `sandbox`.
 
-<font size=1>
+### Docker
 
-```bash
-docker compose up
-```
-
-</font>
+This package has no Compose file. In a workspace checkout, build the static files with the `build:prod` command above, copy `stack/.env.example` to `stack/.env`, set the origins, and follow [stack/README.md](../../../stack/README.md).
 
 ### Configuration
 
@@ -95,7 +93,7 @@ The page also accepts `VITE_URL`, `VITE_CHAIN`, and `VITE_NETWORK` as aliases of
 
 ### Fund the Wallet
 
-See [here](https://github.com/bitcoin-computer/monorepo/tree/main/packages/node#fund-the-wallet).
+See [Fund the wallet](../node/README.md#fund-the-wallet). The address is on the wallet page after you unlock.
 
 ## Documentation
 

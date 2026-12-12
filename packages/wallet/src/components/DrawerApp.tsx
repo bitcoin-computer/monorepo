@@ -16,7 +16,7 @@ import type { Keystore, Session } from '../keystore'
 import type { WalletConfig } from '../wallet-env'
 import { DrawerController } from '../provider/controller'
 import { describeTransaction } from '../provider/decode'
-import { loadPrevout, prevoutAt } from '../provider/prevout'
+import { isMockTxid, loadPrevout, prevoutAt } from '../provider/prevout'
 import { signerFromMnemonic, signListedInputs } from '../provider/sign'
 import { FRAME_CHANNEL, type FrameResponse } from '../frame/protocol'
 
@@ -109,9 +109,27 @@ function DrawerHost({ config, session }: { config: WalletConfig; session: Sessio
         const network = networks.getNetwork(config.chain, config.network)
         const parsed = Psbt.fromBase64(psbt, { network })
         const prevouts = []
-        for (const input of parsed.txInputs) {
-          const tx = await loadPrevout(config, txidOf(input.hash))
+        const mockIndexes: number[] = []
+        for (let index = 0; index < parsed.txInputs.length; index += 1) {
+          const input = parsed.txInputs[index]
+          const txid = txidOf(input.hash)
+          // A sale encodes the payment as a mock input. That txid is not on the chain.
+          if (isMockTxid(txid)) {
+            mockIndexes.push(index)
+            prevouts.push({ txHex: '00', value: 0, script: '', address: 'Mock payment' })
+            continue
+          }
+          const tx = await loadPrevout(config, txid)
           prevouts.push(prevoutAt(tx, input.index))
+        }
+        if (mockIndexes.length === 1) {
+          const outputSum = parsed.txOutputs.reduce((sum, output) => sum + Number(output.value), 0)
+          const known = prevouts.reduce(
+            (sum, prev, index) => sum + (mockIndexes.includes(index) ? 0 : prev.value),
+            0,
+          )
+          const remainder = outputSum - known
+          if (remainder >= 0) prevouts[mockIndexes[0]].value = remainder
         }
         return describeTransaction(psbt, config.chain, config.network, prevouts)
       },
