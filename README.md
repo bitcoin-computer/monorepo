@@ -124,6 +124,21 @@ Full setup instructions (browser, Node, local node, templates):
 - [NFT App](https://nft.bitcoincomputer.io) — Mint, send and view non-fungible
   tokens
 
+## Run the apps locally
+
+The public apps are the wallet, the explorer, and the user-content sandbox. They use a Bitcoin Computer node. Start the [node](packages/node/README.md), then [user-content](packages/user-content/README.md), the [wallet](packages/wallet/README.md), and the [explorer](packages/explorer/README.md).
+
+| App | URL |
+| --- | --- |
+| node | http://127.0.0.1:1031 |
+| explorer | http://localhost:1032 |
+| wallet | http://localhost:1033 |
+| user-content | http://127.0.0.1:1040 |
+
+Open the wallet and the explorer on `localhost`. `127.0.0.1` is a different site, so the drawer cannot read the wallet from a page opened there. User-content stays on `http://127.0.0.1:1040`. It is the sandbox. Do not serve the wallet on that origin.
+
+Create a wallet, fund the address from the node README, and connect it in the explorer. Create a Counter and call `inc` in the drawer. Then create an object whose class has `render()` and open its App section.
+
 ## Monorepo Structure
 
 ### Core
@@ -138,8 +153,9 @@ Full setup instructions (browser, Node, local node, templates):
 
 | Package                         | Description                                   |
 | ------------------------------- | --------------------------------------------- |
-| [`wallet`](packages/wallet)     | Non-custodial wallet                          |
+| [`wallet`](packages/wallet)     | Non-custodial wallet and transaction drawer   |
 | [`explorer`](packages/explorer) | Blockchain explorer with smart-object support |
+| [`user-content`](packages/user-content) | Sandbox for playground code and `render()` apps |
 | [`chat`](packages/chat)         | P2P chat over Bitcoin / Litecoin              |
 | [`nft`](packages/nft)           | Non-fungible token application                |
 
@@ -155,7 +171,7 @@ Full setup instructions (browser, Node, local node, templates):
 ### Templates & Docs
 
 - [`nextjs-template`](packages/nextjs-template) /
-  [`cra-template`](packages/cra-template) /
+  [`vite-template`](packages/vite-template) /
   [`nodejs-template`](packages/nodejs-template) — Starter projects
 - [`docs-2`](packages/docs-2) — Source for the official documentation
 - [`website`](packages/website) — Source for bitcoincomputer.io

@@ -74,7 +74,7 @@ npm run start
 
 ### Fund the Wallet
 
-See [here](https://github.com/bitcoin-computer/monorepo/tree/main/packages/node#fund-the-wallet).
+See [Fund the wallet](../node/README.md#fund-the-wallet).
 
 ### Configuration
 
@@ -92,7 +92,8 @@ VITE_NETWORK=regtest
 VITE_PORT=1032
 
 # User-content host. Playground code and render() load /sandbox.html from here.
-VITE_USER_CONTENT_ORIGIN=http://127.0.0.1:1040
+# The name is USER_CONTENT_ORIGIN. https://bcusercontent.io in .env.example is a placeholder, not a running host.
+USER_CONTENT_ORIGIN=http://127.0.0.1:1040
 ```
 
 </font>
