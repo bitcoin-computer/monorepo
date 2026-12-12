@@ -47,7 +47,12 @@ describe('serve', () => {
       ['--experimental-strip-types', '--disable-warning=ExperimentalWarning', 'serve.mjs'],
       {
         cwd: packageDir,
-        env: { ...process.env, WALLET_PORT: String(port), SDN_LIST_FILE: listFile },
+        env: {
+          ...process.env,
+          WALLET_PORT: String(port),
+          WALLET_ORIGIN: `http://localhost:${port}`,
+          SDN_LIST_FILE: listFile,
+        },
         stdio: ['ignore', 'pipe', 'pipe'],
       },
     )
@@ -100,6 +105,7 @@ describe('serve without a sanctions list', () => {
         env: {
           ...process.env,
           WALLET_PORT: String(missingPort),
+          WALLET_ORIGIN: `http://localhost:${missingPort}`,
           SDN_LIST_FILE: path.join(packageDir, 'no-such-sdn-list.json'),
         },
         stdio: ['ignore', 'pipe', 'pipe'],
