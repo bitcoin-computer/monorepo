@@ -57,4 +57,24 @@ describe('App', () => {
 
     window.history.pushState({}, '', '/')
   })
+
+  it('locks the drawer and asks for the password again', async () => {
+    window.history.pushState({}, '', '/drawer')
+    const store = memoryStore()
+    const keystore = openKeystore(config, store)
+    await keystore.createWithPassword(PHRASE, 'secret-password')
+    keystore.lock()
+    const view = render(<App config={config} keystore={openKeystore(config, store)} />)
+    fireEvent.change(await screen.findByLabelText(/^Password$/), {
+      target: { value: 'secret-password' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Unlock' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Lock' }))
+    expect(await screen.findByLabelText(/^Password$/)).toBeInTheDocument()
+    expect(localStorage.getItem('bc-wallet-connection')).toBeNull()
+    expect(sessionStorage.length).toBe(0)
+    expect(document.body.textContent?.includes(PHRASE)).toBe(false)
+    view.unmount()
+    window.history.pushState({}, '', '/')
+  })
 })

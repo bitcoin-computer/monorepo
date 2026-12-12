@@ -11,10 +11,11 @@ describe('provider protocol', () => {
     expect(parentOrigins("'none'")).toEqual([])
   })
 
-  it('parses the three provider methods and rejects anything else', () => {
+  it('parses the provider methods and rejects anything else', () => {
     expect(parseRequest({ channel: PROVIDER_CHANNEL, id: '1', method: 'getAddresses' })?.method).toBe(
       'getAddresses',
     )
+    expect(parseRequest({ channel: PROVIDER_CHANNEL, id: '1', method: 'close' })?.method).toBe('close')
     expect(parseRequest({ channel: PROVIDER_CHANNEL, id: '1', method: 'signMessage' })).toBeUndefined()
     expect(parseRequest({ channel: 'other', id: '1', method: 'signPsbt' })).toBeUndefined()
   })
