@@ -66,6 +66,10 @@ export class DrawerController {
       this.respond(event.origin, request.id, { ok: true })
       return
     }
+    if (request.method === 'close') {
+      this.close()
+      return
+    }
     if (this.pending) {
       this.fail(event.origin, request.id, 'A request is already open.')
       return

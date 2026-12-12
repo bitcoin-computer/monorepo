@@ -108,6 +108,7 @@ export default function App({
             setSession(next)
             setPhase('unlocked')
           }}
+          onLock={lock}
         />
       </UtilsContext.UtilsProvider>
     )

@@ -84,7 +84,22 @@ function readyTargets(frameAncestors: string): string[] {
   return origins
 }
 
-function DrawerHost({ config, session }: { config: WalletConfig; session: Session }) {
+function postToParent(frameAncestors: string, body: Record<string, unknown>) {
+  if (window.parent === window) return
+  for (const origin of readyTargets(frameAncestors)) {
+    window.parent.postMessage(body, origin)
+  }
+}
+
+function DrawerHost({
+  config,
+  session,
+  onLock,
+}: {
+  config: WalletConfig
+  session: Session
+  onLock: () => void
+}) {
   const frameRef = useRef<HTMLIFrameElement>(null)
   const resolveFrame = useRef<((frame: Window) => void) | null>(null)
   const frameReady = useRef<Promise<Window> | null>(null)
@@ -189,18 +204,26 @@ function DrawerHost({ config, session }: { config: WalletConfig; session: Sessio
       void controller.onParentMessage(event)
     }
     window.addEventListener('message', onMessage)
-    for (const origin of readyTargets(config.frameAncestors)) {
-      window.parent.postMessage({ channel: PROVIDER_CHANNEL, ready: true }, origin)
-    }
+    postToParent(config.frameAncestors, { channel: PROVIDER_CHANNEL, ready: true })
     return () => {
       window.removeEventListener('message', onMessage)
       controller.close()
+      postToParent(config.frameAncestors, { channel: PROVIDER_CHANNEL, ready: false })
     }
   }, [controller, config.frameAncestors])
 
   return (
     <div className="p-4 mx-auto max-w-lg min-h-screen dark:bg-gray-800">
-      <h2 className="text-2xl mb-4 font-bold dark:text-white">Wallet</h2>
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <h2 className="text-2xl font-bold dark:text-white">Wallet</h2>
+        <button
+          type="button"
+          onClick={onLock}
+          className="text-gray-900 bg-white border border-gray-300 font-medium rounded-lg text-sm px-5 py-2.5 dark:bg-gray-800 dark:text-white dark:border-gray-600"
+        >
+          Lock
+        </button>
+      </div>
       <iframe
         ref={frameRef}
         title="Transaction builder"
@@ -243,15 +266,32 @@ export function DrawerApp({
   locked,
   session,
   onUnlocked,
+  onLock,
 }: {
   config: WalletConfig
   keystore: Keystore
   locked: boolean
   session: Session | null
   onUnlocked: (session: Session) => void
+  onLock: () => void
 }) {
+  useEffect(() => {
+    let live = true
+    void keystore.read().then((record) => {
+      if (!live) return
+      const account =
+        record?.address && record.publicKey
+          ? { address: record.address, publicKey: record.publicKey }
+          : null
+      postToParent(config.frameAncestors, { channel: PROVIDER_CHANNEL, account })
+    })
+    return () => {
+      live = false
+    }
+  }, [config.frameAncestors, keystore, session])
+
   if (!session) {
     return <Gate config={config} keystore={keystore} locked={locked} onUnlocked={onUnlocked} />
   }
-  return <DrawerHost config={config} session={session} />
+  return <DrawerHost config={config} session={session} onLock={onLock} />
 }

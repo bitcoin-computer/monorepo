@@ -203,4 +203,16 @@ describe('drawer controller', () => {
     expect(signs).toEqual([])
     expect(replies).toEqual([{ channel: PROVIDER_CHANNEL, id: '1', error: { message: CLOSED } }])
   })
+
+  it('a close message drops the card and does not sign', async () => {
+    const { controller, replies, signs } = setup()
+    await controller.onParentMessage(message('https://dex.example', signRequest))
+    await controller.onParentMessage(
+      message('https://dex.example', { channel: PROVIDER_CHANNEL, id: '9', method: 'close' }),
+    )
+    expect(signs).toEqual([])
+    expect(controller.card).toBeNull()
+    expect(controller.hasRequest).toBe(false)
+    expect(replies).toEqual([{ channel: PROVIDER_CHANNEL, id: '1', error: { message: CLOSED } }])
+  })
 })

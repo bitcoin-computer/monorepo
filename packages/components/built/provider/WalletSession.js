@@ -4,6 +4,7 @@ import { Computer } from '@bitcoin-computer/lib';
 import { networks, Psbt } from '@bitcoin-computer/nakamotojs';
 import { broadcastTx } from './broadcast';
 import { WalletClient } from './client';
+import { clearStoredConnection, connectionFrom, connectionsMatch, readStoredConnection, writeStoredConnection, } from './connection';
 import { plainJson } from './PreSignView';
 import { finalizePsbt, initPsbtEcc, txHexToPsbt } from './psbt';
 import { CLOSED, } from './protocol';
@@ -14,6 +15,25 @@ export function useWalletSession() {
 export function useWalletConnected() {
     return useWalletSession()?.connected ?? false;
 }
+function waitForFrame(iframeRef, client) {
+    return new Promise((resolve, reject) => {
+        const started = Date.now();
+        const wait = () => {
+            const frame = iframeRef.current;
+            if (frame?.contentWindow) {
+                client.attach(frame);
+                resolve();
+                return;
+            }
+            if (Date.now() - started > 5000) {
+                reject(new Error('The wallet did not open.'));
+                return;
+            }
+            requestAnimationFrame(wait);
+        };
+        requestAnimationFrame(wait);
+    });
+}
 export function WalletSessionProvider({ config, children, }) {
     const clientRef = useRef(null);
     if (clientRef.current === null || clientRef.current.walletOrigin !== config.WALLET_ORIGIN) {
@@ -23,59 +43,70 @@ export function WalletSessionProvider({ config, children, }) {
     const client = clientRef.current;
     const iframeRef = useRef(null);
     const [open, setOpen] = useState(false);
-    const [address, setAddress] = useState();
-    const [publicKey, setPublicKey] = useState();
+    const [address, setAddress] = useState(() => readStoredConnection()?.address);
+    const [publicKey, setPublicKey] = useState(() => readStoredConnection()?.publicKey);
     const ready = useRef(null);
-    const stopWait = useRef(false);
+    const generation = useRef(0);
+    const closeDrawer = useCallback(() => {
+        generation.current += 1;
+        client.cancel();
+        setOpen(false);
+    }, [client]);
+    const forgetMismatch = useCallback((account) => {
+        const current = connectionFrom({ address, publicKey });
+        if (connectionsMatch(current, account))
+            return;
+        clearStoredConnection();
+        setAddress(undefined);
+        setPublicKey(undefined);
+        closeDrawer();
+    }, [address, closeDrawer, publicKey]);
+    client.onAccount = forgetMismatch;
     useEffect(() => {
         window.addEventListener('message', client.handleMessage);
         return () => {
-            stopWait.current = true;
             window.removeEventListener('message', client.handleMessage);
         };
     }, [client]);
+    useEffect(() => {
+        const frame = iframeRef.current;
+        if (frame)
+            client.attach(frame);
+    }, [client]);
     const ensureOpen = useCallback(() => {
-        stopWait.current = false;
+        const ticket = generation.current + 1;
+        generation.current = ticket;
         setOpen(true);
         if (!ready.current) {
-            ready.current = new Promise((resolve, reject) => {
-                const started = Date.now();
-                const wait = () => {
-                    if (stopWait.current) {
-                        reject(new Error('The wallet was closed.'));
-                        return;
-                    }
-                    const frame = iframeRef.current;
-                    if (frame?.contentWindow) {
-                        client.attach(frame);
-                        resolve();
-                        return;
-                    }
-                    if (Date.now() - started > 5000) {
-                        reject(new Error('The wallet did not open.'));
-                        return;
-                    }
-                    requestAnimationFrame(wait);
-                };
-                requestAnimationFrame(wait);
+            const pending = waitForFrame(iframeRef, client).then(() => undefined, (error) => {
+                ready.current = null;
+                throw error;
             });
+            ready.current = pending;
         }
-        return ready.current;
+        const frameReady = ready.current;
+        return frameReady.then(() => new Promise((resolve, reject) => {
+            requestAnimationFrame(() => {
+                if (generation.current !== ticket)
+                    reject(new Error(CLOSED));
+                else
+                    resolve();
+            });
+        }));
     }, [client]);
-    const closeDrawer = useCallback(() => {
-        stopWait.current = true;
-        client.close();
-        ready.current = null;
-        setOpen(false);
-    }, [client]);
+    const remember = useCallback((next) => {
+        const connection = connectionFrom(next);
+        if (!connection)
+            throw new Error('The wallet returned no address.');
+        writeStoredConnection(connection);
+        setAddress(connection.address);
+        setPublicKey(connection.publicKey);
+    }, []);
     const connect = useCallback(async () => {
         try {
             await ensureOpen();
             const result = (await client.request('getAddresses'));
-            if (!result?.address || !result.publicKey)
-                throw new Error('The wallet returned no address.');
-            setAddress(result.address);
-            setPublicKey(result.publicKey);
+            remember(result);
         }
         catch (error) {
             if (!(error instanceof Error) || error.message !== CLOSED)
@@ -84,7 +115,7 @@ export function WalletSessionProvider({ config, children, }) {
         finally {
             closeDrawer();
         }
-    }, [client, closeDrawer, ensureOpen]);
+    }, [client, closeDrawer, ensureOpen, remember]);
     const disconnect = useCallback(async () => {
         try {
             if (open) {
@@ -95,6 +126,7 @@ export function WalletSessionProvider({ config, children, }) {
         catch {
             // The drawer may already be gone. The app still forgets the address.
         }
+        clearStoredConnection();
         setAddress(undefined);
         setPublicKey(undefined);
         closeDrawer();
@@ -116,6 +148,14 @@ export function WalletSessionProvider({ config, children, }) {
             if (!result?.psbt)
                 throw new Error('The wallet did not return a signed PSBT.');
             return result;
+        }
+        catch (error) {
+            if (error instanceof Error && error.message === 'No inputs for this address.') {
+                clearStoredConnection();
+                setAddress(undefined);
+                setPublicKey(undefined);
+            }
+            throw error;
         }
         finally {
             closeDrawer();
@@ -140,7 +180,9 @@ export function WalletSessionProvider({ config, children, }) {
         signPsbt,
         signAndBroadcast,
     }), [address, config, connect, disconnect, publicKey, signAndBroadcast, signPsbt]);
-    return (_jsxs(WalletSessionContext.Provider, { value: value, children: [children, open ? (_jsxs("div", { className: "fixed inset-0 z-50 flex justify-end bg-black/40", children: [_jsx("button", { type: "button", "aria-label": "Close wallet", className: "absolute inset-0 cursor-default", onClick: closeDrawer }), _jsx("iframe", { ref: iframeRef, title: "Wallet", src: client.drawerUrl(), className: "relative z-10 h-full w-full max-w-md border-0 bg-white" })] })) : null] }));
+    return (_jsxs(WalletSessionContext.Provider, { value: value, children: [children, open ? (_jsx("div", { className: "fixed inset-0 z-50 flex justify-end bg-black/40", children: _jsx("button", { type: "button", "aria-label": "Close wallet", className: "absolute inset-0 cursor-default", onClick: closeDrawer }) })) : null, _jsx("iframe", { ref: iframeRef, title: "Wallet", src: client.drawerUrl(), "aria-hidden": open ? undefined : true, className: open
+                    ? 'fixed inset-y-0 right-0 z-50 h-full w-full max-w-md border-0 bg-white'
+                    : 'pointer-events-none fixed top-0 left-0 h-px w-px overflow-hidden opacity-0' })] }));
 }
 function inputIndexes(psbtBase64, chain, networkName) {
     initPsbtEcc();
