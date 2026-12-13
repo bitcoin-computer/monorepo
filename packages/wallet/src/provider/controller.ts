@@ -70,6 +70,8 @@ export class DrawerController {
       this.close()
       return
     }
+    // A restarted drawer delivers the same request again. That is not a second signature.
+    if (this.pending?.id === request.id) return
     if (this.pending) {
       this.fail(event.origin, request.id, 'A request is already open.')
       return

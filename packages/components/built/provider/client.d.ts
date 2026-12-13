@@ -5,6 +5,8 @@ export type WalletClientOptions = {
 };
 /**
  * App-side provider. The iframe stays on the wallet origin for the life of the page.
+ * A request is sent as soon as the frame exists, and sent again whenever the drawer
+ * says it is ready. That covers a connect that started on the password screen.
  * cancel() rejects every open request and tells the drawer to drop its card, so a
  * closed drawer does not count as a signature. close() also drops the iframe.
  */
@@ -12,8 +14,6 @@ export declare class WalletClient {
     readonly walletOrigin: string;
     onAccount: ((account: StoredConnection | null) => void) | null;
     private iframe;
-    private opened;
-    private readonly queue;
     private readonly pending;
     constructor(options: WalletClientOptions);
     attach(iframe: HTMLIFrameElement): void;
@@ -22,14 +22,15 @@ export declare class WalletClient {
     request(method: ProviderMethod, params?: unknown): Promise<unknown>;
     /**
      * Hide path. Rejects open requests and tells the still-mounted drawer to drop
-     * its card. The iframe and a ready session stay attached.
+     * its card. The iframe stays attached. Nothing is signed.
      */
     cancel(): void;
     /** Drop the iframe. Pending signPsbt calls reject and nothing is signed. */
     close(): void;
     private rejectPending;
-    /** Fire-and-forget. A close that the drawer has not loaded yet has nothing to cancel. */
+    /** Send one unanswered request. A frame that is not listening yet keeps it pending. */
     private post;
-    private enqueue;
-    private flush;
+    private resend;
+    /** Fire-and-forget. A drawer that has not loaded yet has nothing to cancel. */
+    private postClose;
 }

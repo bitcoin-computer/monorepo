@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 
 vi.mock('@bitcoin-computer/lib', () => ({
   Computer: class {
@@ -45,11 +45,45 @@ function Status() {
   return (
     <>
       <p>{session?.connected ? 'connected' : 'Connect wallet'}</p>
+      <button type="button" onClick={() => void session?.connect()}>
+        Connect
+      </button>
       <button type="button" onClick={() => void session?.disconnect()}>
         Disconnect
       </button>
     </>
   )
+}
+
+/** The drawer iframe answers getAddresses and stays mounted, as it does after one unlock. */
+function armDrawer(frame: HTMLIFrameElement) {
+  const source = frame.contentWindow
+  if (!source) throw new Error('iframe has no contentWindow')
+  const reply = (data: unknown) => {
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        origin: config.WALLET_ORIGIN,
+        source,
+        data,
+      }),
+    )
+  }
+  source.postMessage = (data: unknown) => {
+    const body = data as { id?: string; method?: string }
+    if (body.method !== 'getAddresses') return
+    queueMicrotask(() =>
+      reply({
+        channel: PROVIDER_CHANNEL,
+        id: body.id,
+        result: { address: 'ltc1q', publicKey: '02ab' },
+      }),
+    )
+  }
+  reply({ channel: PROVIDER_CHANNEL, ready: true })
+  reply({
+    channel: PROVIDER_CHANNEL,
+    account: { address: 'ltc1q', publicKey: '02ab' },
+  })
 }
 
 function renderSession() {
@@ -110,5 +144,85 @@ describe('WalletSession connection', () => {
     expect(screen.getByText('Connect wallet').textContent).toBe('Connect wallet')
     expect(localStorage.getItem(CONNECTION_KEY)).toBeNull()
     expect(sessionStorage.length).toBe(0)
+  })
+
+  it('connects again after disconnect without reloading the drawer', async () => {
+    renderSession()
+    const frame = document.querySelector('iframe') as HTMLIFrameElement
+    armDrawer(frame)
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }))
+    await waitFor(() => expect(screen.getByText('connected')).toBeTruthy())
+    fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }))
+    expect(screen.getByText('Connect wallet').textContent).toBe('Connect wallet')
+    expect(document.querySelector('iframe')).toBe(frame)
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }))
+    await waitFor(() => expect(screen.getByText('connected')).toBeTruthy())
+    expect(localStorage.getItem(CONNECTION_KEY)).toBe(
+      JSON.stringify({ address: 'ltc1q', publicKey: '02ab' }),
+    )
+  })
+
+  it('connects when the locked drawer answers without a ready message', async () => {
+    renderSession()
+    const frame = document.querySelector('iframe') as HTMLIFrameElement
+    const source = frame.contentWindow
+    if (!source) throw new Error('iframe has no contentWindow')
+    const sent: { id?: string; method?: string }[] = []
+    source.postMessage = (data: unknown) => {
+      sent.push(data as { id?: string; method?: string })
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }))
+    await waitFor(() => expect(sent.some((body) => body.method === 'getAddresses')).toBe(true))
+    const request = sent.find((body) => body.method === 'getAddresses')
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          origin: config.WALLET_ORIGIN,
+          source,
+          data: {
+            channel: PROVIDER_CHANNEL,
+            id: request?.id,
+            result: { address: 'ltc1q', publicKey: '02ab' },
+          },
+        }),
+      )
+    })
+    await waitFor(() => expect(screen.getByText('connected')).toBeTruthy())
+  })
+
+  it('sends connect again after the drawer restarts', async () => {
+    renderSession()
+    const frame = document.querySelector('iframe') as HTMLIFrameElement
+    const source = frame.contentWindow
+    if (!source) throw new Error('iframe has no contentWindow')
+    const sent: { id?: string; method?: string }[] = []
+    const reply = (data: unknown) => {
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          origin: config.WALLET_ORIGIN,
+          source,
+          data,
+        }),
+      )
+    }
+    source.postMessage = (data: unknown) => {
+      sent.push(data as { id?: string; method?: string })
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }))
+    await waitFor(() => expect(sent.some((body) => body.method === 'getAddresses')).toBe(true))
+    act(() => reply({ channel: PROVIDER_CHANNEL, ready: false }))
+    act(() => reply({ channel: PROVIDER_CHANNEL, ready: true }))
+    await waitFor(() =>
+      expect(sent.filter((body) => body.method === 'getAddresses').length).toBeGreaterThan(1),
+    )
+    const last = [...sent].reverse().find((body) => body.method === 'getAddresses')
+    act(() => {
+      reply({
+        channel: PROVIDER_CHANNEL,
+        id: last?.id,
+        result: { address: 'ltc1q', publicKey: '02ab' },
+      })
+    })
+    await waitFor(() => expect(screen.getByText('connected')).toBeTruthy())
   })
 })

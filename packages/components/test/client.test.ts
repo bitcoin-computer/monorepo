@@ -23,7 +23,8 @@ describe('WalletClient', () => {
     const { posted, source, iframe } = frame()
     client.attach(iframe)
     const pending = client.request('getAddresses')
-    expect(posted).toEqual([])
+    expect(posted).toHaveLength(1)
+    const id = (posted[0] as { id: string }).id
     client.handleMessage({
       origin: 'https://evil.example',
       source,
@@ -34,13 +35,13 @@ describe('WalletClient', () => {
       source: {},
       data: { channel: PROVIDER_CHANNEL, ready: true },
     } as MessageEvent)
-    expect(posted).toEqual([])
+    expect(posted).toHaveLength(1)
     client.handleMessage({
       origin: 'https://wallet.example',
       source,
       data: { channel: PROVIDER_CHANNEL, ready: true },
     } as MessageEvent)
-    const id = (posted[0] as { id: string }).id
+    expect((posted[1] as { id: string }).id).toBe(id)
     client.handleMessage({
       origin: 'https://evil.example',
       source,
@@ -99,7 +100,7 @@ describe('WalletClient', () => {
     await expect(next).resolves.toEqual({ address: 'ltc1q' })
   })
 
-  it('queues again after the drawer locks and reports only the public account', async () => {
+  it('sends again after the drawer locks and reports only the public account', async () => {
     const client = new WalletClient({ walletOrigin: 'https://wallet.example' })
     const seen: unknown[] = []
     client.onAccount = (account) => seen.push(account)
@@ -135,13 +136,14 @@ describe('WalletClient', () => {
       data: { channel: PROVIDER_CHANNEL, ready: false },
     } as MessageEvent)
     const pending = client.request('signPsbt', { psbt: 'aa' })
-    expect(posted).toEqual([])
+    expect((posted[0] as { method: string }).method).toBe('signPsbt')
     client.handleMessage({
       origin: 'https://wallet.example',
       source,
       data: { channel: PROVIDER_CHANNEL, ready: true },
     } as MessageEvent)
-    expect((posted[0] as { method: string }).method).toBe('signPsbt')
+    expect(posted.map((body) => (body as { method: string }).method)).toEqual(['signPsbt', 'signPsbt'])
+    expect((posted[0] as { id: string }).id).toBe((posted[1] as { id: string }).id)
     client.close()
     await expect(pending).rejects.toThrow(CLOSED)
   })

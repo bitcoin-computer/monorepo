@@ -8,7 +8,7 @@
   </p>
 </div>
 
-The Bitcoin Computer Node is the backend for the Bitcoin Computer, a trustless general purpose smart contracts protocol for Bitcoin. The node consists of a Bitcoin node and a psql database with index structures.
+The Bitcoin Computer Node is the backend the wallet, the explorer, and the DEX call. It is a Bitcoin or Litecoin node plus a Postgres index. Start it and leave it running before the apps.
 
 ## Features
 
@@ -20,7 +20,7 @@ The Bitcoin Computer Node is the backend for the Bitcoin Computer, a trustless g
 - Optimized for development, you can run large test suites on regtest
 - Synchronizes in parallel
 - All functionality of a Bitcoin node (build, sign, and broadcast txs, rpc)
-- Easy to use an powerful [client side library](../lib/README.md).
+- Easy to use and powerful [client side library](../lib/README.md).
 
 ## Prerequisites
 
@@ -46,15 +46,24 @@ npm install
 
 ## Start a local regtest node
 
-From this directory, copy the Litecoin regtest examples and start the node. The files live in `chain-setup/LTC/regtest/`.
+From the monorepo root, move into this package, copy the Litecoin regtest examples, and start the node. The files live in `chain-setup/LTC/regtest/`.
 
 ```sh
+cd packages/node
 cp chain-setup/LTC/regtest/.env.example .env
 cp chain-setup/LTC/regtest/litecoin.conf.example litecoin.conf
 npm run up
 ```
 
-`npm run up` starts Postgres, Litecoin, and the API. The API listens on http://127.0.0.1:1031. It mounts the `litecoin.conf` you copied. `BITCOIN_RPC_PASSWORD` in `.env` matches the `rpcauth` line in that file.
+`npm run up` stays in the foreground. Leave that terminal open. It starts Postgres, Litecoin, and the API. The API listens on http://127.0.0.1:1031. It mounts the `litecoin.conf` you copied. `BITCOIN_RPC_PASSWORD` in `.env` matches the `rpcauth` line in that file.
+
+From another terminal, check that it is up:
+
+```sh
+curl -s http://127.0.0.1:1031
+```
+
+A running node includes `Status: Healthy`. If curl cannot connect, the node is not up.
 
 ## Fund the wallet
 
@@ -64,7 +73,7 @@ With the node running, from this directory:
 npm run fund ltc <address>
 ```
 
-`<address>` is the wallet address shown in the wallet app. The command mines one block to that address, then 100 more blocks so the coinbase can be spent.
+`<address>` is the address on the wallet page (http://localhost:1033 in local development) after you unlock. The command mines one block to that address, then 100 more blocks so the coinbase can be spent. It prints `Funded <address>.`
 
 ## Documentation
 

@@ -8,6 +8,8 @@ export type WalletClientOptions = {
 
 /**
  * App-side provider. The iframe stays on the wallet origin for the life of the page.
+ * A request is sent as soon as the frame exists, and sent again whenever the drawer
+ * says it is ready. That covers a connect that started on the password screen.
  * cancel() rejects every open request and tells the drawer to drop its card, so a
  * closed drawer does not count as a signature. close() also drops the iframe.
  */
@@ -15,11 +17,14 @@ export class WalletClient {
   readonly walletOrigin: string
   onAccount: ((account: StoredConnection | null) => void) | null = null
   private iframe: HTMLIFrameElement | null = null
-  private opened = false
-  private readonly queue: { id: string; method: ProviderMethod; params?: unknown }[] = []
   private readonly pending = new Map<
     string,
-    { method: ProviderMethod; resolve: (value: unknown) => void; reject: (error: Error) => void }
+    {
+      method: ProviderMethod
+      params?: unknown
+      resolve: (value: unknown) => void
+      reject: (error: Error) => void
+    }
   >()
 
   constructor(options: WalletClientOptions) {
@@ -27,9 +32,7 @@ export class WalletClient {
   }
 
   attach(iframe: HTMLIFrameElement): void {
-    if (this.iframe === iframe) return
     this.iframe = iframe
-    this.opened = false
   }
 
   drawerUrl(): string {
@@ -41,14 +44,12 @@ export class WalletClient {
     if (!this.iframe || event.source !== this.iframe.contentWindow) return
     if (!isRecord(event.data) || event.data.channel !== PROVIDER_CHANNEL) return
     if (event.data.ready === true) {
-      this.opened = true
-      this.flush()
+      this.resend()
       return
     }
-    if (event.data.ready === false) {
-      this.opened = false
-      return
-    }
+    // ready false means the drawer restarted (lock, or a remount). The request stays
+    // open and is sent again on the next ready. Closing the drawer is what rejects it.
+    if (event.data.ready === false) return
     if ('account' in event.data) {
       if (event.data.account === null) this.onAccount?.(null)
       else {
@@ -69,58 +70,54 @@ export class WalletClient {
   request(method: ProviderMethod, params?: unknown): Promise<unknown> {
     const id = crypto.randomUUID()
     const result = new Promise((resolve, reject) => {
-      this.pending.set(id, { method, resolve, reject })
+      this.pending.set(id, { method, params, resolve, reject })
     })
-    this.enqueue({ id, method, params })
+    this.post(id)
     return result
   }
 
   /**
    * Hide path. Rejects open requests and tells the still-mounted drawer to drop
-   * its card. The iframe and a ready session stay attached.
+   * its card. The iframe stays attached. Nothing is signed.
    */
   cancel(): void {
     this.rejectPending()
-    this.post({ id: crypto.randomUUID(), method: 'close' })
+    this.postClose()
   }
 
   /** Drop the iframe. Pending signPsbt calls reject and nothing is signed. */
   close(): void {
     this.rejectPending()
-    this.opened = false
     this.iframe = null
   }
 
   private rejectPending(): void {
     for (const waiting of this.pending.values()) waiting.reject(new Error(CLOSED))
     this.pending.clear()
-    this.queue.length = 0
   }
 
-  /** Fire-and-forget. A close that the drawer has not loaded yet has nothing to cancel. */
-  private post(item: { id: string; method: ProviderMethod; params?: unknown }): void {
+  /** Send one unanswered request. A frame that is not listening yet keeps it pending. */
+  private post(id: string): void {
+    const item = this.pending.get(id)
     const target = this.iframe?.contentWindow
-    if (!this.opened || !target) return
+    if (!item || !target) return
     target.postMessage(
-      { channel: PROVIDER_CHANNEL, id: item.id, method: item.method, params: item.params },
+      { channel: PROVIDER_CHANNEL, id, method: item.method, params: item.params },
       this.walletOrigin,
     )
   }
 
-  private enqueue(item: { id: string; method: ProviderMethod; params?: unknown }): void {
-    const target = this.iframe?.contentWindow
-    if (!this.opened || !target) {
-      this.queue.push(item)
-      return
-    }
-    target.postMessage(
-      { channel: PROVIDER_CHANNEL, id: item.id, method: item.method, params: item.params },
-      this.walletOrigin,
-    )
+  private resend(): void {
+    for (const id of this.pending.keys()) this.post(id)
   }
 
-  private flush(): void {
-    const queued = this.queue.splice(0)
-    for (const item of queued) this.enqueue(item)
+  /** Fire-and-forget. A drawer that has not loaded yet has nothing to cancel. */
+  private postClose(): void {
+    const target = this.iframe?.contentWindow
+    if (!target) return
+    target.postMessage(
+      { channel: PROVIDER_CHANNEL, id: crypto.randomUUID(), method: 'close' },
+      this.walletOrigin,
+    )
   }
 }

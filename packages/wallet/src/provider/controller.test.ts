@@ -141,6 +141,15 @@ describe('drawer controller', () => {
     expect(signs).toEqual(['cHNidA=='])
   })
 
+  it('ignores a repeated delivery of the open request', async () => {
+    const { controller, replies, signs } = setup()
+    await controller.onParentMessage(message('https://dex.example', signRequest))
+    await controller.onParentMessage(message('https://dex.example', signRequest))
+    expect(replies).toEqual([])
+    expect(signs).toEqual([])
+    expect(controller.card?.fee).toBe(100)
+  })
+
   it('shows a request while the card is still loading, and cancel does not sign', async () => {
     let release: () => void = () => {}
     const gate = new Promise<void>((resolve) => {

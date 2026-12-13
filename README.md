@@ -137,7 +137,7 @@ The public apps are the wallet, the explorer, and the user-content sandbox. They
 
 Open the wallet and the explorer on `localhost`. `127.0.0.1` is a different site, so the drawer cannot read the wallet from a page opened there. User-content stays on `http://127.0.0.1:1040`. It is the sandbox. Do not serve the wallet on that origin.
 
-Create a wallet, fund the address from the node README, and connect it in the explorer. Create a Counter and call `inc` in the drawer. Then create an object whose class has `render()` and open its App section.
+The first-time walkthrough (create a wallet, fund it, connect, create a Counter, call `inc`, and open an app object) is in the [explorer README](packages/explorer/README.md#try-it-locally).
 
 ## Monorepo Structure
 

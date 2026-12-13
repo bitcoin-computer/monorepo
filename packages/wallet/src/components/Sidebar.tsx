@@ -3,7 +3,7 @@ import { Computer } from '@bitcoin-computer/lib'
 import { HiRefresh } from 'react-icons/hi'
 import { initFlowbite } from 'flowbite'
 import { useCallback, useContext, useEffect, useState } from 'react'
-import { ComputerContext, bigIntToStr } from '@bitcoin-computer/components'
+import { ComputerContext, bigIntToStr, explainNodeError } from '@bitcoin-computer/components'
 
 function Balance({ computer }: { computer: Computer }) {
   const [balance, setBalance] = useState<bigint | null>(null)
@@ -13,8 +13,8 @@ function Balance({ computer }: { computer: Computer }) {
     try {
       setBalance((await computer.getBalance()).balance)
       setError(null)
-    } catch {
-      setError('Could not load the balance.')
+    } catch (error) {
+      setError(explainNodeError(error) || 'Could not load the balance.')
     }
   }, [computer])
 
@@ -23,8 +23,8 @@ function Balance({ computer }: { computer: Computer }) {
       await computer.faucet(1e8)
       setBalance((await computer.getBalance()).balance)
       setError(null)
-    } catch {
-      setError('Could not fund this wallet.')
+    } catch (error) {
+      setError(explainNodeError(error) || 'Could not fund this wallet.')
     }
   }
 

@@ -6,6 +6,7 @@ import {
   parentOrigins,
   PROVIDER_CHANNEL,
   psbtCoversUnfunded,
+  userFacingError,
   type EffectView,
   type EncodeBuild,
 } from '@bitcoin-computer/components'
@@ -15,6 +16,7 @@ import { ConfirmationCard } from './ConfirmationCard'
 import type { Keystore, Session } from '../keystore'
 import type { WalletConfig } from '../wallet-env'
 import { DrawerController } from '../provider/controller'
+import { createParentInbox, type ParentInbox } from '../provider/inbox'
 import { describeTransaction } from '../provider/decode'
 import { isMockTxid, loadPrevout, prevoutAt } from '../provider/prevout'
 import { signerFromMnemonic, signListedInputs } from '../provider/sign'
@@ -95,10 +97,12 @@ function DrawerHost({
   config,
   session,
   onLock,
+  inbox,
 }: {
   config: WalletConfig
   session: Session
   onLock: () => void
+  inbox: ParentInbox
 }) {
   const frameRef = useRef<HTMLIFrameElement>(null)
   const resolveFrame = useRef<((frame: Window) => void) | null>(null)
@@ -172,11 +176,16 @@ function DrawerHost({
         const network = networks.getNetwork(config.chain, config.network)
         const raw = finalizePsbt(signedPsbt, network)
         const root = config.nodeUrl.replace(/\/$/, '')
-        const response = await fetch(`${root}/v1/${config.chain}/${config.network}/tx/post`, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ hex: raw.hex }),
-        })
+        let response: Response
+        try {
+          response = await fetch(`${root}/v1/${config.chain}/${config.network}/tx/post`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ hex: raw.hex }),
+          })
+        } catch (error) {
+          throw new Error(userFacingError(error, 'Broadcast failed.', root))
+        }
         if (!response.ok) throw new Error(`Broadcast failed (${response.status}).`)
         const body = (await response.json()) as unknown
         if (typeof body === 'string') return body
@@ -200,17 +209,16 @@ function DrawerHost({
   }, [])
 
   useEffect(() => {
-    const onMessage = (event: MessageEvent) => {
+    inbox.bind((event) => {
       void controller.onParentMessage(event)
-    }
-    window.addEventListener('message', onMessage)
+    })
     postToParent(config.frameAncestors, { channel: PROVIDER_CHANNEL, ready: true })
     return () => {
-      window.removeEventListener('message', onMessage)
+      inbox.bind(null)
       controller.close()
       postToParent(config.frameAncestors, { channel: PROVIDER_CHANNEL, ready: false })
     }
-  }, [controller, config.frameAncestors])
+  }, [controller, config.frameAncestors, inbox])
 
   return (
     <div className="p-4 mx-auto max-w-lg min-h-screen dark:bg-gray-800">
@@ -275,6 +283,21 @@ export function DrawerApp({
   onUnlocked: (session: Session) => void
   onLock: () => void
 }) {
+  const inboxRef = useRef<ParentInbox | null>(null)
+  if (inboxRef.current === null) inboxRef.current = createParentInbox()
+  const inbox = inboxRef.current
+
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      if (event.source !== window.parent) return
+      const data = event.data as { channel?: string } | null
+      if (!data || data.channel !== PROVIDER_CHANNEL) return
+      inbox.push(event)
+    }
+    window.addEventListener('message', onMessage)
+    return () => window.removeEventListener('message', onMessage)
+  }, [inbox])
+
   useEffect(() => {
     let live = true
     void keystore.read().then((record) => {
@@ -293,5 +316,5 @@ export function DrawerApp({
   if (!session) {
     return <Gate config={config} keystore={keystore} locked={locked} onUnlocked={onUnlocked} />
   }
-  return <DrawerHost config={config} session={session} onLock={onLock} />
+  return <DrawerHost config={config} session={session} onLock={onLock} inbox={inbox} />
 }
