@@ -7,9 +7,7 @@
   </p>
 </div>
 
-This package hosts the sandbox where untrusted code runs. That code is what you paste in the explorer Playground, and the `render()` method of an app object. An app object is an on-chain object whose class has a `render()` method. The sandbox is a separate origin from the wallet and the explorer, so that code cannot read either of them.
-
-An origin is the scheme, host, and port of a page. The local sandbox origin is `http://127.0.0.1:1040`. The server does not run the code. The browser frame does.
+This package hosts the sandbox, a separate page where code written by app developers runs, so that code cannot read the wallet or the explorer. A smart object is an on-chain instance of a class. An app object is a smart object whose class has a `render()` method that draws its own view. That `render()` method, and the code you paste into the explorer Playground, both run in this sandbox. The browser runs the code. This server only sends the page. The local address is `http://127.0.0.1:1040`.
 
 ## Prerequisites
 
@@ -39,42 +37,31 @@ cd packages/user-content
 
 ## Usage
 
-From this directory:
+From `packages/user-content`:
 
-```sh
-npm start
-```
+1. `npm start`
+2. `curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:1040/sandbox.html`
 
-The log line `user-content http://127.0.0.1:1040 listening on 1040` means it is up. Leave that terminal open.
-
-There is no page at http://127.0.0.1:1040/. That URL answers with: `This host serves /sandbox.html for embedders. There is no page at /`. The explorer loads http://127.0.0.1:1040/sandbox.html in a frame.
-
-```sh
-curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:1040/sandbox.html
-```
-
-That prints `200`.
-
-Point the explorer's `USER_CONTENT_ORIGIN` at this origin. The local value is `http://127.0.0.1:1040`. The first-time walkthrough is in the [explorer README](../explorer/README.md#try-it-locally).
+The first command logs `user-content http://127.0.0.1:1040 listening on 1040`. Leave that terminal open. The second prints `200`. The explorer loads `http://127.0.0.1:1040/sandbox.html`. Opening `http://127.0.0.1:1040/` answers that this host serves `/sandbox.html` and has no page at `/`. Set the explorer's `USER_CONTENT_ORIGIN` to `http://127.0.0.1:1040`. The first-time walkthrough is in the [explorer README](../explorer/README.md#try-it-locally).
 
 ## Configuration
 
-`npm start` does not read a `.env` file. The defaults are in `.env.example`. Export a variable to override it.
+`npm start` runs `node serve.mjs`, which reads these variables from the environment. An unset variable uses the default.
 
 | Key | Role |
 | --- | --- |
-| `PORT` | Port. Default `1040`. |
-| `USER_CONTENT_ORIGIN` | Origin this host publishes. Default `http://127.0.0.1:1040`. |
-| `EMBEDDER_ORIGINS` | Optional. Space-separated origins allowed to frame this host. Leave the wallet origin out. |
-| `WALLET_ORIGIN` | Optional. When set, the sandbox page refuses a frame whose referrer is this origin. |
+| `PORT` | Listen port. `USER_CONTENT_PORT` is the same setting. Default `1040`. |
+| `USER_CONTENT_ORIGIN` | Origin this host publishes. Default `http://127.0.0.1:` plus the port. |
+| `EMBEDDER_ORIGINS` | Optional. Space-separated origins allowed to embed this host. Leave the wallet origin out. |
+| `WALLET_ORIGIN` | Optional. When set, the sandbox page refuses an embedder whose referrer is this origin. |
 
-When `EMBEDDER_ORIGINS` is unset, `frame-ancestors` is `*`. When it is set, the wallet origin is left out of that list.
+`frame-ancestors` is the list of sites allowed to put this page in an iframe. When `EMBEDDER_ORIGINS` is unset, that list is `*`. When it is set, the wallet origin is left out.
 
 ## Security and deployment
 
-The frame is served with `sandbox="allow-scripts"` by the embedder. Its content security policy allows `unsafe-eval` on this host only, because the frame runs user code with `new Function`. `connect-src` and `frame-src` are `'none'`, so the sandbox cannot call the node or frame the wallet. The files are in `public/`. The server only sends those files.
+The explorer embeds the sandbox in an iframe with `sandbox="allow-scripts"`. The content security policy allows `'unsafe-eval'` on this host, because the Playground and `render()` call `new Function` and Chrome blocks that without it, while `connect-src` and `frame-src` stay `'none'` so the sandbox cannot call the node or embed the wallet. The files are in `public/`.
 
-In a workspace checkout, DNS, TLS, and Compose are in the workspace's stack/README.md.
+How to publish this sandbox on a public hostname, including DNS, TLS, and Compose, is written in the private deployment repository.
 
 ## Documentation
 

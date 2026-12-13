@@ -7,11 +7,9 @@
   </p>
 </div>
 
-The wallet holds your key and asks you to confirm each payment or contract update. Other apps do not hold the key. They open the wallet drawer: this app's page at `/drawer`, shown in a frame. You type your password in that frame. The app then broadcasts the transaction you confirmed.
+The wallet holds the key that spends your coins and updates the smart objects you own, and other apps never see that key. A smart object is an on-chain instance of a class. An app shows this wallet's `/drawer` page in an iframe, you unlock it there, and you confirm the transaction on a confirmation card before the wallet signs it. Keep the wallet on its own origin. The sandbox that runs app code is a different origin, `http://127.0.0.1:1040` in local development.
 
 An origin is the scheme, host, and port of a page, for example `http://localhost:1033`. Open the wallet and the apps on `localhost`, not `127.0.0.1`. Browsers store those two names separately, so a drawer opened from `127.0.0.1` cannot find the wallet you created on `localhost`.
-
-Contract code does not run in the wallet. The explorer runs it in the user-content sandbox. Do not serve the wallet on that origin.
 
 ## Prerequisites
 
@@ -52,9 +50,9 @@ The log prints `http://localhost:1033/`. Open that address. Do not switch it to 
 
 Click **Create a wallet**. Write down the 12 words. Check **I have written down this phrase**. Enter a password of at least 8 characters, enter it again, and click **Save wallet**. The sidebar shows your address.
 
-You enter the password once on a page. Reloading or closing the tab locks the wallet. The next visit asks again. Each transaction still needs **Confirm** on the confirmation card.
+Click **Lock** in the sidebar when you are done. Lock drops the unlocked session from memory. That session is what holds the 12-word recovery phrase and can sign. The encrypted copy of the phrase stays in this browser's IndexedDB, together with the address and the public key. Reloading or closing the tab does the same, because the phrase lives only in that session. The next visit shows a password field. Enter the password and click **Unlock**. If you saved a passkey for this wallet and the browser can use it, the page also shows **Unlock with a passkey**.
 
-`.env.local.example` uses Litecoin regtest and `NODE_URL=http://127.0.0.1:1031`. `.env.remote.example` uses the public regtest node instead. `.env.example` is the production shape: Litecoin mainnet, with `https://wallet.bitcoincomputer.io` as the default origin a self-hoster replaces.
+When an app asks the wallet to sign, the drawer shows a confirmation card. The wallet signs only after you click **Confirm**, and the app broadcasts that signed transaction. If the request includes the expression to run, a hidden iframe at `/frame.html` calls `computer.encode` on that expression before the card appears. Encode runs the contract code and returns an effect: `res` is the value the expression returned, and `env` is the state of the objects the expression updated. The card shows that effect as JSON under the labels `effect.res` and `effect.env`, then each input (the amount in satoshis, a label, and `txid:vout`), each output (the amount and a label), the fee in satoshis, and **Confirm** and **Decline**. The revision ids in that preview belong to the unsigned transaction. The card does not call `computer.sync`, which reads an object only after its transaction is on the chain, and showing that confirmed state is planned. If the request has no expression, the card says that no state preview was attached and still shows the inputs, the outputs, and the fee. The wallet's own **Send** form calls `computer.send` with the unlocked key and does not show this card.
 
 To serve a production build on the same port:
 
@@ -65,7 +63,7 @@ npm run serve
 
 ### Fund the wallet
 
-Copy **Address** from this page after you unlock. From `packages/node`, with the node running:
+On regtest the sidebar shows **Fund**. That button calls `computer.faucet(1e8)`, which asks the node for 100,000,000 satoshis (1 LTC), and the balance on the page updates. If the button reports an error, copy **Address** and, from `packages/node` with the node running, run:
 
 ```sh
 npm run fund ltc <address>
@@ -89,17 +87,19 @@ See [Fund the wallet](../node/README.md#fund-the-wallet). The command mines one 
 
 The page also accepts `VITE_URL`, `VITE_CHAIN`, and `VITE_NETWORK` as aliases of `NODE_URL`, `CHAIN`, and `NETWORK`.
 
-`serve` reads `WALLET_ORIGIN`, `NODE_URL`, `USER_CONTENT_ORIGIN`, `FRAME_ANCESTORS`, `CHAIN`, `NETWORK`, `WALLET_PORT`, and `SDN_LIST_FILE` from the environment, and from `.env` when a key is not already set.
+`serve` reads `WALLET_ORIGIN`, `NODE_URL`, `USER_CONTENT_ORIGIN`, `FRAME_ANCESTORS`, `CHAIN`, `NETWORK`, `WALLET_PORT`, and `SDN_LIST_FILE` from the environment, and from `.env` when a key is not already set. `.env.local.example` is Litecoin regtest with `NODE_URL=http://127.0.0.1:1031`. `.env.remote.example` points that URL at `https://rltc.node.bitcoincomputer.io`. `.env.example` is Litecoin mainnet and sets `WALLET_ORIGIN` to `https://wallet.bitcoincomputer.io`.
 
 ## Security and deployment
 
-The seed stays in an encrypted IndexedDB vault on the wallet origin. Creating a wallet uses a password of at least 8 characters (scrypt and AES-GCM). When the browser supports WebAuthn PRF, the same seed can also be stored as a passkey copy. Unlock always offers the password, and offers the passkey when this device has one. The passkey relying party id is the wallet host.
+The recovery phrase is the secret the wallet uses to sign. scrypt turns the password into the encryption key, and it is slow on purpose so that guessing passwords takes a long time. AES-GCM uses that key to encrypt the phrase in IndexedDB, and decryption fails if those stored bytes have been changed, so the wallet can tell the record was tampered with.
 
-An app sets `WALLET_ORIGIN` to this origin and opens `/drawer` in an iframe. List that app's origin in `FRAME_ANCESTORS`, or the browser refuses the frame. The user unlocks with the password and confirms in the drawer.
+A passkey is a sign-in the browser or the device holds. When the browser supports it, you can store a second encrypted copy of the phrase that unlocks with the passkey instead of the password. The passkey's own secret is not written to IndexedDB. The relying party id is the hostname the passkey is registered for. This wallet uses the hostname of `WALLET_ORIGIN`, so a passkey for that host does not unlock a page on another host.
 
-The key page does not allow `unsafe-eval` and does not set `report-uri` or `report-to`. Its `frame-src` is the wallet origin, so the drawer can load `/frame.html`. `/frame.html` is a separate document. Its response header allows `unsafe-eval`, lists the wallet origin in `script-src` (a null origin does not match `'self'`), sets `frame-ancestors` to the wallet origin plus `FRAME_ANCESTORS`, and sets `sandbox allow-scripts`. It does not set `Cross-Origin-Opener-Policy`. The frame and the drawer both set `Cross-Origin-Embedder-Policy: require-corp`. `serve` sets `Cross-Origin-Opener-Policy` on the drawer only. Opening the frame URL directly cannot read the wallet's storage. Production (CloudFront) must send that same frame header, plus `Access-Control-Allow-Origin: *` and `Cross-Origin-Resource-Policy: cross-origin`. A meta tag cannot set `sandbox`.
+A content security policy is the set of rules the browser enforces for a page: which scripts it may run, which servers it may call, and which pages may embed it. The wallet page does not allow `unsafe-eval`. The hidden `/frame.html` iframe does, because that iframe builds the unsigned transaction, and its `script-src` names the wallet origin because a sandboxed document does not match `'self'`.
 
-This package has no Compose file. In a workspace checkout, build the static files with `npm run build:prod`, copy `stack/.env.example` to `stack/.env`, set the origins, and follow the workspace's stack/README.md.
+`frame-ancestors` is the rule that names the sites allowed to put this page in an iframe. Put each app's origin in `FRAME_ANCESTORS`, or the browser will not show the drawer. The `/frame.html` response adds the wallet origin to that list and sets `sandbox allow-scripts`. Opening `/frame.html` directly cannot read the wallet's IndexedDB.
+
+Build the static files with `npm run build:prod`, copy `.env.example` to `.env`, and this package's `docker-compose.yml` serves that build. Running the wallet together with the explorer, the DEX, and the sandbox is described in the private deployment repository.
 
 ## Documentation
 

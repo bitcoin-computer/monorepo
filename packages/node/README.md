@@ -8,19 +8,19 @@
   </p>
 </div>
 
-The Bitcoin Computer Node is the backend the wallet, the explorer, and the DEX call. It is a Bitcoin or Litecoin node plus a Postgres index. Start it and leave it running before the apps.
+The Bitcoin Computer node is the service the wallet, the explorer, and the DEX call. It runs a Bitcoin or Litecoin node, keeps an index of that chain in Postgres (a database), and serves an API on port 1031. Start it and leave it running before the apps.
 
 ## Features
 
-- Query for the balance, the UTXO set, and the list of transactions of an address
+- Ask for an address's balance, its unspent coins, and its transactions
 - Multiplatform Docker images (linux/amd64, linux/arm/v7, linux/arm64)
 - Allow and deny access to Bitcoin RPC endpoints using a regular expression
 - Filter IP addresses by country
-- Enforce allowlist and denylist
-- Optimized for development, you can run large test suites on regtest
-- Synchronizes in parallel
-- All functionality of a Bitcoin node (build, sign, and broadcast txs, rpc)
-- Easy to use and powerful [client side library](../lib/README.md).
+- Enforce an allowlist and a denylist
+- Run large test suites on regtest, a local chain you can mine on demand
+- Synchronize the index in parallel
+- The chain daemon builds, signs, and broadcasts transactions and answers RPC
+- The [client library](../lib/README.md) talks to this API
 
 ## Prerequisites
 
@@ -81,7 +81,7 @@ Have a look at the [docs](https://docs.bitcoincomputer.io/node/).
 
 ## OFAC SDN list
 
-On mainnet the node reads `/var/lib/bcn/sdn-list.json`. Compose mounts `./sdn` (or `SDN_LIST_DIR`) at `/var/lib/bcn`. Put `sdn-list.json` in that directory. Replacing the file updates the next broadcast. An image rebuild does not delete it. Regtest and testnet do not read it. Refresh steps are in `@bitcoin-computer/sdn-screen`.
+On mainnet the node reads `/var/lib/bcn/sdn-list.json`. Compose mounts `./sdn` (or `SDN_LIST_DIR`) at `/var/lib/bcn`. Put `sdn-list.json` in that directory. The file stays on the host, so replacing it updates the next broadcast and an image rebuild leaves it in place. Only mainnet reads that file. Refresh steps are in `@bitcoin-computer/sdn-screen`.
 
 ## Database
 
@@ -89,7 +89,7 @@ Postgres data lives in a Docker volume named `bcn-db-<chain>-<network>`. Litecoi
 
 `npm run clean` deletes those volumes for every chain and network, and it succeeds when none exist. It also stops the containers and removes the blockchain data. To drop one database, run `npm run down`, then `docker volume rm bcn-db-<chain>-<network>`.
 
-A `chain-setup/<chain>/<network>/db-data` directory from an older checkout is no longer used. After upgrading, the node indexes the chain once into the new volume. That directory can be deleted.
+After an upgrade, the index lives in the Docker volume. An old `chain-setup/<chain>/<network>/db-data` directory can be deleted. The node indexes the chain once into the new volume.
 
 ## Getting Help
 
