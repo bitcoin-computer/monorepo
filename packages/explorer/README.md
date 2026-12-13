@@ -8,11 +8,7 @@
   </p>
 </div>
 
-The explorer is the website where you look at a chain: its blocks, its transactions, and its smart objects. A smart object is an on-chain instance of a class. An app object is a smart object whose class has a `render()` method that draws its own view. You can open an object, read its state, and call its methods. The Playground is the quickest way to try creating one in the browser. A script or another app can also create one by calling `computer.new`, or by calling `computer.encode` with an expression such as `new Counter()` and then broadcasting that transaction.
-
-The wallet drawer is the wallet's own page, shown in an iframe on the explorer. You type the wallet password once for that page. After a reload or after you close the tab, the next visit asks again. When the explorer asks the wallet to sign, the drawer shows a confirmation card before it signs. The explorer does not receive the recovery phrase.
-
-An origin is the scheme, host, and port of a page, for example `http://localhost:1032`. Open the explorer and the wallet on `localhost`, not `127.0.0.1`. Browsers store those two names separately, so a drawer opened from `127.0.0.1` cannot find the wallet you created on `localhost`.
+The explorer is the website where you look at a chain: its blocks, its transactions, and its smart objects. A smart object is an on-chain instance of a class. An app object is a smart object whose class has a `render()` method that draws its own view. You can open an object, read its state, and call its methods. The Playground is the quickest way to create one in the browser.
 
 ## Demo
 
@@ -44,6 +40,10 @@ npm install
 ## Try it locally
 
 Leave each server running in its own terminal. The steps below use Litecoin regtest.
+
+An origin is the scheme, host, and port of a page, for example `http://localhost:1032`. Open the explorer and the wallet on `localhost`, not `127.0.0.1`. Browsers store those two names separately, so a drawer opened from `127.0.0.1` cannot find the wallet you created on `localhost`.
+
+The wallet drawer is the wallet's own page, shown in an iframe on the explorer. You type the wallet password once for that page. After a reload or after you close the tab, the next visit asks again. When the explorer asks the wallet to sign, the drawer shows a confirmation card before it signs. The explorer does not receive the recovery phrase.
 
 ### 1. Start the node
 
@@ -100,6 +100,10 @@ The drawer shows the confirmation card. Click **Confirm**. The page says **Objec
 ### 8. Call inc
 
 On the object page, under **Methods**, click `inc`, then click **Call method**. Confirm in the drawer. You are not asked for the password again. **State** then shows `n` as `1`.
+
+## Creating objects
+
+The Playground creates an object in the browser. A script or another app can also create one by calling `computer.new`, or by calling `computer.encode` with an expression such as `new Counter()` and then broadcasting that transaction.
 
 ## App objects
 

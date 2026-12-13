@@ -7,9 +7,7 @@
   </p>
 </div>
 
-The wallet holds the key that spends your coins and updates the smart objects you own, and other apps never see that key. A smart object is an on-chain instance of a class. An app shows this wallet's `/drawer` page in an iframe, you unlock it there, and you confirm the transaction on a confirmation card before the wallet signs it. Keep the wallet on its own origin. The sandbox that runs app code is a different origin, `http://127.0.0.1:1040` in local development.
-
-An origin is the scheme, host, and port of a page, for example `http://localhost:1033`. Open the wallet and the apps on `localhost`, not `127.0.0.1`. Browsers store those two names separately, so a drawer opened from `127.0.0.1` cannot find the wallet you created on `localhost`.
+The wallet holds the key that spends your coins and updates the objects you own. Apps never see that key. An app opens this wallet's `/drawer` page in an iframe. You unlock it once per page, and you confirm each transaction on a card that shows the resulting state of your objects (the effect from `computer.encode`), the coins in and out, and the fee, before anything is signed.
 
 ## Prerequisites
 
@@ -46,13 +44,13 @@ cp .env.local.example .env
 npm run start
 ```
 
-The log prints `http://localhost:1033/`. Open that address. Do not switch it to `127.0.0.1`.
+The log prints `http://localhost:1033/`. Open that address. Do not switch it to `127.0.0.1`. An origin is the scheme, host, and port of a page. Browsers store `localhost` and `127.0.0.1` separately, so a drawer opened from `127.0.0.1` cannot find the wallet you created on `localhost`.
 
 Click **Create a wallet**. Write down the 12 words. Check **I have written down this phrase**. Enter a password of at least 8 characters, enter it again, and click **Save wallet**. The sidebar shows your address.
 
 Click **Lock** in the sidebar when you are done. Lock drops the unlocked session from memory. That session is what holds the 12-word recovery phrase and can sign. The encrypted copy of the phrase stays in this browser's IndexedDB, together with the address and the public key. Reloading or closing the tab does the same, because the phrase lives only in that session. The next visit shows a password field. Enter the password and click **Unlock**. If you saved a passkey for this wallet and the browser can use it, the page also shows **Unlock with a passkey**.
 
-When an app asks the wallet to sign, the drawer shows a confirmation card. The wallet signs only after you click **Confirm**, and the app broadcasts that signed transaction. If the request includes the expression to run, a hidden iframe at `/frame.html` calls `computer.encode` on that expression before the card appears. Encode runs the contract code and returns an effect: `res` is the value the expression returned, and `env` is the state of the objects the expression updated. The card shows that effect as JSON under the labels `effect.res` and `effect.env`, then each input (the amount in satoshis, a label, and `txid:vout`), each output (the amount and a label), the fee in satoshis, and **Confirm** and **Decline**. The revision ids in that preview belong to the unsigned transaction. The card does not call `computer.sync`, which reads an object only after its transaction is on the chain, and showing that confirmed state is planned. If the request has no expression, the card says that no state preview was attached and still shows the inputs, the outputs, and the fee. The wallet's own **Send** form calls `computer.send` with the unlocked key and does not show this card.
+When an app asks the wallet to sign, the drawer shows a confirmation card. The card shows the resulting state of your objects (the effect from `computer.encode`), the coins going in and out, and the fee, before anything is signed. If the request includes the expression to run, a hidden iframe at `/frame.html` calls `computer.encode` on that expression before the card appears. `effect.res` is the value the expression returned, and `effect.env` is the state of the objects the expression updated. The card shows those as JSON, then each input (the amount in satoshis, a label, and `txid:vout`), each output (the amount and a label), the fee in satoshis, and **Confirm** and **Decline**. The wallet signs only after you click **Confirm**, and the app broadcasts that signed transaction. The revision ids in that preview belong to the unsigned transaction. If the request has no expression, the card says that no state preview was attached and still shows the inputs, the outputs, and the fee. The wallet's own **Send** form calls `computer.send` with the unlocked key and does not show this card.
 
 To serve a production build on the same port:
 
@@ -96,6 +94,8 @@ The recovery phrase is the secret the wallet uses to sign. scrypt turns the pass
 A passkey is a sign-in the browser or the device holds. When the browser supports it, you can store a second encrypted copy of the phrase that unlocks with the passkey instead of the password. The passkey's own secret is not written to IndexedDB. The relying party id is the hostname the passkey is registered for. This wallet uses the hostname of `WALLET_ORIGIN`, so a passkey for that host does not unlock a page on another host.
 
 A content security policy is the set of rules the browser enforces for a page: which scripts it may run, which servers it may call, and which pages may embed it. The wallet page does not allow `unsafe-eval`. The hidden `/frame.html` iframe does, because that iframe builds the unsigned transaction, and its `script-src` names the wallet origin because a sandboxed document does not match `'self'`.
+
+Keep the wallet on its own origin. The sandbox that runs app code is a different origin, `http://127.0.0.1:1040` in local development.
 
 `frame-ancestors` is the rule that names the sites allowed to put this page in an iframe. Put each app's origin in `FRAME_ANCESTORS`, or the browser will not show the drawer. The `/frame.html` response adds the wallet origin to that list and sets `sandbox allow-scripts`. Opening `/frame.html` directly cannot read the wallet's IndexedDB.
 

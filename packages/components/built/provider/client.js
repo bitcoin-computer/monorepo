@@ -84,13 +84,23 @@ export class WalletClient {
             waiting.reject(new Error(CLOSED));
         this.pending.clear();
     }
-    /** Send one unanswered request. A frame that is not listening yet keeps it pending. */
+    /**
+     * Send one unanswered request. A frame that is not listening yet keeps it pending.
+     * A closed window still has a contentWindow, and postMessage throws. That is the
+     * same case: the request stays pending for the next ready, or for cancel.
+     */
     post(id) {
         const item = this.pending.get(id);
         const target = this.iframe?.contentWindow;
         if (!item || !target)
             return;
-        target.postMessage({ channel: PROVIDER_CHANNEL, id, method: item.method, params: item.params }, this.walletOrigin);
+        try {
+            target.postMessage({ channel: PROVIDER_CHANNEL, id, method: item.method, params: item.params }, this.walletOrigin);
+        }
+        catch {
+            // The request stays in pending. Rejecting it here would be unhandled:
+            // the throw happens before request() can return the promise.
+        }
     }
     resend() {
         for (const id of this.pending.keys())
@@ -101,6 +111,11 @@ export class WalletClient {
         const target = this.iframe?.contentWindow;
         if (!target)
             return;
-        target.postMessage({ channel: PROVIDER_CHANNEL, id: crypto.randomUUID(), method: 'close' }, this.walletOrigin);
+        try {
+            target.postMessage({ channel: PROVIDER_CHANNEL, id: crypto.randomUUID(), method: 'close' }, this.walletOrigin);
+        }
+        catch {
+            // The frame is already gone, so there is no card to drop.
+        }
     }
 }

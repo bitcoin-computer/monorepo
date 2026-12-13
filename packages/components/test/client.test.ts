@@ -66,6 +66,41 @@ describe('WalletClient', () => {
     await expect(pending).resolves.toEqual({ address: 'yes' })
   })
 
+  it('keeps the request pending when the frame cannot take a message', async () => {
+    const client = new WalletClient({ walletOrigin: 'https://wallet.example' })
+    let open = false
+    const posted: { method?: string }[] = []
+    const source = {
+      postMessage(body: unknown) {
+        if (!open) throw new TypeError("Cannot read properties of null (reading '_origin')")
+        posted.push(body as { method?: string })
+      },
+    }
+    client.attach({ contentWindow: source } as unknown as HTMLIFrameElement)
+    const pending = client.request('getAddresses')
+    let state = 'pending'
+    void pending.then(
+      () => {
+        state = 'resolved'
+      },
+      () => {
+        state = 'rejected'
+      },
+    )
+    await Promise.resolve()
+    expect(state).toBe('pending')
+    expect(posted).toEqual([])
+    open = true
+    client.handleMessage({
+      origin: 'https://wallet.example',
+      source,
+      data: { channel: PROVIDER_CHANNEL, ready: true },
+    } as MessageEvent)
+    expect(posted.map((body) => body.method)).toEqual(['getAddresses'])
+    client.cancel()
+    await expect(pending).rejects.toThrow(CLOSED)
+  })
+
   it('rejects an open signPsbt when the drawer closes', async () => {
     const client = new WalletClient({ walletOrigin: 'https://wallet.example' })
     const { iframe } = frame()

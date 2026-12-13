@@ -7,7 +7,7 @@
   </p>
 </div>
 
-This package hosts the sandbox, a separate page where code written by app developers runs, so that code cannot read the wallet or the explorer. A smart object is an on-chain instance of a class. An app object is a smart object whose class has a `render()` method that draws its own view. That `render()` method, and the code you paste into the explorer Playground, both run in this sandbox. The browser runs the code. This server only sends the page. The local address is `http://127.0.0.1:1040`.
+This package hosts the sandbox, a separate page where code written by app developers runs, so that code cannot read the wallet or the explorer. A smart object is an on-chain instance of a class. An app object is a smart object whose class has a `render()` method that draws its own view. That `render()` method, and the code you paste into the explorer Playground, both run in this sandbox. The browser runs that code, and this server only sends the page. The local address is `http://127.0.0.1:1040`.
 
 ## Prerequisites
 
