@@ -16,6 +16,8 @@ describe('app config copies', () => {
       expect(scriptTs(ts)).toBe(scriptJs(js))
     }
     expect(JSON.stringify(fromTs({})).includes('bitcoincomputer.io')).toBe(false)
+    expect(fromTs({}).USER_CONTENT_ORIGIN).toBe('http://127.0.0.1:1040')
+    expect(fromJs({}).USER_CONTENT_ORIGIN).toBe('http://127.0.0.1:1040')
     expect(fromTs({ WALLET_ORIGIN: 'https://wallet.example/drawer' }).WALLET_ORIGIN).toBe(
       'https://wallet.example',
     )

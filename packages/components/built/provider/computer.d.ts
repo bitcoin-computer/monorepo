@@ -1,3 +1,4 @@
+import { Buffer } from 'buffer';
 import { Computer } from '@bitcoin-computer/lib';
 import type { AppConfig } from './app-config';
 /**
@@ -14,6 +15,16 @@ type DrawerSign = (params: {
 }) => Promise<{
     psbt: string;
 }>;
+/** The same bytes nakamotojs accepts before it will sign: the key, its hash, or the x-only key. */
+export declare function outputScriptPaysKey(outputScript: Buffer, publicKey: Buffer): boolean;
+/**
+ * Inputs wallet.sign would sign when no inputIndex is given: skip placeholders,
+ * and skip a previous output this key cannot spend. The others stay as they are.
+ */
+export declare function indexesWalletCanSpend(ins: {
+    hash: Uint8Array;
+    index: number;
+}[], publicKeyHex: string, outputScriptAt: (txid: string, vout: number) => Promise<Buffer>): Promise<number[]>;
 export declare function computerForSession(config: AppConfig, session: {
     connected: boolean;
     address?: string;

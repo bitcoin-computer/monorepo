@@ -1,4 +1,3 @@
-import { Buffer } from 'buffer'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   finalizePsbt,
@@ -16,13 +15,9 @@ import type { Keystore, Session } from '../keystore'
 import type { WalletConfig } from '../wallet-env'
 import { DrawerController } from '../provider/controller'
 import { describeTransaction } from '../provider/decode'
-import { loadPrevout, prevoutAt } from '../provider/prevout'
+import { loadPrevout, prevoutAt, prevoutsForInputs } from '../provider/prevout'
 import { signerFromMnemonic, signListedInputs } from '../provider/sign'
 import { FRAME_CHANNEL, type FrameResponse } from '../frame/protocol'
-
-function txidOf(hash: Buffer): string {
-  return Buffer.from(hash).reverse().toString('hex')
-}
 
 async function askFrame(
   frame: Window,
@@ -108,11 +103,7 @@ function DrawerHost({ config, session }: { config: WalletConfig; session: Sessio
         initPsbtEcc()
         const network = networks.getNetwork(config.chain, config.network)
         const parsed = Psbt.fromBase64(psbt, { network })
-        const prevouts = []
-        for (const input of parsed.txInputs) {
-          const tx = await loadPrevout(config, txidOf(input.hash))
-          prevouts.push(prevoutAt(tx, input.index))
-        }
+        const prevouts = await prevoutsForInputs(parsed.txInputs, (txid) => loadPrevout(config, txid))
         return describeTransaction(psbt, config.chain, config.network, prevouts)
       },
       verifyBuild: async (build, psbt) => {

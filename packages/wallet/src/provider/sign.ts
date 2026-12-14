@@ -3,7 +3,15 @@ import { BIP32Factory } from 'bip32'
 import * as bip39 from 'bip39'
 import { ECPairFactory } from 'ecpair'
 import * as ecc from '@bitcoin-computer/secp256k1'
-import { getPath, initEccLib, networks, payments, Psbt, type Network } from '@bitcoin-computer/nakamotojs'
+import {
+  getPath,
+  initEccLib,
+  networks,
+  payments,
+  Psbt,
+  Transaction,
+  type Network,
+} from '@bitcoin-computer/nakamotojs'
 
 const bip32 = BIP32Factory(ecc)
 const ECPair = ECPairFactory(ecc)
@@ -50,6 +58,25 @@ export function signerFromMnemonic(
   }
 }
 
+const SIGHASH_ALL = Transaction.SIGHASH_ALL
+/** Sale inputs. The library's other transactions use SIGHASH_ALL. */
+const SIGHASH_SINGLE_ANYONECANPAY = Transaction.SIGHASH_SINGLE | Transaction.SIGHASH_ANYONECANPAY
+
+/**
+ * SIGHASH_ALL, or the sale type. Anything else is refused before a signature is made.
+ */
+export function sighashToSign(type: number | undefined): number {
+  if (type === undefined || type === SIGHASH_ALL) return SIGHASH_ALL
+  if (type === SIGHASH_SINGLE_ANYONECANPAY) return SIGHASH_SINGLE_ANYONECANPAY
+  throw new Error('This wallet does not sign that signature type.')
+}
+
+/** Plain words for a signature that does not cover the whole transaction. */
+export function sighashNote(type: number | undefined, index: number): string | undefined {
+  if (type !== SIGHASH_SINGLE_ANYONECANPAY) return undefined
+  return `This signature covers only input ${index} and output ${index}. Other inputs and outputs can change.`
+}
+
 export function signListedInputs(options: {
   psbt: string
   indexes: number[]
@@ -62,13 +89,12 @@ export function signListedInputs(options: {
   for (const index of options.indexes) {
     const hex = options.previous[index]
     if (!hex) throw new Error(`Missing previous transaction for input ${index}.`)
+    const sighash = sighashToSign(psbt.data.inputs[index]?.sighashType)
     const input = psbt.data.inputs[index]
     if (!input?.nonWitnessUtxo) {
       psbt.updateInput(index, { nonWitnessUtxo: Buffer.from(hex, 'hex') })
     }
-    // nakamotojs rejects a PSBT sighash that is not in this list. Sale inputs are not SIGHASH_ALL.
-    const sighash = input?.sighashType
-    psbt.signInput(index, options.signer, sighash ? [sighash] : undefined)
+    psbt.signInput(index, options.signer, [sighash])
   }
   return psbt.toBase64()
 }
