@@ -1,0 +1,14 @@
+{
+  "name": "@bitcoin-computer/user-content",
+  "version": "0.28.0-beta.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "Static host for sandboxed playground and render() documents.",
+  "scripts": {
+    "lint": "node --check serve.mjs && node --check src/csp.mjs && node --check public/runner.js && node --check public/sandbox.js && node --check public/parent-probe.js",
+    "types": "tsc --noEmit",
+    "test": "node --test test/*.test.mjs",
+    "start": "node serve.mjs"
+  }
+}
