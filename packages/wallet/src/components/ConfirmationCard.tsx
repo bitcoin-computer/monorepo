@@ -1,12 +1,13 @@
 import { PreSignView, type EffectView } from '@bitcoin-computer/components'
 import type { TxView } from '../provider/decode'
+import { sighashNote } from '../provider/sign'
 
 function Rows({
   title,
   rows,
 }: {
   title: string
-  rows: { value: number; label: string; extra?: string }[]
+  rows: { value: number | null; label: string; extra?: string }[]
 }) {
   return (
     <div className="mb-4">
@@ -14,9 +15,15 @@ function Rows({
       <ul className="text-sm space-y-2">
         {rows.map((row, index) => (
           <li key={`${title}-${index}`} className="break-all text-gray-800 dark:text-gray-100">
-            <span className="font-mono">{row.value} satoshis</span>
-            <span className="mx-2 text-gray-400">·</span>
-            <span>{row.label}</span>
+            {row.value === null ? (
+              <span>{row.label}</span>
+            ) : (
+              <>
+                <span className="font-mono">{row.value} satoshis</span>
+                <span className="mx-2 text-gray-400">·</span>
+                <span>{row.label}</span>
+              </>
+            )}
             {row.extra ? <span className="block text-xs text-gray-500">{row.extra}</span> : null}
           </li>
         ))}
@@ -38,6 +45,11 @@ export function ConfirmationCard({
   onDecline: () => void
   busy?: boolean
 }) {
+  const notes = view.inputs.flatMap((input, index) => {
+    if (input.placeholder) return []
+    const note = sighashNote(input.sighashType, index)
+    return note ? [note] : []
+  })
   return (
     <section data-testid="confirmation-card" className="space-y-4" aria-label="Confirm transaction">
       {effect ? (
@@ -47,18 +59,26 @@ export function ConfirmationCard({
           No state preview was attached. The inputs and outputs below are what you sign.
         </p>
       )}
+      {view.partial ? <p className="text-sm dark:text-white">This transaction is partial.</p> : null}
       <Rows
         title="Inputs"
         rows={view.inputs.map((input) => ({
-          value: input.value,
+          value: input.placeholder ? null : input.value,
           label: input.label,
-          extra: `${input.txid}:${input.vout}`,
+          extra: input.placeholder ? 'Not signed by this wallet' : `${input.txid}:${input.vout}`,
         }))}
       />
+      {notes.map((note) => (
+        <p key={note} className="text-sm dark:text-white">
+          {note}
+        </p>
+      ))}
       <Rows title="Outputs" rows={view.outputs} />
-      <p className="text-sm dark:text-white">
-        Fee <span className="font-mono">{view.fee} satoshis</span>
-      </p>
+      {view.partial || view.fee === null ? null : (
+        <p className="text-sm dark:text-white">
+          Fee <span className="font-mono">{view.fee} satoshis</span>
+        </p>
+      )}
       <div className="flex gap-2">
         <button
           type="button"

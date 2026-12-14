@@ -22,7 +22,7 @@ export type PsbtCover = {
     }[];
 };
 /**
- * The PSBT must contain the unfunded encode, with the same version, locktime,
- * and sequences. Extra inputs and outputs are returned for the wallet to check.
+ * The PSBT's first inputs and outputs must be the unfunded encode, in order,
+ * with the same version, locktime, and sequences. Funding and change come after.
  */
 export declare function psbtCoversUnfunded(psbtBase64: string, txHex: string, network: Network): PsbtCover;

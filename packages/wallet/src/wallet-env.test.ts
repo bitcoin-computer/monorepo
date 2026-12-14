@@ -147,6 +147,28 @@ describe('wallet env', () => {
     expect(relyingPartyId('http://localhost:1033')).toBe('localhost')
   })
 
+  it('drops every localhost ancestor when user content is also localhost', () => {
+    const ancestors = 'http://localhost:1030 http://localhost:1032 http://localhost:1034'
+    const dropped = configFrom({
+      env: {
+        USER_CONTENT_ORIGIN: 'http://localhost:1036',
+        FRAME_ANCESTORS: ancestors,
+      },
+      pageOrigin: 'http://localhost:1033',
+      dev: false,
+    })
+    expect(dropped.frameAncestors).toBe("'none'")
+    const kept = configFrom({
+      env: {
+        USER_CONTENT_ORIGIN: 'http://127.0.0.1:1040',
+        FRAME_ANCESTORS: ancestors,
+      },
+      pageOrigin: 'http://localhost:1033',
+      dev: false,
+    })
+    expect(kept.frameAncestors).toBe(ancestors)
+  })
+
   it('never lets the user-content origin frame the wallet', () => {
     const config = configFrom({
       env: {

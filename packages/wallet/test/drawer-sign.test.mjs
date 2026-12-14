@@ -1,3 +1,8 @@
+// Not part of CI. Needs Chrome, a wallet production build (`npm run build:prod`
+// in packages/wallet, not the repo-root build), and a node at 127.0.0.1:1031.
+//
+//   node --experimental-strip-types --test test/drawer-sign.test.mjs
+
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:http'
@@ -5,7 +10,7 @@ import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { after, before, describe, it } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { networks, payments, Transaction } from '@bitcoin-computer/nakamotojs'
+import { networks } from '@bitcoin-computer/nakamotojs'
 import { txHexToPsbt } from '../../components/src/provider/psbt.ts'
 import { signerFromMnemonic } from '../src/provider/sign.ts'
 
@@ -31,6 +36,8 @@ describe('drawer signPsbt', () => {
   let parent
   let psbt = ''
   let address = ''
+  let build = null
+  let signInputs = [0]
 
   before(async () => {
     let puppeteer
@@ -48,22 +55,36 @@ describe('drawer signPsbt', () => {
     } catch {
       return
     }
-    const { Computer } = await import('@bitcoin-computer/lib')
+    const { Computer, Contract } = await import('@bitcoin-computer/lib')
     const signer = signerFromMnemonic(PHRASE, 'LTC', 'regtest')
     address = signer.address
     const network = networks.getNetwork('LTC', 'regtest')
-    const payment = payments.p2pkh({ pubkey: signer.publicKey, network })
-    const computer = new Computer({ chain: 'LTC', network: 'regtest', url: nodeUrl })
-    const utxo = await computer.faucet(100000, address)
-    const body = await fetch(`${nodeUrl}/v1/LTC/regtest/tx/${utxo.txId}/json`)
-    if (!body.ok) throw new Error(`Could not read faucet transaction (${body.status}).`)
-    const json = await body.json()
-    if (!json.txHex) throw new Error('The node did not return the faucet transaction.')
-    const prev = Transaction.fromHex(json.txHex)
-    const spend = new Transaction()
-    spend.addInput(prev.getHash(), utxo.vout)
-    spend.addOutput(payment.output, BigInt(utxo.satoshis) - 1000n)
-    psbt = txHexToPsbt(spend.toHex(), network)
+    const publicKey = signer.publicKey.toString('hex')
+    class Box extends Contract {
+      constructor() {
+        super({ n: 1 })
+      }
+    }
+    const exp = `${Box} new Box()`
+    const computer = new Computer({
+      address,
+      publicKey,
+      chain: 'LTC',
+      network: 'regtest',
+      url: nodeUrl,
+    })
+    await computer.faucet(100000, address)
+    const { tx } = await computer.encode({ exp, fund: true, sign: false })
+    if (!tx) throw new Error('Encode did not return a transaction.')
+    psbt = txHexToPsbt(tx.toHex(), network)
+    signInputs = []
+    for (let index = 0; index < tx.ins.length; index += 1) {
+      const hash = Buffer.from(tx.ins[index].hash)
+      if (hash.length === 32 && hash.every((byte) => byte === 0)) continue
+      signInputs.push(index)
+    }
+    if (signInputs.length === 0) throw new Error('The encoded transaction has no input to sign.')
+    build = { exp, fund: true, address, publicKey, chain: 'LTC', network: 'regtest', url: nodeUrl }
 
     child = spawn(
       process.execPath,
@@ -100,6 +121,8 @@ describe('drawer signPsbt', () => {
       const wallet = ${JSON.stringify(walletOrigin)}
       const psbt = ${JSON.stringify(psbt)}
       const address = ${JSON.stringify(address)}
+      const build = ${JSON.stringify(build)}
+      const signInputs = ${JSON.stringify(signInputs)}
       const iframe = document.createElement('iframe')
       iframe.title = 'Wallet'
       iframe.src = wallet + '/drawer'
@@ -114,7 +137,7 @@ describe('drawer signPsbt', () => {
               channel: 'bc-wallet-provider',
               id: 'sign-1',
               method: 'signPsbt',
-              params: { psbt, signInputs: { [address]: [0] }, broadcast: false },
+              params: { psbt, signInputs: { [address]: signInputs }, broadcast: false, build },
             }, wallet)
             return
           }
@@ -170,6 +193,8 @@ describe('drawer signPsbt', () => {
     const builder = await waitForFrame(page, '/frame.html')
     assert.equal(builder.url().includes('/frame.html'), true)
     await drawer.waitForSelector('[data-testid=confirmation-card]')
+    const effectText = await drawer.$eval('[data-testid=pre-sign-effect]', (el) => el.textContent || '')
+    assert.match(effectText, /Effect from the transaction builder/)
     const confirm = await drawer.waitForSelector('button')
     const clicked = await drawer.evaluate(() => {
       const button = [...document.querySelectorAll('button')].find((el) => el.textContent === 'Confirm')

@@ -24,11 +24,28 @@ export type Prevout = {
   address?: string
 }
 
+export type TxInputView = {
+  txid: string
+  vout: number
+  value: number
+  label: string
+  /** All-zero outpoint. The payment mock is filled in later and this wallet does not sign it. */
+  placeholder?: boolean
+  sighashType?: number
+}
+
 export type TxView = {
-  inputs: { txid: string; vout: number; value: number; label: string }[]
+  inputs: TxInputView[]
   outputs: { value: number; label: string }[]
-  fee: number
+  fee: number | null
+  /** A placeholder input is still empty, so the fee is not final. */
+  partial?: boolean
   previous: Record<number, string>
+}
+
+/** Payment mocks spend the all-zero txid. There is no previous transaction to load. */
+export function isPlaceholderHash(hash: Uint8Array): boolean {
+  return hash.length === 32 && hash.every((byte) => byte === 0)
 }
 
 export function isBareMultisig(scriptHex: string): boolean {
@@ -60,7 +77,7 @@ export function describeTransaction(
   psbtBase64: string,
   chain: string,
   networkName: string,
-  prevouts: Prevout[],
+  prevouts: (Prevout | null)[],
 ): TxView {
   init()
   const network = networks.getNetwork(chain, networkName)
@@ -69,23 +86,39 @@ export function describeTransaction(
     throw new Error('Missing a previous output.')
   }
   const inputs = psbt.txInputs.map((input, index) => {
+    const txid = txidOf(input.hash)
+    const sighashType = psbt.data.inputs[index]?.sighashType
+    if (isPlaceholderHash(input.hash)) {
+      return {
+        txid,
+        vout: input.index,
+        value: 0,
+        label: 'Filled in later',
+        placeholder: true,
+        sighashType,
+      }
+    }
     const prev = prevouts[index]
+    if (!prev) throw new Error('Missing a previous output.')
     return {
-      txid: txidOf(input.hash),
+      txid,
       vout: input.index,
       value: prev.value,
       label: outputLabel(prev.script, network, prev.address),
+      sighashType,
     }
   })
   const outputs = psbt.txOutputs.map((output) => ({
     value: Number(output.value),
     label: outputLabel(output.script.toString('hex'), network, output.address),
   }))
-  const paid = inputs.reduce((sum, input) => sum + input.value, 0)
-  const spent = outputs.reduce((sum, output) => sum + output.value, 0)
+  const partial = inputs.some((input) => input.placeholder)
   const previous: Record<number, string> = {}
   prevouts.forEach((prev, index) => {
-    previous[index] = prev.txHex
+    if (prev) previous[index] = prev.txHex
   })
+  if (partial) return { inputs, outputs, fee: null, partial: true, previous }
+  const paid = inputs.reduce((sum, input) => sum + input.value, 0)
+  const spent = outputs.reduce((sum, output) => sum + output.value, 0)
   return { inputs, outputs, fee: paid - spent, previous }
 }

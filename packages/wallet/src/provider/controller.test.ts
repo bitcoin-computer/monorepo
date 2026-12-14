@@ -1,4 +1,5 @@
 import { CLOSED, DECLINED, PROVIDER_CHANNEL } from '@bitcoin-computer/components'
+import { Transaction } from '@bitcoin-computer/nakamotojs'
 import { DrawerController } from './controller'
 import type { TxView } from './decode'
 
@@ -194,6 +195,65 @@ describe('drawer controller', () => {
         { channel: PROVIDER_CHANNEL, id: '1', error: { message: DECLINED } },
       ])
     })
+  })
+
+  it('refuses SIGHASH_NONE before the card', async () => {
+    const replies: { error?: { message: string } }[] = []
+    const signs: unknown[] = []
+    const controller = new DrawerController({
+      frameAncestors: 'https://dex.example',
+      address: 'addr',
+      publicKey: '02',
+      parent,
+      reply: (_origin, body) => replies.push(body as { error?: { message: string } }),
+      describe: async () => ({
+        ...view,
+        inputs: [{ ...view.inputs[0], sighashType: Transaction.SIGHASH_NONE }],
+      }),
+      sign: async (psbt) => {
+        signs.push(psbt)
+        return 'signed-psbt'
+      },
+    })
+    await controller.onParentMessage(message('https://dex.example', signRequest))
+    expect(controller.card).toBeNull()
+    expect(signs).toEqual([])
+    expect(replies[0]?.error?.message).toBe('This wallet does not sign that signature type.')
+  })
+
+  it('does not sign a placeholder input', async () => {
+    const signedIndexes: number[][] = []
+    const controller = new DrawerController({
+      frameAncestors: 'https://dex.example',
+      address: 'addr',
+      publicKey: '02',
+      parent,
+      reply: () => {},
+      describe: async () => ({
+        inputs: [
+          { txid: '0'.repeat(64), vout: 0, value: 0, label: 'Filled in later', placeholder: true },
+          { txid: 'bb', vout: 1, value: 500, label: 'mine' },
+        ],
+        outputs: view.outputs,
+        fee: null,
+        partial: true,
+        previous: { 1: 'abcd' },
+      }),
+      sign: async (_psbt, indexes) => {
+        signedIndexes.push(indexes)
+        return 'signed-psbt'
+      },
+    })
+    await controller.onParentMessage(
+      message('https://dex.example', {
+        ...signRequest,
+        params: { psbt: 'cHNidA==', signInputs: { addr: [0, 1] } },
+      }),
+    )
+    expect(controller.card?.partial).toBe(true)
+    expect(controller.card?.inputs[0]?.label).toBe('Filled in later')
+    await controller.confirm()
+    expect(signedIndexes).toEqual([[1]])
   })
 
   it('closing the drawer does not sign', async () => {
