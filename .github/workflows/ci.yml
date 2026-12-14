@@ -56,8 +56,11 @@ jobs:
             (cd "packages/$app" && npx vitest run)
           done
 
-      - name: Install minisign
-        run: sudo DEBIAN_FRONTEND=noninteractive apt-get update && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y minisign
+      - name: Install minisign 2.0
+        run: |
+          curl -fsSL -o /tmp/minisign-2.0.0-linux.tar.gz https://github.com/jedisct1/minisign/releases/download/2.0.0/minisign-2.0.0-linux.tar.gz
+          sudo tar -C /usr/local/bin --strip-components=2 -xzf /tmp/minisign-2.0.0-linux.tar.gz minisign-linux/x86_64/minisign
+          test "$(minisign -v)" = "minisign 2.0.0"
 
       - name: Test release checksums
         run: node --test scripts/release-checksums.test.mjs

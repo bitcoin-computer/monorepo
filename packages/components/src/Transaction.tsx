@@ -33,7 +33,9 @@ function MaybeLink({
   children: ReactNode
 }) {
   const linked = useContext(ObjectLinks)
-  const plain = !linked && (to.startsWith('/objects/') || to.startsWith('/modules'))
+  const plain =
+    !linked &&
+    (to.startsWith('/objects/') || to.startsWith('/modules') || to.startsWith('/block'))
   if (plain) {
     return (
       <span className={className} title={title}>
@@ -569,12 +571,12 @@ function TxSummary({ rpcTxnData, txn }: { rpcTxnData: any; txn: string }) {
           Block
         </p>
         {blockHash ? (
-          <Link
+          <MaybeLink
             to={`/block/${blockHash}`}
             className="text-sm font-medium text-blue-600 dark:text-blue-400 hover:underline"
           >
             {blockHeight != null ? `#${blockHeight}` : truncateMiddle(blockHash, 8, 6)}
-          </Link>
+          </MaybeLink>
         ) : (
           <p className="text-sm text-gray-500 dark:text-gray-400">—</p>
         )}

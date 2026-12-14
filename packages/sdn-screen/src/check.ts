@@ -136,14 +136,14 @@ export function listedScripts(list: SdnList, chain: string): Set<string> {
     scriptSets.set(list, byAsset)
   }
   const cached = byAsset.get(asset)
-  if (cached) return cached
+  if (cached) return new Set(cached)
   const set = new Set<string>()
   for (const address of list.chains[asset] ?? []) {
-    const script = outputScript(address, asset)
+    const script = outputScript(address.trim(), asset)
     if (script) set.add(script.toString('hex'))
   }
   byAsset.set(asset, set)
-  return set
+  return new Set(set)
 }
 
 export function assertUsable(list: SdnList, now: number, maxAgeMs: number): void {

@@ -89,6 +89,19 @@ describe('wallet env', () => {
     expect(bare).not.toContain('lists.example')
   })
 
+  it('refuses a CONNECT_SRC entry that contains a semicolon or comma', () => {
+    for (const entry of ['https://example.com;script-src', 'https://example.com,evil.com']) {
+      const config = configFrom({
+        env: { CONNECT_SRC: entry },
+        pageOrigin: 'http://localhost:1033',
+        dev: false,
+      })
+      expect(() => contentSecurityPolicy(config)).toThrow(
+        'CONNECT_SRC entry must not contain ";" or ",".',
+      )
+    }
+  })
+
   it('uses the wallet host as the relying party id', () => {
     expect(relyingPartyId('https://wallet.bitcoincomputer.io')).toBe('wallet.bitcoincomputer.io')
     expect(relyingPartyId('http://localhost:1033')).toBe('localhost')

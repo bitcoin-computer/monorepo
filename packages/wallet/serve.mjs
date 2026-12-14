@@ -1,7 +1,7 @@
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
-import { existsSync, readFileSync } from 'node:fs'
-import { extname, join, normalize, sep } from 'node:path'
+import { existsSync, readFileSync, statSync } from 'node:fs'
+import { extname, join, normalize, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   DEFAULT_PORT,
@@ -34,6 +34,7 @@ function loadEnvFile(file) {
 loadEnvFile(join(here, '.env'))
 
 const root = join(here, 'dist')
+const listFile = process.env.SDN_LIST_FILE || resolve(here, '../node/sdn/sdn-list.json')
 const port = Number(process.env.WALLET_PORT || process.env.VITE_PORT) || DEFAULT_PORT
 const config = configFrom({
   env: process.env,
@@ -72,10 +73,37 @@ const server = createServer(async (req, res) => {
   res.setHeader('Cross-Origin-Opener-Policy', 'same-origin')
   res.setHeader('X-Content-Type-Options', 'nosniff')
   const url = req.url || '/'
-  if (url.split('?')[0] === '/config.js') {
+  const pathOnly = url.split('?')[0]
+  if (pathOnly === '/config.js') {
     res.setHeader('Content-Type', 'application/javascript; charset=utf-8')
     res.setHeader('Cache-Control', 'no-store')
     res.end(script)
+    return
+  }
+  if (pathOnly === '/sdn-list.json' && (req.method === 'GET' || req.method === 'HEAD')) {
+    let ready = false
+    try {
+      ready = statSync(listFile).isFile()
+    } catch {
+      ready = false
+    }
+    if (!ready) {
+      res.statusCode = 404
+      res.end('Not found')
+      return
+    }
+    res.setHeader('Content-Type', 'application/json')
+    res.setHeader('Cache-Control', 'no-cache')
+    if (req.method === 'HEAD') {
+      res.end()
+      return
+    }
+    try {
+      res.end(await readFile(listFile))
+    } catch {
+      if (!res.headersSent) res.statusCode = 404
+      res.end('Not found')
+    }
     return
   }
   let full

@@ -76,6 +76,9 @@ function connectOrigins(value: string | undefined): string[] {
   if (!value) return []
   const origins: string[] = []
   for (const part of value.split(/\s+/)) {
+    if (part.includes(';') || part.includes(',')) {
+      throw new Error('CONNECT_SRC entry must not contain ";" or ",".')
+    }
     const origin = originOf(part)
     if (origin && origin !== 'null') origins.push(origin)
   }

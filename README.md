@@ -199,7 +199,8 @@ Each release attaches `minisign.pub` and, for each app,
 The checksum file and its signature name that app and release version.
 `minisign.pub` at the repository root is the verification key. The committed
 file is a placeholder until it is replaced with the real public key.
-`build:prod` does not write these files. After the production build, run
+The repository root has no `build:prod` script. These files are not part of a build.
+After each app's production build, run
 `MINISIGN_SECRET_KEY=/secure/bc-release.key npm run release:checksums` by hand.
 Verifiers run `minisign -Vm <app>-<version>-SHA256SUMS -p minisign.pub -x <app>-<version>-SHA256SUMS.minisig`
 and `shasum -a 256 -c <app>-<version>-SHA256SUMS`. The signature alone does

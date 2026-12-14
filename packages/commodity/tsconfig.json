@@ -1,6 +1,9 @@
 {
   "compilerOptions": {
-    "target": "ES2022",
+    // ES2022 emits these static initializers as in-class static blocks, which
+    // Class.toString() deploys. ES2021 with useDefineForClassFields false
+    // emits them after the class, so the names do not ship.
+    "target": "ES2021",
     "module": "esnext",
     "types": ["mocha"],
     "resolveJsonModule": true,

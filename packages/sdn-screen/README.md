@@ -82,7 +82,7 @@ That path is outside `dist`. Replacing the file is the update. No package rebuil
 
 Compose mounts `packages/node/sdn` (or `SDN_LIST_DIR`) at `/var/lib/bcn` and sets `SDN_LIST_PATH=/var/lib/bcn/sdn-list.json` on the `bcn` service. The node reads that file on each mainnet broadcast. `collect.ts` on the host needs the same file: `SDN_LIST_PATH=/opt/bitcoin-computer/monorepo/packages/node/sdn/sdn-list.json`.
 
-The wallet dev server and `vite preview` serve that same file at `/sdn-list.json`. They do not copy it into `wallet/dist`. A static host should alias `/sdn-list.json` to `packages/node/sdn/sdn-list.json` instead of putting the file in `dist`. Set `SDN_LIST_FILE` when the file lives somewhere else.
+The wallet dev server, `vite preview`, and `serve` (the production server, including Compose) serve that same file at `/sdn-list.json`. They do not copy it into `wallet/dist`. Set `SDN_LIST_FILE` when the file lives somewhere else. `VITE_SDN_LIST_URL` can point the built wallet at a list on another origin. That origin has to be in the wallet's `CONNECT_SRC`, or the content security policy blocks the fetch.
 
 A list older than 48 hours, dated in the future, empty, or marked failed, stops mainnet broadcasts and fee collection. Regtest and testnet do not read it.
 

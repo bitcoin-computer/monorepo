@@ -119,15 +119,15 @@ export function listedScripts(list, chain) {
     }
     const cached = byAsset.get(asset);
     if (cached)
-        return cached;
+        return new Set(cached);
     const set = new Set();
     for (const address of list.chains[asset] ?? []) {
-        const script = outputScript(address, asset);
+        const script = outputScript(address.trim(), asset);
         if (script)
             set.add(script.toString('hex'));
     }
     byAsset.set(asset, set);
-    return set;
+    return new Set(set);
 }
 export function assertUsable(list, now, maxAgeMs) {
     if (!list.ok) {

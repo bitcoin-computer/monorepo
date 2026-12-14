@@ -36,7 +36,7 @@ A configuration object with the properties listed below. All properties are opti
 | path | BIP32 path | `m/44'/1'/0'` |
 | passphrase | BIP32 passphrase | `''` |
 | addressType | Address type. When `address` is set and this is omitted, `p2pkh`, `p2wpkh`, or `p2tr` is read from the address. Without a public key, a value that does not match the address throws. | `p2pkh` |
-| address | Watch-only payment address. No mnemonic is stored or generated, and change is paid here. A mnemonic together with `address` throws. P2SH and P2WSH are refused. | omitted |
+| address | Watch-only payment address. No mnemonic is stored or generated, and change is paid here. A mnemonic, path, or passphrase together with `address` throws. P2SH, P2WSH, and any other witness version are refused. | omitted |
 | publicKey | Compressed public key hex. Only with `address`, and it must match that address. It is the owner when a new object does not set `_owners`. Without it, a new object must set `_owners` or it fails with `This computer has no public key`. | omitted |
 | url | Url of a Bitcoin Computer Node | `https://rltc.node.bitcoincomputer.io` |
 | satPerByte | Fee in satoshi per byte | `2` |
