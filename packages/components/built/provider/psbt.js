@@ -63,8 +63,8 @@ function txidOf(hash) {
     return Buffer.from(hash).reverse().toString('hex');
 }
 /**
- * The PSBT must contain the unfunded encode, with the same version, locktime,
- * and sequences. Extra inputs and outputs are returned for the wallet to check.
+ * The PSBT's first inputs and outputs must be the unfunded encode, in order,
+ * with the same version, locktime, and sequences. Funding and change come after.
  */
 export function psbtCoversUnfunded(psbtBase64, txHex, network) {
     try {
@@ -73,34 +73,32 @@ export function psbtCoversUnfunded(psbtBase64, txHex, network) {
         const tx = Transaction.fromHex(txHex);
         if (psbt.version !== tx.version || psbt.locktime !== tx.locktime)
             return { ok: false };
-        const usedInputs = new Set();
-        for (const input of tx.ins) {
-            const match = psbt.txInputs.findIndex((candidate, index) => !usedInputs.has(index) &&
-                candidate.index === input.index &&
-                Buffer.from(candidate.hash).equals(Buffer.from(input.hash)) &&
-                sequenceOf(candidate.sequence) === sequenceOf(input.sequence));
-            if (match < 0)
+        if (psbt.txInputs.length < tx.ins.length || psbt.txOutputs.length < tx.outs.length)
+            return { ok: false };
+        for (let i = 0; i < tx.ins.length; i += 1) {
+            const candidate = psbt.txInputs[i];
+            const input = tx.ins[i];
+            if (candidate.index !== input.index ||
+                !Buffer.from(candidate.hash).equals(Buffer.from(input.hash)) ||
+                sequenceOf(candidate.sequence) !== sequenceOf(input.sequence)) {
                 return { ok: false };
-            usedInputs.add(match);
+            }
         }
-        const extraInputs = psbt.txInputs.flatMap((input, index) => usedInputs.has(index) ? [] : [{ txid: txidOf(input.hash), vout: input.index }]);
-        const outputs = psbt.txOutputs.map((output) => ({
-            script: output.script,
-            value: BigInt(output.value),
-            used: false,
-        }));
-        for (const output of tx.outs) {
-            const match = outputs.findIndex((candidate) => !candidate.used &&
-                candidate.script.equals(output.script) &&
-                candidate.value === BigInt(output.value));
-            if (match < 0)
+        for (let i = 0; i < tx.outs.length; i += 1) {
+            const output = psbt.txOutputs[i];
+            const expected = tx.outs[i];
+            if (!output.script.equals(expected.script))
                 return { ok: false };
-            outputs[match].used = true;
+            if (BigInt(output.value) !== BigInt(expected.value))
+                return { ok: false };
         }
         return {
             ok: true,
-            extraInputs,
-            extraOutputs: outputs.filter((output) => !output.used).map((output) => ({ script: output.script })),
+            extraInputs: psbt.txInputs.slice(tx.ins.length).map((input) => ({
+                txid: txidOf(input.hash),
+                vout: input.index,
+            })),
+            extraOutputs: psbt.txOutputs.slice(tx.outs.length).map((output) => ({ script: output.script })),
         };
     }
     catch {

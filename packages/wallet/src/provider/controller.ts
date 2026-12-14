@@ -10,6 +10,7 @@ import {
   type ProviderResponse,
 } from '@bitcoin-computer/components'
 import type { TxView } from './decode'
+import { sighashToSign } from './sign'
 
 export type CardModel = TxView & { effect?: EffectView }
 
@@ -107,7 +108,10 @@ export class DrawerController {
       }
       const described = await this.options.describe(params.psbt)
       if (this.pending?.id !== request.id) return
-      this.pending = { ...this.pending, previous: described.previous }
+      const signing = indexes.filter((index) => described.inputs[index]?.placeholder !== true)
+      if (signing.length === 0) throw new Error('No inputs for this address.')
+      for (const index of signing) sighashToSign(described.inputs[index]?.sighashType)
+      this.pending = { ...this.pending, indexes: signing, previous: described.previous }
       this.card = { ...described, effect }
       this.options.onChange?.()
     } catch (error) {

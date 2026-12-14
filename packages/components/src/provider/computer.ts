@@ -1,6 +1,6 @@
 import { Buffer } from 'buffer'
 import { Computer } from '@bitcoin-computer/lib'
-import { networks, payments, Psbt } from '@bitcoin-computer/nakamotojs'
+import { crypto, networks, payments, Psbt, script, Transaction } from '@bitcoin-computer/nakamotojs'
 import type { AppConfig } from './app-config'
 import { initPsbtEcc, txHexToPsbt } from './psbt'
 
@@ -38,8 +38,45 @@ type DrawerSign = (params: {
 }) => Promise<{ psbt: string }>
 
 type SignableTx = {
-  ins: { hash: Uint8Array; script: Uint8Array }[]
+  ins: { hash: Uint8Array; index: number; script: Uint8Array }[]
   toHex(): string
+}
+
+function isPlaceholderHash(hash: Uint8Array): boolean {
+  return hash.length === 32 && hash.every((byte) => byte === 0)
+}
+
+/** The same bytes nakamotojs accepts before it will sign: the key, its hash, or the x-only key. */
+export function outputScriptPaysKey(outputScript: Buffer, publicKey: Buffer): boolean {
+  const hash = Buffer.from(crypto.hash160(publicKey))
+  const xOnly = publicKey.subarray(1, 33)
+  const decompiled = script.decompile(outputScript)
+  if (!decompiled) return false
+  return decompiled.some((element) => {
+    if (typeof element === 'number') return false
+    return element.equals(publicKey) || element.equals(hash) || element.equals(xOnly)
+  })
+}
+
+/**
+ * Inputs wallet.sign would sign when no inputIndex is given: skip placeholders,
+ * and skip a previous output this key cannot spend. The others stay as they are.
+ */
+export async function indexesWalletCanSpend(
+  ins: { hash: Uint8Array; index: number }[],
+  publicKeyHex: string,
+  outputScriptAt: (txid: string, vout: number) => Promise<Buffer>,
+): Promise<number[]> {
+  const publicKey = Buffer.from(publicKeyHex, 'hex')
+  const indexes: number[] = []
+  for (let index = 0; index < ins.length; index += 1) {
+    const input = ins[index]
+    if (isPlaceholderHash(input.hash)) continue
+    const txid = Buffer.from(input.hash).reverse().toString('hex')
+    const outputScript = await outputScriptAt(txid, input.index)
+    if (outputScriptPaysKey(outputScript, publicKey)) indexes.push(index)
+  }
+  return indexes
 }
 
 /**
@@ -59,9 +96,14 @@ function installDrawerSigner(computer: Computer, config: AppConfig, signPsbt: Dr
     const indexes =
       typeof opts.inputIndex === 'number'
         ? [opts.inputIndex]
-        : transaction.ins
-            .map((_, index) => index)
-            .filter((index) => !transaction.ins[index].hash.every((byte) => byte === 0))
+        : await indexesWalletCanSpend(transaction.ins, computer.getPublicKey(), async (txid, vout) => {
+            const hex = (await computer.getRawTransaction(txid)).trim()
+            const prev = Transaction.fromHex(hex)
+            const output = prev.outs[vout]
+            if (!output) throw new Error(`Missing previous output ${txid}:${vout}.`)
+            return output.script
+          })
+    if (indexes.length === 0) return
     if (opts.sighashType !== undefined) {
       for (const index of indexes) base.updateInput(index, { sighashType: opts.sighashType })
     }

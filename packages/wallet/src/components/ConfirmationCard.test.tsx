@@ -38,4 +38,34 @@ describe('confirmation card', () => {
     expect(declined).toBe(true)
     expect(confirmed).toBe(false)
   })
+
+  it('says what a sale signature covers', () => {
+    const sale = {
+      ...view,
+      inputs: [{ ...view.inputs[0], sighashType: 0x83 }],
+    }
+    render(<ConfirmationCard view={sale} onConfirm={() => {}} onDecline={() => {}} />)
+    expect(screen.getByTestId('confirmation-card')).toHaveTextContent(
+      'This signature covers only input 0 and output 0. Other inputs and outputs can change.',
+    )
+  })
+
+  it('shows a placeholder input as filled in later on a partial transaction', () => {
+    const partial: TxView = {
+      inputs: [
+        view.inputs[0],
+        { txid: '0'.repeat(64), vout: 0, value: 0, label: 'Filled in later', placeholder: true },
+      ],
+      outputs: view.outputs,
+      fee: null,
+      partial: true,
+      previous: {},
+    }
+    render(<ConfirmationCard view={partial} onConfirm={() => {}} onDecline={() => {}} />)
+    const card = screen.getByTestId('confirmation-card')
+    expect(card).toHaveTextContent('This transaction is partial.')
+    expect(card).toHaveTextContent('Filled in later')
+    expect(card).toHaveTextContent('Not signed by this wallet')
+    expect(card).not.toHaveTextContent('Fee')
+  })
 })

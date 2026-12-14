@@ -1,6 +1,6 @@
 import { Buffer } from 'buffer';
 import { Computer } from '@bitcoin-computer/lib';
-import { networks, payments, Psbt } from '@bitcoin-computer/nakamotojs';
+import { crypto, networks, payments, Psbt, script, Transaction } from '@bitcoin-computer/nakamotojs';
 import { initPsbtEcc, txHexToPsbt } from './psbt';
 /**
  * A public key with no known secret. It exists so a watch-only Computer
@@ -26,6 +26,40 @@ export function watchOnlyComputer(config) {
         url: config.NODE_URL,
     });
 }
+function isPlaceholderHash(hash) {
+    return hash.length === 32 && hash.every((byte) => byte === 0);
+}
+/** The same bytes nakamotojs accepts before it will sign: the key, its hash, or the x-only key. */
+export function outputScriptPaysKey(outputScript, publicKey) {
+    const hash = Buffer.from(crypto.hash160(publicKey));
+    const xOnly = publicKey.subarray(1, 33);
+    const decompiled = script.decompile(outputScript);
+    if (!decompiled)
+        return false;
+    return decompiled.some((element) => {
+        if (typeof element === 'number')
+            return false;
+        return element.equals(publicKey) || element.equals(hash) || element.equals(xOnly);
+    });
+}
+/**
+ * Inputs wallet.sign would sign when no inputIndex is given: skip placeholders,
+ * and skip a previous output this key cannot spend. The others stay as they are.
+ */
+export async function indexesWalletCanSpend(ins, publicKeyHex, outputScriptAt) {
+    const publicKey = Buffer.from(publicKeyHex, 'hex');
+    const indexes = [];
+    for (let index = 0; index < ins.length; index += 1) {
+        const input = ins[index];
+        if (isPlaceholderHash(input.hash))
+            continue;
+        const txid = Buffer.from(input.hash).reverse().toString('hex');
+        const outputScript = await outputScriptAt(txid, input.index);
+        if (outputScriptPaysKey(outputScript, publicKey))
+            indexes.push(index);
+    }
+    return indexes;
+}
 /**
  * Library encode and Computer.sign both call wallet.sign. A watch-only computer
  * has no key, so the call opens the drawer and copies the signature back.
@@ -40,9 +74,16 @@ function installDrawerSigner(computer, config, signPsbt) {
         const base = Psbt.fromBase64(txHexToPsbt(transaction.toHex(), network), { network });
         const indexes = typeof opts.inputIndex === 'number'
             ? [opts.inputIndex]
-            : transaction.ins
-                .map((_, index) => index)
-                .filter((index) => !transaction.ins[index].hash.every((byte) => byte === 0));
+            : await indexesWalletCanSpend(transaction.ins, computer.getPublicKey(), async (txid, vout) => {
+                const hex = (await computer.getRawTransaction(txid)).trim();
+                const prev = Transaction.fromHex(hex);
+                const output = prev.outs[vout];
+                if (!output)
+                    throw new Error(`Missing previous output ${txid}:${vout}.`);
+                return output.script;
+            });
+        if (indexes.length === 0)
+            return;
         if (opts.sighashType !== undefined) {
             for (const index of indexes)
                 base.updateInput(index, { sighashType: opts.sighashType });
