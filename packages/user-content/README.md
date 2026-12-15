@@ -1,48 +1,25 @@
 <div align="center">
   <h1>Bitcoin Computer User Content</h1>
   <p>
-    The sandbox for untrusted code
+    The sandbox for app code
     <br />
-    <a href="http://bitcoincomputer.io/">website</a> &#183; <a href="http://docs.bitcoincomputer.io/">docs</a>
+    <a href="https://bitcoincomputer.io/">website</a> &#183; <a href="https://docs.bitcoincomputer.io/">docs</a>
   </p>
 </div>
 
-This package hosts the sandbox, a separate page where code written by app developers runs, so that code cannot read the wallet or the explorer. A smart object is an on-chain instance of a class. An app object is a smart object whose class has a `render()` method that draws its own view. That `render()` method, and the code you paste into the explorer Playground, both run in this sandbox. The browser runs that code, and this server only sends the page. The local address is `http://127.0.0.1:1040`.
+This package is the sandbox: a small web server that hosts the page where code written by app developers runs, so that code can never reach your wallet. The [explorer](../explorer/README.md) uses it for the code you paste into its Playground and for `render()`, the method an app object (a smart object with its own view) uses to draw itself. The code runs in your browser inside an isolated iframe on its own origin, and the server only sends the page. It starts with one command and needs no configuration for local development. Below you will find how to start it, its settings, and how the isolation works.
 
-## Prerequisites
+## Quick Start
 
-You need to have [git](https://www.git-scm.com/) and [node.js](https://nodejs.org/) installed.
-
-## Installation
-
-Follow the instructions below to install the [Bitcoin Computer Monorepo](https://github.com/bitcoin-computer/monorepo).
-
-<font size=1>
+From the monorepo folder:
 
 ```sh
-# Download the monorepo
-git clone https://github.com/bitcoin-computer/monorepo.git
-
-# Move into monorepo folder
-cd monorepo
-
-# Install the dependencies
-npm install
-
-# Move to the package
-cd packages/user-content
+cd packages/user-content && npm start
 ```
 
-</font>
+The server logs `user-content is listening on http://127.0.0.1:1040. Leave this terminal open while you use the explorer.` The explorer finds it there by default. To start the sandbox together with the node, the wallet, and the explorer, follow the [explorer quick start](../explorer/README.md#quick-start).
 
-## Usage
-
-From `packages/user-content`:
-
-1. `npm start`
-2. `curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:1040/sandbox.html`
-
-The first command logs `user-content http://127.0.0.1:1040 listening on 1040`. Leave that terminal open. The second prints `200`. The explorer loads `http://127.0.0.1:1040/sandbox.html`. Opening `http://127.0.0.1:1040/` answers that this host serves `/sandbox.html` and has no page at `/`. Set the explorer's `USER_CONTENT_ORIGIN` to `http://127.0.0.1:1040`. The first-time walkthrough is in the [explorer README](../explorer/README.md#try-it-locally).
+To check that it is up, run `curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:1040/sandbox.html`. It prints `200`. The server has no page at `/`, only `/sandbox.html` and the files it loads.
 
 ## Configuration
 
@@ -50,22 +27,27 @@ The first command logs `user-content http://127.0.0.1:1040 listening on 1040`. L
 
 | Key | Role |
 | --- | --- |
-| `PORT` | Listen port. `USER_CONTENT_PORT` is the same setting. Default `1040`. |
-| `USER_CONTENT_ORIGIN` | Origin this host publishes. Default `http://127.0.0.1:` plus the port. |
-| `EMBEDDER_ORIGINS` | Optional. Space-separated origins allowed to embed this host. Leave the wallet origin out. |
-| `WALLET_ORIGIN` | Optional. When set, the sandbox page refuses an embedder whose referrer is this origin. |
+| `PORT` | Port. `USER_CONTENT_PORT` is the same setting. Default `1040`. |
+| `USER_CONTENT_ORIGIN` | Public origin of the sandbox. Default `http://127.0.0.1:` plus the port. The explorer's `USER_CONTENT_ORIGIN` must match it. |
+| `EMBEDDER_ORIGINS` | Optional. Space-separated origins allowed to show the sandbox in an iframe. Unset allows any site. `WALLET_ORIGIN`, when set, is always removed from the list. |
+| `WALLET_ORIGIN` | Optional. When set, the sandbox page refuses to run when it is embedded by this origin. |
 
-`frame-ancestors` is the list of sites allowed to put this page in an iframe. When `EMBEDDER_ORIGINS` is unset, that list is `*`. When it is set, the wallet origin is left out.
+To run the sandbox on a public hostname, serve it over HTTPS on a domain of its own, separate from the wallet and the apps, set `USER_CONTENT_ORIGIN` to that origin, and set `EMBEDDER_ORIGINS` to the apps that use it.
 
-## Security and deployment
+## Security
 
-The explorer embeds the sandbox in an iframe with `sandbox="allow-scripts"`. The content security policy allows `'unsafe-eval'` on this host, because the Playground and `render()` call `new Function` and Chrome blocks that without it, while `connect-src` and `frame-src` stay `'none'` so the sandbox cannot call the node or embed the wallet. The files are in `public/`.
+The sandbox keeps app code away from the wallet and the page that embeds it.
 
-How to publish this sandbox on a public hostname, including DNS, TLS, and Compose, is written in the private deployment repository.
+- **Own origin.** The sandbox runs on an origin different from the wallet and the apps, and the browser keeps each origin's data apart.
+- **Sandboxed iframe.** The explorer embeds the sandbox with `sandbox="allow-scripts"`, so the page gets an opaque origin and cannot read the explorer page or any stored data.
+- **No network, no wallet.** The content security policy sets `connect-src` and `frame-src` to `'none'`, so app code cannot call the node or any other server, and cannot open the wallet in an iframe.
+- **Why `unsafe-eval` is allowed.** The Playground and `render()` turn the class's source text into code with `new Function`. Chrome refuses to run `new Function` unless the policy allows `'unsafe-eval'`, so this host allows it. That is safe here because of the three rules above. The wallet page does not allow it.
+
+The served files are in `public/`.
 
 ## Documentation
 
-Have a look at the [documentation](https://docs.bitcoincomputer.io/).
+The [Bitcoin Computer documentation](https://docs.bitcoincomputer.io/) explains how to write smart contracts, how objects and modules work, and the full `Computer` API.
 
 ## Getting Help
 

@@ -1,115 +1,79 @@
 <div align="center">
-  <img src="./imgs/explorer.png" alt="nft-app-screenshot" border="0" style=""/>
+  <img src="./imgs/explorer.png" alt="Bitcoin Computer Explorer screenshot" border="0" style=""/>
   <h1>Bitcoin Computer Explorer</h1>
   <p>
-    Look at the chain, create a smart contract, and call its methods
+    Explore the chain and run smart contracts from your browser
     <br />
-    <a href="http://explorer.bitcoincomputer.io/">demo</a> &#183; <a href="http://bitcoincomputer.io/">website</a> &#183; <a href="http://docs.bitcoincomputer.io/">docs</a>
+    <a href="https://explorer.bitcoincomputer.io/">demo</a> &#183; <a href="https://bitcoincomputer.io/">website</a> &#183; <a href="https://docs.bitcoincomputer.io/">docs</a>
   </p>
 </div>
 
-The explorer is the website where you look at a chain: its blocks, its transactions, and its smart objects. A smart object is an on-chain instance of a class. An app object is a smart object whose class has a `render()` method that draws its own view. You can open an object, read its state, and call its methods. The Playground is the quickest way to create one in the browser.
+The Bitcoin Computer Explorer is a web app for looking inside a Bitcoin Computer chain. It shows blocks, transactions, and smart objects, which are on-chain instances of JavaScript classes, and its Playground lets you write a class, create an object, and call its methods without leaving the browser. The explorer never holds your keys: it connects to the [Bitcoin Computer Wallet](../wallet/README.md), which asks you to confirm every transaction before it signs, and code written by app developers runs in a separate [sandbox](../user-content/README.md) that cannot reach the wallet. Below you will find a quick start that runs everything on your machine with four commands, a short tour of what the explorer can do, the configuration options, and how the explorer keeps your keys safe.
 
-## Demo
+## Quick Start
 
-[http://explorer.bitcoincomputer.io/](http://explorer.bitcoincomputer.io/)
+You need [git](https://www.git-scm.com/), [Node.js](https://nodejs.org/), and [Docker](https://www.docker.com/) (the local node runs in Docker).
 
-## Prerequisites
+### 1. Paste This Into Your Terminal
 
-You need to have [git](https://www.git-scm.com/) and [node.js](https://nodejs.org/) installed. For the local walkthrough you also need [docker](https://www.docker.com/), because the node runs in Docker.
-
-## Installation
-
-Follow the instructions below to install the [Bitcoin Computer Monorepo](https://github.com/bitcoin-computer/monorepo).
-
-<font size=1>
+Each `npm start` keeps running in the foreground, so give each one its own terminal. Open every new terminal in the folder where you ran `git clone`.
 
 ```sh
-# Download the monorepo
+# Terminal 1: download the monorepo, install it, and start a local Litecoin regtest node
 git clone https://github.com/bitcoin-computer/monorepo.git
-
-# Move into monorepo folder
 cd monorepo
-
-# Install the dependencies
 npm install
-```
-
-</font>
-
-## Try it locally
-
-Leave each server running in its own terminal. The steps below use Litecoin regtest.
-
-An origin is the scheme, host, and port of a page, for example `http://localhost:1032`. Open the explorer and the wallet on `localhost`, not `127.0.0.1`. Browsers store those two names separately, so a drawer opened from `127.0.0.1` cannot find the wallet you created on `localhost`.
-
-The wallet drawer is the wallet's own page, shown in an iframe on the explorer. You type the wallet password once for that page. After a reload or after you close the tab, the next visit asks again. When the explorer asks the wallet to sign, the drawer shows a confirmation card before it signs. The explorer does not receive the recovery phrase.
-
-### 1. Start the node
-
-Follow [Start a local regtest node](../node/README.md#start-a-local-regtest-node). From `packages/node`:
-
-```sh
-npm run up
-```
-
-### 2. Start the sandbox
-
-Follow [Usage](../user-content/README.md#usage). From `packages/user-content`:
-
-```sh
+cd packages/node
+cp chain-setup/LTC/regtest/.env.example .env
+cp chain-setup/LTC/regtest/litecoin.conf.example litecoin.conf
 npm start
+
+# Terminal 2: the sandbox, where app code runs
+cd monorepo/packages/user-content && npm start
+
+# Terminal 3: the wallet, at http://localhost:1033
+cd monorepo/packages/wallet && npm start
+
+# Terminal 4: the explorer, at http://localhost:1032
+cd monorepo/packages/explorer && npm start
 ```
 
-### 3. Start the wallet and create one
+This starts four programs on Litecoin regtest, a private test chain where coins are free:
 
-```sh
-cd packages/wallet
-cp .env.local.example .env
-npm run start
-```
+| Program | Address | What it does |
+| --- | --- | --- |
+| [Node](../node/README.md) | http://127.0.0.1:1031 | Stores the chain and serves it to the apps. |
+| [Sandbox](../user-content/README.md) | http://127.0.0.1:1040 | Runs code written by app developers, away from the wallet. |
+| [Wallet](../wallet/README.md) | http://localhost:1033 | Holds your keys and signs transactions after you confirm them. |
+| Explorer | http://localhost:1032 | This app. |
 
-The log prints `http://localhost:1033/`. Open that address.
+The defaults already point the apps at each other, so there is nothing to configure. Each README linked in the table explains its program in more detail.
 
-Click **Create a wallet**. Write down the 12 words. They are shown only once. Check **I have written down this phrase**. Enter a password of at least 8 characters, enter it again, and click **Save wallet**. The sidebar shows **Address**. Copy it.
+### 2. Click Through the Browser
 
-### 4. Fund that wallet
+1. **Create a wallet.** Open http://localhost:1033 and click **Create a wallet**. Write down the 12 words, check **I have written down this phrase**, choose a password of at least 8 characters, and click **Save wallet**.
+2. **Fund it.** Click **Fund** in the wallet's sidebar. The local node sends the wallet 1 LTC of test coins.
+3. **Connect the wallet.** Open http://localhost:1032 and click **Connect wallet**. Enter your password once. The button changes to **Disconnect**.
+4. **Create an object.** Click **Playground**, then **Load Counter example**, then **Create object**. The wallet shows what the transaction does. Click **Confirm**.
+5. **Call a method.** Open the new object. Under **Methods**, click `inc`, then **Call method**, and confirm. **State** changes `n` from `0` to `1`.
 
-On the wallet page, click **Fund** in the sidebar. That button is shown on regtest. It calls `computer.faucet(1e8)`, which asks the node for 1 LTC, and the balance on the page updates. The other way is to copy **Address** and, from `packages/node`, run `npm run fund ltc <address>`. That command mines one block to the address, then 100 more so the coin can be spent. See [Fund the wallet](../node/README.md#fund-the-wallet).
+Use the `localhost` addresses above rather than `127.0.0.1`. The browser stores a wallet per address, so a wallet created on `localhost` is not visible on `127.0.0.1`.
 
-### 5. Start the explorer
+## What You Can Do
 
-```sh
-cd packages/explorer
-cp .env.local.example .env
-npm run start
-```
+### Browse the Chain
 
-Open http://localhost:1032.
+The home page lists the latest smart objects. You can open blocks, transactions, objects, and modules (JavaScript files stored on chain), and the search bar finds any of them by transaction id, object id, address, or public key.
 
-### 6. Connect the wallet
+### Write and Run Smart Contracts
 
-Click **Connect wallet**. The drawer asks for the password once. The button changes to **Disconnect**. You are not asked for the password again until you reload or close the tab.
+The Playground is an editor for smart contracts. Start from one of the examples (NFT, Token, Counter, or Chat) or paste your own class, then create an object from it or store the code as a module. On an object's page you can read its state and call any of its methods. The wallet asks for confirmation each time.
 
-### 7. Create a Counter
+To create objects from your own code instead of the browser, use `computer.new` from the [Bitcoin Computer library](../lib/README.md). The [documentation](https://docs.bitcoincomputer.io/) explains how.
 
-Click **Playground** in the navigation. The wallet stays unlocked on that page, so the password is not asked again. Click the **Counter** example (or **Load Counter example**). Click **Create object**.
+### Give Objects Their Own View
 
-The drawer shows the confirmation card. Click **Confirm**. The page says **Object created** and links to the object. Open it. **State** shows `n` as `0`.
-
-### 8. Call inc
-
-On the object page, under **Methods**, click `inc`, then click **Call method**. Confirm in the drawer. You are not asked for the password again. **State** then shows `n` as `1`.
-
-## Creating objects
-
-The Playground creates an object in the browser. A script or another app can also create one by calling `computer.new`, or by calling `computer.encode` with an expression such as `new Counter()` and then broadcasting that transaction.
-
-## App objects
-
-An app object is a smart object whose class has a `render()` method. The explorer sends that method and the object's data to the sandbox, and shows the result in the **App** section. `render()` has to return a string or a DOM node to appear there. A string is inserted as HTML, so plain text shows as text and a string of tags is drawn as HTML. A DOM node is added inside the sandbox page. Any other return value leaves the **App** section empty.
-
-In the Playground, on **Create**, replace the editor text with:
+An object whose class has a `render()` method is an app object. The explorer shows what `render()` returns in the object's **App** section. Return a string of text or HTML, or a DOM node. Try it in the Playground with this class:
 
 ```js
 class Hello extends Contract {
@@ -122,49 +86,42 @@ class Hello extends Contract {
 }
 ```
 
-Click **Create object** and **Confirm**. Open the object. The **App** section shows `Hello world`. That iframe is loaded from http://127.0.0.1:1040/sandbox.html. It cannot read the explorer page or the wallet.
-
-## Usage
-
-### Remote node
-
-```bash
-cd packages/explorer
-cp .env.remote.example .env
-npm run start
-```
-
-Open http://localhost:1032. You still need a user-content host. `https://bcusercontent.io` in `.env.example` is a placeholder, not a running host. For a local sandbox, set `USER_CONTENT_ORIGIN=http://127.0.0.1:1040` and start user-content as in the walkthrough.
-
-### Local node
-
-Follow [Try it locally](#try-it-locally).
+Create the object, confirm, and open it. The **App** section shows `Hello world`.
 
 ## Configuration
 
-Local development (`.env.local.example`):
+Without a `.env` file the explorer uses the local regtest setup from the quick start. To change a setting, create `.env` in `packages/explorer` and restart `npm start`. Settings are read when the server starts, so changing them does not require a new build.
 
-```bash
-VITE_URL=http://127.0.0.1:1031
-VITE_CHAIN=LTC
-VITE_NETWORK=regtest
-VITE_PORT=1032
-USER_CONTENT_ORIGIN=http://127.0.0.1:1040
+To use the public Litecoin regtest node instead of running your own, copy the example file in both the explorer and the wallet, so both apps talk to the same chain. Then you don't need to start the node in Terminal 1 (still run the clone and `npm install`):
+
+```sh
+cp packages/explorer/.env.remote.example packages/explorer/.env
+cp packages/wallet/.env.remote.example packages/wallet/.env
 ```
 
-`VITE_URL` is the node. `USER_CONTENT_ORIGIN` is the sandbox origin. To use the public regtest node instead, set `VITE_URL=https://rltc.node.bitcoincomputer.io` and leave `USER_CONTENT_ORIGIN` on a host you run.
+| Key | Default | Role |
+| --- | --- | --- |
+| `NODE_URL` | `http://127.0.0.1:1031` | Node the explorer reads from. `VITE_URL` is the same setting. |
+| `CHAIN` | `LTC` | Chain. `VITE_CHAIN` is the same setting. |
+| `NETWORK` | `regtest` | `mainnet`, `testnet`, or `regtest`. `VITE_NETWORK` is the same setting. |
+| `WALLET_ORIGIN` | `http://localhost:1033` | Wallet the explorer connects to. |
+| `USER_CONTENT_ORIGIN` | `http://127.0.0.1:1040` | Sandbox that runs Playground code and `render()`. |
+| `VITE_PORT` | `1032` | Port of the explorer. |
 
-## Fund the wallet
+`.env.example` shows the settings of the hosted explorer on Litecoin mainnet.
 
-On regtest, click **Fund** on the wallet at http://localhost:1033. That calls `computer.faucet(1e8)`. From `packages/node`, `npm run fund ltc <address>` is the other way. See [Fund the wallet](../node/README.md#fund-the-wallet).
+## Security
 
-## Security and deployment
+The explorer is built so that neither it nor the code it runs can touch your keys.
 
-Playground code and `render()` run in the user-content sandbox. The node stores and serves the chain, and the wallet holds the key. Point `USER_CONTENT_ORIGIN` at the sandbox, and keep the wallet on its own origin.
+- **Keys stay in the wallet.** The wallet is a separate website with its own origin (the scheme, host, and port of a page). The explorer shows it in a panel called the drawer, which is an iframe, and the browser keeps each origin's data apart, so the explorer never receives the recovery phrase or the key.
+- **Every transaction is confirmed.** When the explorer needs a signature, the drawer shows a card with the transaction's effect on your objects, the coins going in and out, and the fee. Nothing is signed until you click **Confirm**.
+- **The wallet locks with the page.** You enter the password once per visit. Reloading or closing the tab locks the wallet again.
+- **App code is sandboxed.** Playground code and `render()` run in the sandbox at `USER_CONTENT_ORIGIN`, in an iframe with `sandbox="allow-scripts"`. That page cannot read the explorer page, call the node, or open the wallet. Keep the sandbox and the wallet on origins different from each other and from the explorer.
 
 ## Documentation
 
-Have a look at the [documentation](https://docs.bitcoincomputer.io/).
+The [Bitcoin Computer documentation](https://docs.bitcoincomputer.io/) explains how to write smart contracts, how objects and modules work, and the full `Computer` API.
 
 ## Getting Help
 
