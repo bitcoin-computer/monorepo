@@ -35,6 +35,6 @@ describe('getUTXOs', () => {
     // Check that the UTXO containing the on-chain object is not
     // returned by getUTXOs
     const utxos = await computer1.getUTXOs({ address: computer1.getAddress(), isObject: false })
-    expect(!utxos.some((item) => item === c._id))
+    expect(utxos).not.to.include(c._id)
   })
 })
