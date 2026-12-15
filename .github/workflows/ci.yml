@@ -50,11 +50,20 @@ jobs:
       - name: Test nakamotojs
         run: npm test -w @bitcoin-computer/nakamotojs
 
+      - name: Test user-content
+        run: npm test -w @bitcoin-computer/user-content
+
       - name: Test apps
         run: |
           for app in chat explorer wallet; do
             (cd "packages/$app" && npx vitest run)
           done
+
+      - name: Install zsh
+        run: sudo apt-get update && sudo apt-get install -y zsh
+
+      - name: Test residency function and gate
+        run: npm run test:unit -w @bitcoin-computer/components
 
       - name: Install minisign 2.0
         run: |
