@@ -30,13 +30,17 @@ export function plainJson(value: unknown): unknown {
 export function PreSignView({ effect, note }: { effect: PreSignEffect; note?: string }) {
   return (
     <section data-testid="pre-sign-effect" aria-label="Transaction effect">
-      {note ? <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">{note}</p> : null}
+      {note ? (
+        <p className="text-xs text-gray-500 dark:text-gray-400 mb-2 [overflow-wrap:anywhere]">
+          {note}
+        </p>
+      ) : null}
       <div className="space-y-3">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-1">
             effect.res
           </p>
-          <pre className="text-xs font-mono p-2.5 rounded-md bg-slate-50 dark:bg-gray-900 border border-gray-100 dark:border-gray-700 overflow-x-auto max-h-56 whitespace-pre-wrap break-words">
+          <pre className="text-xs font-mono p-2.5 rounded-md text-gray-800 dark:text-gray-100 bg-slate-50 dark:bg-gray-900 border border-gray-100 dark:border-gray-700 overflow-x-auto max-h-56 whitespace-pre-wrap break-words">
             {formatEffect(effect.res)}
           </pre>
         </div>
@@ -44,7 +48,7 @@ export function PreSignView({ effect, note }: { effect: PreSignEffect; note?: st
           <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-1">
             effect.env
           </p>
-          <pre className="text-xs font-mono p-2.5 rounded-md bg-slate-50 dark:bg-gray-900 border border-gray-100 dark:border-gray-700 overflow-x-auto max-h-40 whitespace-pre-wrap break-words">
+          <pre className="text-xs font-mono p-2.5 rounded-md text-gray-800 dark:text-gray-100 bg-slate-50 dark:bg-gray-900 border border-gray-100 dark:border-gray-700 overflow-x-auto max-h-40 whitespace-pre-wrap break-words">
             {formatEffect(effect.env)}
           </pre>
         </div>
