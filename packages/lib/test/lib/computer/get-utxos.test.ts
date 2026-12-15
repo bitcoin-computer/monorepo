@@ -16,6 +16,9 @@ describe('getUTXOs', () => {
     const txId1 = await computer1.send(10000n, computer2.getAddress())
     const txId2 = await computer1.send(10000n, computer2.getAddress())
 
+    // Wait until the node has indexed the last transaction
+    await computer2.waitForIndexed(txId2)
+
     // Check that computer2 has both UTXOS
     const utxos = await computer2.getUTXOs({ address: computer2.getAddress(), isObject: false })
     expect(new Set(utxos)).deep.eq(new Set([`${txId1}:0`, `${txId2}:0`]))
@@ -27,6 +30,7 @@ describe('getUTXOs', () => {
 
     // Broadcast UTXO containing an on-chain object
     const c = await computer1.new(C, [])
+    await computer1.waitForIndexed(c._rev)
 
     // Check that the UTXO containing the on-chain object is not
     // returned by getUTXOs
