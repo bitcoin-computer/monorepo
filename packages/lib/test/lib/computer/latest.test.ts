@@ -25,6 +25,8 @@ describe('latest', () => {
   it('Should work if an object is not updated', async () => {
     const counter = await computer.new(Counter, [])
 
+    // Wait until the node has indexed the transaction
+    await computer.waitForIndexed(counter._rev)
     expect(await computer.latest(counter._id)).eq(counter._id)
   })
 
@@ -32,6 +34,7 @@ describe('latest', () => {
     const counter = await computer.new(Counter, [])
     await counter.inc()
 
+    await computer.waitForIndexed(counter._rev)
     expect(await computer.latest(counter._id)).eq(counter._rev)
     expect(await computer.latest(counter._rev)).eq(counter._rev)
   })
@@ -45,6 +48,7 @@ describe('latest', () => {
 
   it('Should throw an error with a revision that does not contain an object', async () => {
     const counter = await computer.new(Counter, [])
+    await computer.waitForIndexed(counter._rev)
     const noObject = counter._id.split(':')[0] + ':1'
 
     // Throws because there is no object at the output with that revision

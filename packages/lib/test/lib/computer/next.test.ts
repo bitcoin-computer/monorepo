@@ -26,6 +26,9 @@ describe('next', () => {
     const counter = await computer.new(Counter, [])
     await counter.inc()
 
+    // Wait until the node has indexed the update
+    await computer.waitForIndexed(counter._rev)
+
     // The next revision of counter._id is counter._rev
     expect(await computer.next(counter._id)).eq(counter._rev)
 
@@ -42,6 +45,7 @@ describe('next', () => {
 
   it('Should throw an error with a revision that does not contain an object', async () => {
     const counter = await computer.new(Counter, [])
+    await computer.waitForIndexed(counter._rev)
     const noObject = counter._id.split(':')[0] + ':1'
 
     // Throws because there is no object at the output with that revision
