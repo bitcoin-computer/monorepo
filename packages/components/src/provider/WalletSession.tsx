@@ -17,10 +17,8 @@ import { WalletClient } from './client'
 import {
   clearStoredConnection,
   connectionFrom,
-  connectionsMatch,
   readStoredConnection,
   writeStoredConnection,
-  type StoredConnection,
 } from './connection'
 import { plainJson } from './PreSignView'
 import { finalizePsbt, initPsbtEcc, txHexToPsbt } from './psbt'
@@ -113,19 +111,6 @@ export function WalletSessionProvider({
     client.cancel()
     setOpen(false)
   }, [client])
-
-  const forgetMismatch = useCallback(
-    (account: StoredConnection | null) => {
-      const current = connectionFrom({ address, publicKey })
-      if (connectionsMatch(current, account)) return
-      clearStoredConnection()
-      setAddress(undefined)
-      setPublicKey(undefined)
-      closeDrawer()
-    },
-    [address, closeDrawer, publicKey],
-  )
-  client.onAccount = forgetMismatch
 
   useEffect(() => {
     window.addEventListener('message', client.handleMessage)

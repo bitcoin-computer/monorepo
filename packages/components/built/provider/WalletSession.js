@@ -4,7 +4,7 @@ import { Computer } from '@bitcoin-computer/lib';
 import { networks, Psbt } from '@bitcoin-computer/nakamotojs';
 import { broadcastTx } from './broadcast';
 import { WalletClient } from './client';
-import { clearStoredConnection, connectionFrom, connectionsMatch, readStoredConnection, writeStoredConnection, } from './connection';
+import { clearStoredConnection, connectionFrom, readStoredConnection, writeStoredConnection, } from './connection';
 import { plainJson } from './PreSignView';
 import { finalizePsbt, initPsbtEcc, txHexToPsbt } from './psbt';
 import { CLOSED, } from './protocol';
@@ -52,16 +52,6 @@ export function WalletSessionProvider({ config, children, }) {
         client.cancel();
         setOpen(false);
     }, [client]);
-    const forgetMismatch = useCallback((account) => {
-        const current = connectionFrom({ address, publicKey });
-        if (connectionsMatch(current, account))
-            return;
-        clearStoredConnection();
-        setAddress(undefined);
-        setPublicKey(undefined);
-        closeDrawer();
-    }, [address, closeDrawer, publicKey]);
-    client.onAccount = forgetMismatch;
     useEffect(() => {
         window.addEventListener('message', client.handleMessage);
         return () => {

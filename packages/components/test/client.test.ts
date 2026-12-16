@@ -135,31 +135,10 @@ describe('WalletClient', () => {
     await expect(next).resolves.toEqual({ address: 'ltc1q' })
   })
 
-  it('sends again after the drawer locks and reports only the public account', async () => {
+  it('sends again after the drawer locks', async () => {
     const client = new WalletClient({ walletOrigin: 'https://wallet.example' })
-    const seen: unknown[] = []
-    client.onAccount = (account) => seen.push(account)
     const { posted, source, iframe } = frame()
     client.attach(iframe)
-    client.handleMessage({
-      origin: 'https://evil.example',
-      source,
-      data: { channel: PROVIDER_CHANNEL, account: { address: 'no', publicKey: 'no' } },
-    } as MessageEvent)
-    client.handleMessage({
-      origin: 'https://wallet.example',
-      source,
-      data: {
-        channel: PROVIDER_CHANNEL,
-        account: { address: 'ltc1q', publicKey: '02ab', mnemonic: 'secret words' },
-      },
-    } as MessageEvent)
-    client.handleMessage({
-      origin: 'https://wallet.example',
-      source,
-      data: { channel: PROVIDER_CHANNEL, account: null },
-    } as MessageEvent)
-    expect(seen).toEqual([{ address: 'ltc1q', publicKey: '02ab' }, null])
     client.handleMessage({
       origin: 'https://wallet.example',
       source,

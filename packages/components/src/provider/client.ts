@@ -1,4 +1,3 @@
-import { connectionFrom, type StoredConnection } from './connection'
 import { CLOSED, PROVIDER_CHANNEL, type ProviderMethod, type ProviderResponse } from './protocol'
 import { isRecord } from './protocol'
 
@@ -15,7 +14,6 @@ export type WalletClientOptions = {
  */
 export class WalletClient {
   readonly walletOrigin: string
-  onAccount: ((account: StoredConnection | null) => void) | null = null
   private iframe: HTMLIFrameElement | null = null
   private readonly pending = new Map<
     string,
@@ -50,14 +48,6 @@ export class WalletClient {
     // ready false means the drawer restarted (lock, or a remount). The request stays
     // open and is sent again on the next ready. Closing the drawer is what rejects it.
     if (event.data.ready === false) return
-    if ('account' in event.data) {
-      if (event.data.account === null) this.onAccount?.(null)
-      else {
-        const account = connectionFrom(event.data.account)
-        if (account) this.onAccount?.(account)
-      }
-      return
-    }
     if (typeof event.data.id !== 'string') return
     const waiting = this.pending.get(event.data.id)
     if (!waiting) return

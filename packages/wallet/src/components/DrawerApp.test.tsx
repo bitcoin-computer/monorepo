@@ -54,6 +54,11 @@ function captureParent() {
   }
 }
 
+function containsSecret(body: unknown): boolean {
+  const text = JSON.stringify(body)
+  return text.includes(ADDRESS) || text.includes(PUBLIC_KEY)
+}
+
 function isClosed(body: unknown): boolean {
   return JSON.stringify(body).includes(CLOSED)
 }
@@ -61,6 +66,31 @@ function isClosed(body: unknown): boolean {
 describe('DrawerApp', () => {
   afterEach(() => {
     cleanup()
+  })
+
+  it('posts nothing containing an address or public key on load', async () => {
+    const { replies, restore } = captureParent()
+    try {
+      render(
+        <StrictMode>
+          <DrawerApp
+            config={config}
+            keystore={keystore}
+            locked={false}
+            session={session}
+            onUnlocked={() => {}}
+            onLock={() => {}}
+          />
+        </StrictMode>,
+      )
+      await act(async () => {
+        await Promise.resolve()
+        await Promise.resolve()
+      })
+      expect(replies.some(containsSecret)).toBe(false)
+    } finally {
+      restore()
+    }
   })
 
   it('keeps a queued signPsbt through a StrictMode remount', async () => {

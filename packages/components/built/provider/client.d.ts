@@ -1,4 +1,3 @@
-import { type StoredConnection } from './connection';
 import { type ProviderMethod } from './protocol';
 export type WalletClientOptions = {
     walletOrigin: string;
@@ -12,7 +11,6 @@ export type WalletClientOptions = {
  */
 export declare class WalletClient {
     readonly walletOrigin: string;
-    onAccount: ((account: StoredConnection | null) => void) | null;
     private iframe;
     private readonly pending;
     constructor(options: WalletClientOptions);
@@ -28,7 +26,11 @@ export declare class WalletClient {
     /** Drop the iframe. Pending signPsbt calls reject and nothing is signed. */
     close(): void;
     private rejectPending;
-    /** Send one unanswered request. A frame that is not listening yet keeps it pending. */
+    /**
+     * Send one unanswered request. A frame that is not listening yet keeps it pending.
+     * A closed window still has a contentWindow, and postMessage throws. That is the
+     * same case: the request stays pending for the next ready, or for cancel.
+     */
     private post;
     private resend;
     /** Fire-and-forget. A drawer that has not loaded yet has nothing to cancel. */

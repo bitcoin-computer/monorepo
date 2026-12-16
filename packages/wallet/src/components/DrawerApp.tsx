@@ -273,21 +273,6 @@ export function DrawerApp({
     return () => window.removeEventListener('message', onMessage)
   }, [inbox])
 
-  useEffect(() => {
-    let live = true
-    void keystore.read().then((record) => {
-      if (!live) return
-      const account =
-        record?.address && record.publicKey
-          ? { address: record.address, publicKey: record.publicKey }
-          : null
-      postToParent(config.frameAncestors, { channel: PROVIDER_CHANNEL, account })
-    })
-    return () => {
-      live = false
-    }
-  }, [config.frameAncestors, keystore, session])
-
   if (!session) {
     return <Gate config={config} keystore={keystore} locked={locked} onUnlocked={onUnlocked} />
   }

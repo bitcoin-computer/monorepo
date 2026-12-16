@@ -1,4 +1,3 @@
-import { connectionFrom } from './connection';
 import { CLOSED, PROVIDER_CHANNEL } from './protocol';
 import { isRecord } from './protocol';
 /**
@@ -10,7 +9,6 @@ import { isRecord } from './protocol';
  */
 export class WalletClient {
     constructor(options) {
-        this.onAccount = null;
         this.iframe = null;
         this.pending = new Map();
         this.handleMessage = (event) => {
@@ -28,16 +26,6 @@ export class WalletClient {
             // open and is sent again on the next ready. Closing the drawer is what rejects it.
             if (event.data.ready === false)
                 return;
-            if ('account' in event.data) {
-                if (event.data.account === null)
-                    this.onAccount?.(null);
-                else {
-                    const account = connectionFrom(event.data.account);
-                    if (account)
-                        this.onAccount?.(account);
-                }
-                return;
-            }
             if (typeof event.data.id !== 'string')
                 return;
             const waiting = this.pending.get(event.data.id);

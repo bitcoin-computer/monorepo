@@ -55,6 +55,23 @@ function Status() {
   )
 }
 
+function SignStatus() {
+  const session = useWalletSession()
+  return (
+    <>
+      <p>{session?.connected ? 'connected' : 'Connect wallet'}</p>
+      <button
+        type="button"
+        onClick={() => {
+          void session?.signPsbt({ psbt: 'cHNidA==' }).catch(() => {})
+        }}
+      >
+        Sign
+      </button>
+    </>
+  )
+}
+
 /** The drawer iframe answers getAddresses and stays mounted, as it does after one unlock. */
 function armDrawer(frame: HTMLIFrameElement) {
   const source = frame.contentWindow
@@ -80,10 +97,6 @@ function armDrawer(frame: HTMLIFrameElement) {
     )
   }
   reply({ channel: PROVIDER_CHANNEL, ready: true })
-  reply({
-    channel: PROVIDER_CHANNEL,
-    account: { address: 'ltc1q', publicKey: '02ab' },
-  })
 }
 
 function renderSession() {
@@ -124,26 +137,37 @@ describe('WalletSession connection', () => {
     expect(screen.getByText('Connect wallet').textContent).toBe('Connect wallet')
   })
 
-  it('drops a stored connection that does not match the vault', () => {
+  it('clears a stored connection when signPsbt finds no inputs for this address', async () => {
     localStorage.setItem(CONNECTION_KEY, JSON.stringify({ address: 'ltc1q', publicKey: '02ab' }))
-    renderSession()
+    render(
+      <WalletSessionProvider config={config}>
+        <SignStatus />
+      </WalletSessionProvider>,
+    )
     expect(screen.getByText('connected').textContent).toBe('connected')
     const frame = document.querySelector('iframe') as HTMLIFrameElement
-    act(() => {
-      window.dispatchEvent(
-        new MessageEvent('message', {
-          origin: 'http://localhost:1033',
-          source: frame.contentWindow,
-          data: {
-            channel: PROVIDER_CHANNEL,
-            account: { address: 'other', publicKey: '03ff', mnemonic: 'secret words' },
-          },
-        }),
-      )
-    })
-    expect(screen.getByText('Connect wallet').textContent).toBe('Connect wallet')
+    const source = frame.contentWindow
+    if (!source) throw new Error('iframe has no contentWindow')
+    source.postMessage = (data: unknown) => {
+      const body = data as { id?: string; method?: string }
+      if (body.method !== 'signPsbt') return
+      queueMicrotask(() => {
+        window.dispatchEvent(
+          new MessageEvent('message', {
+            origin: config.WALLET_ORIGIN,
+            source,
+            data: {
+              channel: PROVIDER_CHANNEL,
+              id: body.id,
+              error: { message: 'No inputs for this address.' },
+            },
+          }),
+        )
+      })
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Sign' }))
+    await waitFor(() => expect(screen.getByText('Connect wallet').textContent).toBe('Connect wallet'))
     expect(localStorage.getItem(CONNECTION_KEY)).toBeNull()
-    expect(sessionStorage.length).toBe(0)
   })
 
   it('connects again after disconnect without reloading the drawer', async () => {
