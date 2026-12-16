@@ -85,6 +85,24 @@ describe('Litecoin PSBT', () => {
         }),
       /This wallet does not sign that signature type/,
     )
+
+    const unmatched = new Transaction()
+    unmatched.addInput(prev.getHash(), 0)
+    unmatched.addInput(Buffer.alloc(32, 3), 0)
+    unmatched.addOutput(payment.output, 90000n)
+    const noOutput = Psbt.fromBase64(txHexToPsbt(unmatched.toHex(), network), { network })
+    noOutput.updateInput(1, { sighashType: saleType })
+    assert.throws(
+      () =>
+        signListedInputs({
+          psbt: noOutput.toBase64(),
+          indexes: [1],
+          signer,
+          network,
+          previous: { 1: prev.toHex() },
+        }),
+      /has no output at its index/,
+    )
   })
 
   it('signs an input that already has nonWitnessUtxo', () => {

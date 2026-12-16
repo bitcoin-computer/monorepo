@@ -221,6 +221,57 @@ describe('drawer controller', () => {
     expect(replies[0]?.error?.message).toBe('This wallet does not sign that signature type.')
   })
 
+  it('refuses SINGLE|ANYONECANPAY on an input with no output at its index', async () => {
+    const replies: { error?: { message: string } }[] = []
+    const signs: unknown[] = []
+    const saleType = Transaction.SIGHASH_SINGLE | Transaction.SIGHASH_ANYONECANPAY
+    const controller = new DrawerController({
+      frameAncestors: 'https://dex.example',
+      address: 'addr',
+      publicKey: '02',
+      parent,
+      reply: (_origin, body) => replies.push(body as { error?: { message: string } }),
+      describe: async () => ({
+        ...view,
+        inputs: [{ ...view.inputs[0], sighashType: saleType }],
+        outputs: [],
+      }),
+      sign: async (psbt) => {
+        signs.push(psbt)
+        return 'signed-psbt'
+      },
+    })
+    await controller.onParentMessage(message('https://dex.example', signRequest))
+    expect(controller.card).toBeNull()
+    expect(signs).toEqual([])
+    expect(replies[0]?.error?.message).toBe(
+      'Input 0 has no output at its index. This wallet does not sign that.',
+    )
+  })
+
+  it('shows the card for SINGLE|ANYONECANPAY when output 0 exists', async () => {
+    const controller = new DrawerController({
+      frameAncestors: 'https://dex.example',
+      address: 'addr',
+      publicKey: '02',
+      parent,
+      reply: () => {},
+      describe: async () => ({
+        ...view,
+        inputs: [
+          {
+            ...view.inputs[0],
+            sighashType: Transaction.SIGHASH_SINGLE | Transaction.SIGHASH_ANYONECANPAY,
+          },
+        ],
+      }),
+      sign: async () => 'signed-psbt',
+    })
+    await controller.onParentMessage(message('https://dex.example', signRequest))
+    expect(controller.card).not.toBeNull()
+    expect(controller.card?.outputs).toHaveLength(1)
+  })
+
   it('does not sign a placeholder input', async () => {
     const signedIndexes: number[][] = []
     const controller = new DrawerController({
