@@ -63,11 +63,23 @@ const SIGHASH_ALL = Transaction.SIGHASH_ALL
 const SIGHASH_SINGLE_ANYONECANPAY = Transaction.SIGHASH_SINGLE | Transaction.SIGHASH_ANYONECANPAY
 
 /**
- * SIGHASH_ALL, or the sale type. Anything else is refused before a signature is made.
+ * SIGHASH_ALL, or the sale type when that input has an output at its index.
+ * Anything else is refused before a signature is made.
  */
-export function sighashToSign(type: number | undefined): number {
+export function sighashToSign(
+  type: number | undefined,
+  index: number,
+  outputCount: number,
+): number {
   if (type === undefined || type === SIGHASH_ALL) return SIGHASH_ALL
-  if (type === SIGHASH_SINGLE_ANYONECANPAY) return SIGHASH_SINGLE_ANYONECANPAY
+  if (type === SIGHASH_SINGLE_ANYONECANPAY) {
+    if (index >= outputCount) {
+      throw new Error(
+        `Input ${index} has no output at its index. This wallet does not sign that.`,
+      )
+    }
+    return SIGHASH_SINGLE_ANYONECANPAY
+  }
   throw new Error('This wallet does not sign that signature type.')
 }
 
@@ -89,7 +101,11 @@ export function signListedInputs(options: {
   for (const index of options.indexes) {
     const hex = options.previous[index]
     if (!hex) throw new Error(`Missing previous transaction for input ${index}.`)
-    const sighash = sighashToSign(psbt.data.inputs[index]?.sighashType)
+    const sighash = sighashToSign(
+      psbt.data.inputs[index]?.sighashType,
+      index,
+      psbt.txOutputs.length,
+    )
     const input = psbt.data.inputs[index]
     if (!input?.nonWitnessUtxo) {
       psbt.updateInput(index, { nonWitnessUtxo: Buffer.from(hex, 'hex') })
