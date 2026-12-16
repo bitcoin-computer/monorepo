@@ -99,7 +99,8 @@ export class DrawerController {
       if (this.pending?.id !== request.id) return
       const signing = indexes.filter((index) => described.inputs[index]?.placeholder !== true)
       if (signing.length === 0) throw new Error('No inputs for this address.')
-      for (const index of signing) sighashToSign(described.inputs[index]?.sighashType)
+      for (const index of signing)
+        sighashToSign(described.inputs[index]?.sighashType, index, described.outputs.length)
       this.pending = { ...this.pending, indexes: signing, previous: described.previous }
       this.card = { ...described, effect }
       this.options.onChange?.()
