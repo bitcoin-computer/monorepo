@@ -188,7 +188,6 @@ function DrawerHost({
     postToParent(config.frameAncestors, { channel: PROVIDER_CHANNEL, ready: true })
     return () => {
       inbox.bind(null)
-      controller.close()
       postToParent(config.frameAncestors, { channel: PROVIDER_CHANNEL, ready: false })
     }
   }, [controller, config.frameAncestors, inbox])
@@ -199,7 +198,10 @@ function DrawerHost({
         <h2 className="text-2xl font-bold dark:text-white">Wallet</h2>
         <button
           type="button"
-          onClick={onLock}
+          onClick={() => {
+            controller.close()
+            onLock()
+          }}
           className="text-gray-900 bg-white border border-gray-300 font-medium rounded-lg text-sm px-5 py-2.5 dark:bg-gray-800 dark:text-white dark:border-gray-600"
         >
           Lock
