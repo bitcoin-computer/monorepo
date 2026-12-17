@@ -85,10 +85,17 @@ const server = createServer(async (req, res) => {
     res.end(data)
   } catch {
     res.statusCode = 404
-    res.end('Not found')
+    const path = (url || '/').split('?')[0]
+    res.end(
+      path === '/'
+        ? 'This host serves /sandbox.html for embedders. There is no page at /.'
+        : 'Not found',
+    )
   }
 })
 
 server.listen(port, '0.0.0.0', () => {
-  console.log(`user-content ${origin} listening on ${port}`)
+  const local = `http://127.0.0.1:${port}`
+  const where = origin === local ? local : `${local} (public origin ${origin})`
+  console.log(`user-content is listening on ${where}. Leave this terminal open while you use the explorer.`)
 })

@@ -23,33 +23,7 @@
   </p>
 </div>
 
-Objects live in UTXOs. Ownership is as strong as holding bitcoin. No sidechains.
-No extra tokens. No trusted intermediaries. Computation cost is independent of
-the number of steps.
-
-Write normal JavaScript/TypeScript classes. Calling a method that changes state
-automatically builds, funds, signs and broadcasts a real transaction on a UTXO
-chain.
-
-Supported chains: Bitcoin · Litecoin · Dogecoin · Pepecoin
-
-## Why Bitcoin Computer?
-
-- **Native UTXO ownership** — Smart objects are stored in outputs. Only the
-  owner can update them.
-- **Cost independent of computational complexity** — All logic runs on the
-  client. You pay for the size of the metadata, not for the number of
-  computational steps.
-- **Real JavaScript** — No new language or virtual machine. Use the tools and
-  libraries you already know.
-- **Multichain by design** — The same contract code runs on Bitcoin, Litecoin,
-  Dogecoin and Pepecoin.
-- **Perfectly sharded** — Users only compute the objects they care about. There
-  is no global state execution.
-- **Composable** — Objects can freely reference each other (with explicit
-  ownership consent).
-- **Compatible** — Works alongside Ordinals, Runes, BitVM and other Bitcoin
-  protocols.
+A smart object is an instance of a JavaScript class stored in an unspent output on a UTXO chain. A UTXO chain, such as Bitcoin or Litecoin, records coins as outputs that have not been spent. You write the class in ordinary JavaScript. When the computer holds your key and a method changes the object, the library builds a transaction, funds it, signs it, and broadcasts it. The expression runs on the machine that builds the transaction, and the chain stores that transaction. The same classes run on the chains built into this repository: Litecoin, Bitcoin, Dogecoin, Pepecoin, and Wojak.
 
 ## Quick Example
 
@@ -124,6 +98,21 @@ Full setup instructions (browser, Node, local node, templates):
 - [NFT App](https://nft.bitcoincomputer.io) — Mint, send and view non-fungible
   tokens
 
+## Run the apps locally
+
+The public apps are the wallet, the explorer, and the user-content sandbox. They use a Bitcoin Computer node. Start the [node](packages/node/README.md), then [user-content](packages/user-content/README.md), the [wallet](packages/wallet/README.md), and the [explorer](packages/explorer/README.md).
+
+| App | URL |
+| --- | --- |
+| node | http://127.0.0.1:1031 |
+| explorer | http://localhost:1032 |
+| wallet | http://localhost:1033 |
+| user-content | http://127.0.0.1:1040 |
+
+Open the wallet and the explorer on `localhost`. `127.0.0.1` is a different site, so the drawer cannot read the wallet from a page opened there. User-content stays on `http://127.0.0.1:1040`. It is the sandbox. Do not serve the wallet on that origin.
+
+The first-time walkthrough (create a wallet, fund it, connect, create a Counter, call `inc`, and open an app object) is in the [explorer README](packages/explorer/README.md#quick-start).
+
 ## Monorepo Structure
 
 ### Core
@@ -138,8 +127,9 @@ Full setup instructions (browser, Node, local node, templates):
 
 | Package                         | Description                                   |
 | ------------------------------- | --------------------------------------------- |
-| [`wallet`](packages/wallet)     | Non-custodial wallet                          |
+| [`wallet`](packages/wallet)     | Non-custodial wallet and transaction drawer   |
 | [`explorer`](packages/explorer) | Blockchain explorer with smart-object support |
+| [`user-content`](packages/user-content) | Sandbox for playground code and `render()` apps |
 | [`chat`](packages/chat)         | P2P chat over Bitcoin / Litecoin              |
 | [`nft`](packages/nft)           | Non-fungible token application                |
 
@@ -155,7 +145,7 @@ Full setup instructions (browser, Node, local node, templates):
 ### Templates & Docs
 
 - [`nextjs-template`](packages/nextjs-template) /
-  [`cra-template`](packages/cra-template) /
+  [`vite-template`](packages/vite-template) /
   [`nodejs-template`](packages/nodejs-template) — Starter projects
 - [`docs-2`](packages/docs-2) — Source for the official documentation
 - [`website`](packages/website) — Source for bitcoincomputer.io

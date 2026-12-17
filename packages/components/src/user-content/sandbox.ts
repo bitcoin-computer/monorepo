@@ -33,11 +33,14 @@ export function liveUserContentOrigin(): string | undefined {
   const env: Record<string, string | undefined> = {}
   if (typeof window !== 'undefined') {
     const host = window as Window & {
+      __BC_APP_CONFIG__?: PublicConfig
       __BC_PUBLIC_CONFIG__?: PublicConfig
       __BC_CONFIG__?: PublicConfig
     }
     env.USER_CONTENT_ORIGIN =
-      host.__BC_PUBLIC_CONFIG__?.USER_CONTENT_ORIGIN ?? host.__BC_CONFIG__?.USER_CONTENT_ORIGIN
+      host.__BC_APP_CONFIG__?.USER_CONTENT_ORIGIN ??
+      host.__BC_PUBLIC_CONFIG__?.USER_CONTENT_ORIGIN ??
+      host.__BC_CONFIG__?.USER_CONTENT_ORIGIN
   }
   if (!env.USER_CONTENT_ORIGIN && typeof process !== 'undefined') {
     env.USER_CONTENT_ORIGIN = process.env.USER_CONTENT_ORIGIN

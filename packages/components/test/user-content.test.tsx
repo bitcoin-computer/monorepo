@@ -10,6 +10,7 @@ import {
   isOpaqueSandboxEvent,
   plainClassResult,
   plainData,
+  liveUserContentOrigin,
   readUserContentOrigin,
   renderSourceOf,
 } from '../src/user-content/sandbox'
@@ -17,6 +18,7 @@ import {
 afterEach(() => {
   cleanup()
   delete (window as unknown as { __BC_PUBLIC_CONFIG__?: unknown }).__BC_PUBLIC_CONFIG__
+  delete (window as unknown as { __BC_APP_CONFIG__?: unknown }).__BC_APP_CONFIG__
 })
 
 describe('user-content sandbox', () => {
@@ -70,6 +72,12 @@ describe('user-content sandbox', () => {
     expect(renderSourceOf(object)).toContain('render()')
     expect(calls).toBe(0)
     expect(plainData(object)).toEqual({ n: 4 })
+  })
+
+  it('reads USER_CONTENT_ORIGIN from the app config script', () => {
+    ;(window as unknown as { __BC_APP_CONFIG__?: { USER_CONTENT_ORIGIN: string } }).__BC_APP_CONFIG__ =
+      { USER_CONTENT_ORIGIN: 'https://apps.example/sandbox' }
+    expect(liveUserContentOrigin()).toBe('https://apps.example')
   })
 
   it('uses one sandbox attribute for playground and render embeds', () => {
