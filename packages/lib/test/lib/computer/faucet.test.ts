@@ -15,7 +15,8 @@ describe('faucet', () => {
       satoshis: BigInt(1e8),
     })
 
-    // Check balance
+    // Check balance once the node has indexed the transaction
+    await c.waitForIndexed(utxo.txId)
     const { balance } = await c.getBalance()
     expect(balance).eq(BigInt(1e8))
   })
@@ -26,7 +27,8 @@ describe('faucet', () => {
     const c2 = new Computer({ chain, network, url })
 
     // fund c2 using c1
-    await c1.faucet(1e8, c2.getAddress())
+    const { txId } = await c1.faucet(1e8, c2.getAddress())
+    await c2.waitForIndexed(txId)
 
     // Check that c1 did not receive funds
     const { balance: b1 } = await c1.getBalance()

@@ -1,5 +1,5 @@
 import { Computer, Contract } from '@bitcoin-computer/lib'
-import { chain, expect, network, url } from '../../utils/index.js'
+import { chain, expect, network, url, waitForBlockIndexed } from '../../utils/index.js'
 
 describe('rpc', () => {
   // A smart contract
@@ -39,10 +39,13 @@ describe('rpc', () => {
   // Mine a block to a specific address (only available on regtest)
   it('Should call generateToAddress', async () => {
     const { balance: balanceBefore } = await computer.getBalance()
-    await computer.rpc('generateToAddress', `1 ${computer.getAddress()}`)
+    const [blockHash] = await computer.rpc('generateToAddress', `1 ${computer.getAddress()}`)
     const randomAddress = new Computer({ chain, network, url }).getAddress()
     await computer.rpc('generatetoaddress', `99 ${randomAddress}`)
 
+    // Wait until the node has indexed the block that pays computer
+    const { height } = await computer.rpc('getBlock', `${blockHash} 1`)
+    await waitForBlockIndexed(computer, height)
     const { balance: balanceAfter } = await computer.getBalance()
     expect(balanceAfter - balanceBefore - BigInt(50e8) < BigInt(1e5)).to.be.true
   })
