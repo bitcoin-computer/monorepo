@@ -11,22 +11,22 @@ Miner fees are paid to the miners as usual. You can configure the `satsPerByte` 
 
 ## BCDB's Fee
 
-Bitcoin Computer transactions that store metadata on chain include small data outputs. The user's software adds these outputs to the transaction. Each data output holds up to 62 bytes of on-chain metadata and carries the host chain's minimum relay amount, which is funded by the user. That amount is BCDB's fee for the software.
+Bitcoin Computer transactions that store metadata on chain include small data outputs. The user's software adds these outputs to the transaction, and software published by BCDB Inc. includes a public key controlled by BCDB Inc. in each of them. Each data output holds up to 62 bytes of on-chain metadata and carries the host chain's minimum relay amount, which is funded by the user. That amount is BCDB's fee for the software.
 
-BCDB's fee depends only on the size of the transaction's on-chain metadata: the protocol uses one data output per 62 bytes of on-chain metadata. The rate is the same for every user.
+BCDB's fee depends only on the size of the transaction's on-chain metadata: the software uses one data output per 62 bytes of on-chain metadata, plus the descriptor output described below. The rate is the same for every user.
 
 ### Schedule
 
-The table below shows BCDB's fee for one data output on each supported chain. The USD values are approximate and assume BTC at $100,000, LTC at $100, DOGE at $0.15, and PEPE at $0.000005.
+The table below shows BCDB's fee for one data output on each supported chain.
 
-| Chain | BCDB's Fee per Data Output | USD Value (approx.) |
-| ----- | -------------------------- | ------------------- |
-| BTC   | 786 satoshis               | ~ $0.79             |
-| LTC   | 7,860 litoshis             | ~ $0.0079           |
-| DOGE  | 0.01 DOGE                  | ~ $0.0015           |
-| PEPE  | 0.01 PEPE                  | ~ $0.00000005       |
+| Chain | BCDB's Fee per Data Output |
+| ----- | -------------------------- |
+| BTC   | 786 satoshis               |
+| LTC   | 7,860 litoshis             |
+| DOGE  | 0.01 DOGE                  |
+| PEPE  | 0.01 PEPE                  |
 
-The total of BCDB's fee for a transaction is the number of its data outputs, including the descriptor output described below, multiplied by the per-output amount of the chain. The actual amount of a data output can vary slightly with the size of its script.
+The total of BCDB's fee for a transaction is the number of its data outputs, including the descriptor output described below, multiplied by the per-output amount of the chain. On BTC and LTC, the amount of a data output depends on the size of its script. The table shows the amount for a full data output; an output whose script holds only one piece of metadata instead of two carries 684 satoshis on BTC or 6,840 litoshis on LTC. On DOGE and PEPE the amount is a flat 0.01 per output.
 
 BCDB changes the schedule only by publishing a new schedule and software release at least 30 days in advance.
 
