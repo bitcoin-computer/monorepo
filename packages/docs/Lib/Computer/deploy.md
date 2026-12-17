@@ -24,7 +24,7 @@ The `deploy` function stores a JavaScript module on the blockchain and returns a
 
 Module deploys are **not** smart-object transitions. They do not store `{ exp, env, mod, v }` metadata. Use [`computer.load`](./load.md) to retrieve and evaluate a module; [`computer.decode`](./decode.md) rejects module deploy transactions.
 
-The rationale for deploying modules is to minimize on-chain data (and thereby the technical on-chain storage costs / hygiene dust): a module can be deployed once (preferably via taproot) and then referenced to create or update many smart objects using tiny expressions. This keeps using transactions small. This is unlike on-chain objects whose associated data is tied to a single use/revision. See the [Fees](../../fees.md) "User Choices..." section for full minimization guidance.
+The rationale for deploying modules is to minimize on-chain data (and thereby BCDB's fee): a module can be deployed once (preferably via taproot) and then referenced to create or update many smart objects using tiny expressions. This keeps using transactions small. This is unlike on-chain objects whose associated data is tied to a single use/revision. See the [Fees](../../fees.md) "Reducing On-Chain Metadata" section for full minimization guidance.
 
 ### On-chain encoding
 
@@ -38,13 +38,13 @@ The protocol supports two module storage types:
   } // module source only; no encryption
   ```
 
-  These data outputs use bare multisig scripts. The maximum module size is about 18 kB; larger modules must be split into chunks of less than 18 kB and recombined in another module. _Module encoding transactions using `multisig` generate hygiene dust outputs_ (see Fees for scope and costs).
+  These data outputs use bare multisig scripts. The maximum module size is about 18 kB; larger modules must be split into chunks of less than 18 kB and recombined in another module. _Module encoding transactions using `multisig` generate data outputs that carry BCDB's fee_ (see Fees for scope and costs).
 
-- **`taproot`** — Two transactions (commit + reveal). The commit tx locks a taproot output whose leaf commits to the data; the reveal tx spends that output and embeds the full module source in the **input witness**, inside a script-path envelope tagged with protocol id **`BC`**. Content type is `text/javascript`. These modules can be close to 400 kB or even close to 4 MB (if you know a miner that will include them). Module storage is 4× cheaper due to the SegWit discount. _Crucially, taproot module encoding transactions generate no hygiene dust outputs._
+- **`taproot`** — Two transactions (commit + reveal). The commit tx locks a taproot output whose leaf commits to the data; the reveal tx spends that output and embeds the full module source in the **input witness**, inside a script-path envelope tagged with protocol id **`BC`**. Content type is `text/javascript`. These modules can be close to 400 kB or even close to 4 MB (if you know a miner that will include them). Module storage is 4× cheaper due to the SegWit discount. _Crucially, taproot module encoding transactions generate no data outputs._
 
 Encryption of module payloads is not supported yet (may be added later). Only new-format deploys (`{ ept }` / `BC`) are valid; legacy shapes that stored modules as transition `exp` fields or non-`BC` inscription envelopes are not read.
 
-To select the module storage type, pass either `multisig` or `taproot` into the property `moduleStorageType` of the `Computer` constructor. If `moduleStorageType` is not specified, it will use `taproot` if available and `multisig` otherwise. For minimization of on-chain data and hygiene dust (and the UX trade-offs of single-tx vs. two-tx), see the [Fees](../../fees.md) documentation, especially "User Choices to Control On-Chain Data and Hygiene Dust Costs" and the bare-multisig rationale (single-tx direct data for high-throughput reliability).
+To select the module storage type, pass either `multisig` or `taproot` into the property `moduleStorageType` of the `Computer` constructor. If `moduleStorageType` is not specified, it will use `taproot` if available and `multisig` otherwise. For reducing on-chain data and BCDB's fee (and the UX trade-offs of single-tx vs. two-tx), see the [Fees](../../fees.md) documentation, especially "Reducing On-Chain Metadata".
 
 See also [`Transaction.onChainMetaData`](../Transaction/index.md#onchainmetadata) for how metadata differs between transitions and module deploys.
 

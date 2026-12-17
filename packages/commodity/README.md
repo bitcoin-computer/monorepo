@@ -394,5 +394,4 @@ npm run lint
 ## License
 
 MIT License (see `LICENSE.md`).  
-Patented technology requires payment for mainnet / production use; see project
-legal materials for details.
+Patented technology (U.S. Patent Nos. 11,188,911 and 11,694,197 and related family members) is currently available under free open terms for all uses. BCDB Inc. reserves the right to introduce paid commercial licensing terms in the future. Transactions created before 2026-06-15 are grandfathered. See [LEGAL.md](./LEGAL.md) for details.

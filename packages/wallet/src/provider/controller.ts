@@ -45,6 +45,10 @@ export class DrawerController {
   private pending: Pending | null = null
   private signing = false
 
+  get hasRequest(): boolean {
+    return this.pending !== null
+  }
+
   constructor(private readonly options: DrawerControllerOptions) {}
 
   async onParentMessage(event: MessageEvent): Promise<void> {
@@ -63,6 +67,12 @@ export class DrawerController {
       this.respond(event.origin, request.id, { ok: true })
       return
     }
+    if (request.method === 'close') {
+      this.close()
+      return
+    }
+    // A restarted drawer delivers the same request again. That is not a second signature.
+    if (this.pending?.id === request.id) return
     if (this.pending) {
       this.fail(event.origin, request.id, 'A request is already open.')
       return
@@ -89,6 +99,7 @@ export class DrawerController {
       previous: {},
       broadcast: params.broadcast === true,
     }
+    this.options.onChange?.()
     try {
       let effect: EffectView | undefined
       if (params.build) {
@@ -108,6 +119,7 @@ export class DrawerController {
       if (this.pending?.id === request.id) {
         this.pending = null
         this.card = null
+        this.options.onChange?.()
       }
       this.fail(
         event.origin,

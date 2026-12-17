@@ -28,3 +28,17 @@ export const sleep = (ms: number): Promise<void> =>
   new Promise((resolve) => {
     setTimeout(resolve, ms)
   })
+
+// Waits until the node has indexed every block up to and including `height`.
+export const waitForBlockIndexed = async (
+  computer: { getIndexedTip(): Promise<number> },
+  height: number,
+  timeoutMs = 30_000,
+): Promise<void> => {
+  const start = Date.now()
+  while ((await computer.getIndexedTip()) < height) {
+    if (Date.now() - start > timeoutMs)
+      throw new Error(`Timeout waiting for block ${height} to be indexed`)
+    await sleep(100)
+  }
+}

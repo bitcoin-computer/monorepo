@@ -142,6 +142,59 @@ describe('drawer controller', () => {
     expect(signs).toEqual(['cHNidA=='])
   })
 
+  it('ignores a repeated delivery of the open request', async () => {
+    const { controller, replies, signs } = setup()
+    await controller.onParentMessage(message('https://dex.example', signRequest))
+    await controller.onParentMessage(message('https://dex.example', signRequest))
+    expect(replies).toEqual([])
+    expect(signs).toEqual([])
+    expect(controller.card?.fee).toBe(100)
+  })
+
+  it('shows a request while the card is still loading, and cancel does not sign', async () => {
+    let release: () => void = () => {}
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const replies: unknown[] = []
+    const signs: unknown[] = []
+    let changes = 0
+    const controller = new DrawerController({
+      frameAncestors: 'https://explorer.example',
+      address: 'addr',
+      publicKey: '02',
+      parent,
+      reply: (_origin, body) => replies.push(body),
+      onChange: () => {
+        changes += 1
+      },
+      describe: async () => {
+        await gate
+        return view
+      },
+      sign: async (psbt) => {
+        signs.push(psbt)
+        return 'signed-psbt'
+      },
+    })
+    const pending = controller.onParentMessage(message('https://explorer.example', signRequest))
+    await Promise.resolve()
+    expect(controller.card).toBeNull()
+    expect(controller.hasRequest).toBe(true)
+    expect(changes).toBe(1)
+    controller.decline()
+    expect(controller.hasRequest).toBe(false)
+    expect(controller.card).toBeNull()
+    expect(signs).toEqual([])
+    expect(replies).toEqual([
+      { channel: PROVIDER_CHANNEL, id: '1', error: { message: DECLINED } },
+    ])
+    release()
+    await pending
+    expect(controller.card).toBeNull()
+    expect(signs).toEqual([])
+  })
+
   it('decline errors and does not sign', () => {
     const { controller, replies, signs } = setup()
     return controller.onParentMessage(message('https://explorer.example', signRequest)).then(() => {
@@ -268,6 +321,18 @@ describe('drawer controller', () => {
     await controller.onParentMessage(message('https://dex.example', signRequest))
     controller.close()
     expect(signs).toEqual([])
+    expect(replies).toEqual([{ channel: PROVIDER_CHANNEL, id: '1', error: { message: CLOSED } }])
+  })
+
+  it('a close message drops the card and does not sign', async () => {
+    const { controller, replies, signs } = setup()
+    await controller.onParentMessage(message('https://dex.example', signRequest))
+    await controller.onParentMessage(
+      message('https://dex.example', { channel: PROVIDER_CHANNEL, id: '9', method: 'close' }),
+    )
+    expect(signs).toEqual([])
+    expect(controller.card).toBeNull()
+    expect(controller.hasRequest).toBe(false)
     expect(replies).toEqual([{ channel: PROVIDER_CHANNEL, id: '1', error: { message: CLOSED } }])
   })
 })

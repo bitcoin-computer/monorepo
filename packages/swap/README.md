@@ -94,7 +94,7 @@ If you want to add a feature we recommend to create a fork. Let us know if you h
 
 This software is licensed under the MIT License. See the [LICENSE.md](./LICENSE.md) file.
 
-This software includes patented technology that requires payment for use on mainnet or production environments. Please review the [LEGAL.md](./LEGAL.md) file for details on patent usage and payment requirements.
+This software includes patented technology (U.S. Patent Nos. 11,188,911 and 11,694,197 and related family members). The patented technology is currently available under free open terms for all uses. BCDB Inc. reserves the right to introduce paid commercial licensing terms in the future. Transactions created before 2026-06-15 are grandfathered. See [LEGAL.md](./LEGAL.md) for details.
 
 [node]: https://github.com/bitcoin-computer/monorepo/tree/main/packages/node
 [ts-badge]: https://img.shields.io/badge/TypeScript-4.5-blue.svg

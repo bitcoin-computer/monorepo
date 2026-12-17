@@ -1,5 +1,5 @@
 import { ReactNode } from 'react'
-import { Modal } from '@bitcoin-computer/components'
+import { useWalletSession } from '@bitcoin-computer/components'
 import { secondaryBtnClassName } from './classes'
 
 function PrimaryButton({
@@ -53,6 +53,7 @@ function ActionControls({
   previewLabel: string
   compact?: boolean
 }) {
+  const session = useWalletSession()
   const shownPreviewLabel = compact && previewLabel === 'Preview effect' ? 'Preview' : previewLabel
 
   return (
@@ -77,13 +78,13 @@ function ActionControls({
         {primaryLabel}
       </PrimaryButton>
       {!loggedIn ? (
-        compact ? (
-          <span className="shrink-0 text-sm font-medium text-blue-600 dark:text-blue-400 underline">
-            <Modal.ShowButton id="sign-in-modal" text="Sign in" />
-          </span>
-        ) : (
-          <Modal.ShowButton id="sign-in-modal" text="Sign in to broadcast" />
-        )
+        <button
+          type="button"
+          className={`${compact ? 'shrink-0 ' : ''}text-sm font-medium text-blue-600 underline dark:text-blue-400`}
+          onClick={() => void session?.connect()}
+        >
+          Connect wallet
+        </button>
       ) : null}
     </>
   )

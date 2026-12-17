@@ -274,6 +274,4 @@ features we recommend forking; let us know what you build and we can link to it.
 
 MIT License — see [LICENSE.md](./LICENSE.md).
 
-This software includes patented technology that requires payment for use on
-mainnet or production environments. Please review [LEGAL.md](./LEGAL.md) for
-details.
+This software includes patented technology (U.S. Patent Nos. 11,188,911 and 11,694,197 and related family members). The patented technology is currently available under free open terms for all uses. BCDB Inc. reserves the right to introduce paid commercial licensing terms in the future. Transactions created before 2026-06-15 are grandfathered. See [LEGAL.md](./LEGAL.md) for details.

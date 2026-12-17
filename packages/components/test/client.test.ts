@@ -23,7 +23,8 @@ describe('WalletClient', () => {
     const { posted, source, iframe } = frame()
     client.attach(iframe)
     const pending = client.request('getAddresses')
-    expect(posted).toEqual([])
+    expect(posted).toHaveLength(1)
+    const id = (posted[0] as { id: string }).id
     client.handleMessage({
       origin: 'https://evil.example',
       source,
@@ -34,13 +35,13 @@ describe('WalletClient', () => {
       source: {},
       data: { channel: PROVIDER_CHANNEL, ready: true },
     } as MessageEvent)
-    expect(posted).toEqual([])
+    expect(posted).toHaveLength(1)
     client.handleMessage({
       origin: 'https://wallet.example',
       source,
       data: { channel: PROVIDER_CHANNEL, ready: true },
     } as MessageEvent)
-    const id = (posted[0] as { id: string }).id
+    expect((posted[1] as { id: string }).id).toBe(id)
     client.handleMessage({
       origin: 'https://evil.example',
       source,
@@ -65,11 +66,98 @@ describe('WalletClient', () => {
     await expect(pending).resolves.toEqual({ address: 'yes' })
   })
 
+  it('keeps the request pending when the frame cannot take a message', async () => {
+    const client = new WalletClient({ walletOrigin: 'https://wallet.example' })
+    let open = false
+    const posted: { method?: string }[] = []
+    const source = {
+      postMessage(body: unknown) {
+        if (!open) throw new TypeError("Cannot read properties of null (reading '_origin')")
+        posted.push(body as { method?: string })
+      },
+    }
+    client.attach({ contentWindow: source } as unknown as HTMLIFrameElement)
+    const pending = client.request('getAddresses')
+    let state = 'pending'
+    void pending.then(
+      () => {
+        state = 'resolved'
+      },
+      () => {
+        state = 'rejected'
+      },
+    )
+    await Promise.resolve()
+    expect(state).toBe('pending')
+    expect(posted).toEqual([])
+    open = true
+    client.handleMessage({
+      origin: 'https://wallet.example',
+      source,
+      data: { channel: PROVIDER_CHANNEL, ready: true },
+    } as MessageEvent)
+    expect(posted.map((body) => body.method)).toEqual(['getAddresses'])
+    client.cancel()
+    await expect(pending).rejects.toThrow(CLOSED)
+  })
+
   it('rejects an open signPsbt when the drawer closes', async () => {
     const client = new WalletClient({ walletOrigin: 'https://wallet.example' })
     const { iframe } = frame()
     client.attach(iframe)
     const pending = client.request('signPsbt', { psbt: 'aa' })
+    client.close()
+    await expect(pending).rejects.toThrow(CLOSED)
+  })
+
+  it('cancel rejects the request, tells the drawer to drop it, and keeps the session', async () => {
+    const client = new WalletClient({ walletOrigin: 'https://wallet.example' })
+    const { posted, source, iframe } = frame()
+    client.attach(iframe)
+    client.handleMessage({
+      origin: 'https://wallet.example',
+      source,
+      data: { channel: PROVIDER_CHANNEL, ready: true },
+    } as MessageEvent)
+    const pending = client.request('signPsbt', { psbt: 'aa' })
+    client.cancel()
+    await expect(pending).rejects.toThrow(CLOSED)
+    expect(posted.map((body) => (body as { method: string }).method)).toEqual(['signPsbt', 'close'])
+    posted.length = 0
+    const next = client.request('getAddresses')
+    expect((posted[0] as { method: string }).method).toBe('getAddresses')
+    const id = (posted[0] as { id: string }).id
+    client.handleMessage({
+      origin: 'https://wallet.example',
+      source,
+      data: { channel: PROVIDER_CHANNEL, id, result: { address: 'ltc1q' } },
+    } as MessageEvent)
+    await expect(next).resolves.toEqual({ address: 'ltc1q' })
+  })
+
+  it('sends again after the drawer locks', async () => {
+    const client = new WalletClient({ walletOrigin: 'https://wallet.example' })
+    const { posted, source, iframe } = frame()
+    client.attach(iframe)
+    client.handleMessage({
+      origin: 'https://wallet.example',
+      source,
+      data: { channel: PROVIDER_CHANNEL, ready: true },
+    } as MessageEvent)
+    client.handleMessage({
+      origin: 'https://wallet.example',
+      source,
+      data: { channel: PROVIDER_CHANNEL, ready: false },
+    } as MessageEvent)
+    const pending = client.request('signPsbt', { psbt: 'aa' })
+    expect((posted[0] as { method: string }).method).toBe('signPsbt')
+    client.handleMessage({
+      origin: 'https://wallet.example',
+      source,
+      data: { channel: PROVIDER_CHANNEL, ready: true },
+    } as MessageEvent)
+    expect(posted.map((body) => (body as { method: string }).method)).toEqual(['signPsbt', 'signPsbt'])
+    expect((posted[0] as { id: string }).id).toBe((posted[1] as { id: string }).id)
     client.close()
     await expect(pending).rejects.toThrow(CLOSED)
   })

@@ -13,7 +13,10 @@ export function parseRequest(data) {
         return undefined;
     if (typeof data.id !== 'string' || data.id.length === 0)
         return undefined;
-    if (data.method !== 'getAddresses' && data.method !== 'signPsbt' && data.method !== 'disconnect')
+    if (data.method !== 'getAddresses' &&
+        data.method !== 'signPsbt' &&
+        data.method !== 'disconnect' &&
+        data.method !== 'close')
         return undefined;
     return {
         channel: PROVIDER_CHANNEL,

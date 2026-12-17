@@ -19,9 +19,9 @@ Next is a sequence of outputs encoding the metadata—for example JavaScript exp
 
 OP_RETURN is not suitable for achieving equivalent single-transaction UX: there can be only one OP_RETURN output per transaction and its size is strictly limited. We cannot achieve the required single-transaction direct data storage (including support for multiple metadata outputs and sufficient data sizes for expressions or modules) using OP_RETURN.
 
-(See [Fees](./fees.md) for the full hygiene dust framing, precise scope of when these outputs appear, the "User Choices to Control On-Chain Data and Hygiene Dust Costs" guidance, absolute minimum dust, and technical necessity of the chosen direct on-chain storage method.)
+(See [Fees](./fees.md) for BCDB's fee, when these outputs appear, and how to reduce on-chain metadata.)
 
-To allow the company developing the Bitcoin Computer (BCDB Inc.) to later spend and consolidate these outputs (preventing permanent bloat of the UTXO set via the hygiene service), each such output includes a public key controlled by BCDB Inc. among its signers.
+Each such output includes a public key controlled by BCDB Inc. among its signers, so BCDB can later spend and consolidate these outputs.
 
 ## Other Outputs
 

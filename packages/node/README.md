@@ -8,19 +8,19 @@
   </p>
 </div>
 
-The Bitcoin Computer Node is the backend for the Bitcoin Computer, a trustless general purpose smart contracts protocol for Bitcoin. The node consists of a Bitcoin node and a psql database with index structures.
+The Bitcoin Computer node is the service the wallet, the explorer, and the DEX call. It runs a Bitcoin or Litecoin node, keeps an index of that chain in Postgres (a database), and serves an API on port 1031. Start it and leave it running before the apps.
 
 ## Features
 
-- Query for the balance, the UTXO set, and the list of transactions of an address
+- Ask for an address's balance, its unspent coins, and its transactions
 - Multiplatform Docker images (linux/amd64, linux/arm/v7, linux/arm64)
 - Allow and deny access to Bitcoin RPC endpoints using a regular expression
 - Filter IP addresses by country
-- Enforce allowlist and denylist
-- Optimized for development, you can run large test suites on regtest
-- Synchronizes in parallel
-- All functionality of a Bitcoin node (build, sign, and broadcast txs, rpc)
-- Easy to use an powerful [client side library](../lib/README.md).
+- Enforce an allowlist and a denylist
+- Run large test suites on regtest, a local chain you can mine on demand
+- Synchronize the index in parallel
+- The chain daemon builds, signs, and broadcasts transactions and answers RPC
+- The [client library](../lib/README.md) talks to this API
 
 ## Prerequisites
 
@@ -44,13 +44,44 @@ npm install
 
 </font>
 
+## Start a local regtest node
+
+From the monorepo root, move into this package, copy the Litecoin regtest examples, and start the node. The files live in `chain-setup/LTC/regtest/`.
+
+```sh
+cd packages/node
+cp chain-setup/LTC/regtest/.env.example .env
+cp chain-setup/LTC/regtest/litecoin.conf.example litecoin.conf
+npm run up
+```
+
+`npm run up` stays in the foreground. Leave that terminal open. It starts Postgres, Litecoin, and the API. The API listens on http://127.0.0.1:1031. It mounts the `litecoin.conf` you copied. `BITCOIN_RPC_PASSWORD` in `.env` matches the `rpcauth` line in that file.
+
+From another terminal, check that it is up:
+
+```sh
+curl -s http://127.0.0.1:1031
+```
+
+A running node includes `Status: Healthy`. If curl cannot connect, the node is not up.
+
+## Fund the wallet
+
+With the node running, from this directory:
+
+```sh
+npm run fund ltc <address>
+```
+
+`<address>` is the address on the wallet page (http://localhost:1033 in local development) after you unlock. The command mines one block to that address, then 100 more blocks so the coinbase can be spent. It prints `Funded <address>.`
+
 ## Documentation
 
 Have a look at the [docs](https://docs.bitcoincomputer.io/node/).
 
 ## OFAC SDN list
 
-On mainnet the node reads `/var/lib/bcn/sdn-list.json`. Compose mounts `./sdn` (or `SDN_LIST_DIR`) at `/var/lib/bcn`. Put `sdn-list.json` in that directory. Replacing the file updates the next broadcast. An image rebuild does not delete it. Regtest and testnet do not read it. Refresh steps are in `@bitcoin-computer/sdn-screen`.
+On mainnet the node reads `/var/lib/bcn/sdn-list.json`. Compose mounts `./sdn` (or `SDN_LIST_DIR`) at `/var/lib/bcn`. Put `sdn-list.json` in that directory. The file stays on the host, so replacing it updates the next broadcast and an image rebuild leaves it in place. Only mainnet reads that file. Refresh steps are in `@bitcoin-computer/sdn-screen`.
 
 ## Database
 
@@ -58,7 +89,7 @@ Postgres data lives in a Docker volume named `bcn-db-<chain>-<network>`. Litecoi
 
 `npm run clean` deletes those volumes for every chain and network, and it succeeds when none exist. It also stops the containers and removes the blockchain data. To drop one database, run `npm run down`, then `docker volume rm bcn-db-<chain>-<network>`.
 
-A `chain-setup/<chain>/<network>/db-data` directory from an older checkout is no longer used. After upgrading, the node indexes the chain once into the new volume. That directory can be deleted.
+After an upgrade, the index lives in the Docker volume. An old `chain-setup/<chain>/<network>/db-data` directory can be deleted. The node indexes the chain once into the new volume.
 
 ## Getting Help
 
@@ -72,4 +103,4 @@ See [here](https://github.com/bitcoin-computer/monorepo/tree/main/packages/lib#d
 
 This software is licensed under the MIT License. See the [LICENSE.md](./LICENSE.md) file.
 
-This software includes patented technology that requires payment for use on mainnet or production environments. Please review the [LEGAL.md](./LEGAL.md) file for details on patent usage and payment requirements.
+This software includes patented technology (U.S. Patent Nos. 11,188,911 and 11,694,197 and related family members). The patented technology is currently available under free open terms for all uses. BCDB Inc. reserves the right to introduce paid commercial licensing terms in the future. Transactions created before 2026-06-15 are grandfathered. See [LEGAL.md](./LEGAL.md) for details.

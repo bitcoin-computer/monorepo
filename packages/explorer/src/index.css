@@ -16,6 +16,24 @@ code {
 }
 
 /* Playground CodeEditor (react-simple-code-editor + Prism) */
+/* prism.css draws a 1px white text shadow and an operator background. The editor's
+   transparent textarea sits on top, so both make the highlighting look offset.
+   body raises specificity so this wins whichever stylesheet loads last. */
+body pre[class*='language-'],
+body code[class*='language-'] {
+  text-shadow: none;
+}
+body .token.operator,
+body .token.entity,
+body .token.url {
+  background: none;
+}
+/* Plain identifiers are black in prism.css. The shadow used to hide that on a dark page. */
+@media (prefers-color-scheme: dark) {
+  body pre[class*='language-'] {
+    color: #e5e7eb;
+  }
+}
 .dark .token.comment,
 .dark .token.prolog,
 .dark .token.doctype,

@@ -1,3 +1,5 @@
+import { explainNodeError } from './node-error';
+export { explainNodeError, isNodeUnreachable, userFacingError } from './node-error';
 const isJUndefined = (a) => typeof a === 'undefined';
 const isJNull = (a) => a === null;
 const isJBoolean = (a) => typeof a === 'boolean';
@@ -83,6 +85,9 @@ export function isMissingOrSpentError(error) {
     return collectErrorFragments(error).some((s) => SPENT_INPUT_RE.test(s));
 }
 export const getErrorMessage = (error) => {
+    const down = explainNodeError(error);
+    if (down)
+        return down;
     if (isMissingOrSpentError(error))
         return OLD_REVISION_MESSAGE;
     if (error?.response?.data?.error ===
