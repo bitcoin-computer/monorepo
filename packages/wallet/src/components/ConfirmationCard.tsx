@@ -55,7 +55,9 @@ export function ConfirmationCard({
       {effect ? (
         <PreSignView effect={effect} note="Effect from the transaction builder." />
       ) : (
-        <p className="text-sm text-gray-500">The app did not include an effect.</p>
+        <p className="text-sm text-gray-500">
+          No state preview was attached. The inputs and outputs below are what you sign.
+        </p>
       )}
       {view.partial ? <p className="text-sm dark:text-white">This transaction is partial.</p> : null}
       <Rows

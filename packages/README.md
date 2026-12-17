@@ -25,7 +25,7 @@ This monorepo contains the following packages.
 ## Templates
 
 - [Node.js Template](https://github.com/bitcoin-computer/monorepo/tree/main/packages/nodejs-template#readme) - A template for starting a new server side app
-- [React Template](https://github.com/bitcoin-computer/monorepo/tree/main/packages/cra-template#readme) - A template for starting a new client side app
+- [React Template](https://github.com/bitcoin-computer/monorepo/tree/main/packages/vite-template#readme) - A template for starting a new client side app
 
 ## Documentation
 

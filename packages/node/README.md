@@ -44,6 +44,28 @@ npm install
 
 </font>
 
+## Start a local regtest node
+
+From this directory, copy the Litecoin regtest examples and start the node. The files live in `chain-setup/LTC/regtest/`.
+
+```sh
+cp chain-setup/LTC/regtest/.env.example .env
+cp chain-setup/LTC/regtest/litecoin.conf.example litecoin.conf
+npm run up
+```
+
+`npm run up` starts Postgres, Litecoin, and the API. The API listens on http://127.0.0.1:1031. It mounts the `litecoin.conf` you copied. `BITCOIN_RPC_PASSWORD` in `.env` matches the `rpcauth` line in that file.
+
+## Fund the wallet
+
+With the node running, from this directory:
+
+```sh
+npm run fund ltc <address>
+```
+
+`<address>` is the wallet address shown in the wallet app. The command mines one block to that address, then 100 more blocks so the coinbase can be spent.
+
 ## Documentation
 
 Have a look at the [docs](https://docs.bitcoincomputer.io/node/).

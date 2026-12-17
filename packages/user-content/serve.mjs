@@ -85,7 +85,12 @@ const server = createServer(async (req, res) => {
     res.end(data)
   } catch {
     res.statusCode = 404
-    res.end('Not found')
+    const path = (url || '/').split('?')[0]
+    res.end(
+      path === '/'
+        ? 'This host serves /sandbox.html for embedders. There is no page at /.'
+        : 'Not found',
+    )
   }
 })
 
