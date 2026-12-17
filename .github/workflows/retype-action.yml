@@ -9,7 +9,13 @@ jobs:
   publish:
     name: Publish to retype branch
 
-    runs-on: ubuntu-latest
+    # ubuntu-latest is 26.04. Retype 4.6.0 builds this site on 24.04 and
+    # fails on 26.04 with a negative StringBuilder capacity while rendering
+    # one page. The last green publish (run 35035210110) used 24.04.
+    runs-on: ubuntu-24.04
+
+    permissions:
+      contents: write
 
     steps:
       - uses: actions/checkout@v3
@@ -19,8 +25,6 @@ jobs:
           dotnet-version: 7.0.x
 
       - uses: retypeapp/action-build@latest
-        with:
-          input: packages/docs
 
       - uses: retypeapp/action-github-pages@latest
         with:
