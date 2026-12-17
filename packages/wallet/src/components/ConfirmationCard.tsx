@@ -81,7 +81,7 @@ export function ConfirmationCard({
           </p>
           <p className="text-sm dark:text-white">
             Network fee:{' '}
-            <span className="font-mono">{view.fee - (view.bcdbFee ?? 0)} satoshis</span>
+            <span className="font-mono">{view.fee} satoshis</span>
           </p>
         </>
       )}

@@ -74,8 +74,9 @@ describe('confirmation card', () => {
     render(<ConfirmationCard view={withFee} onConfirm={() => {}} onDecline={() => {}} />)
     const card = screen.getByTestId('confirmation-card')
     expect(card).toHaveTextContent("BCDB's fee: 7860 satoshis")
-    expect(card).toHaveTextContent('Network fee: 2140 satoshis')
-    expect(7860 + 2140).toBe(withFee.fee)
+    // view.fee is inputs minus outputs, so the BCDB data outputs are not in it.
+    expect(card).toHaveTextContent('Network fee: 10000 satoshis')
+    expect(card).not.toHaveTextContent('Network fee: 2140 satoshis')
   })
 
   it("shows BCDB's fee as 0 for a transaction without data outputs", () => {
