@@ -1,103 +1,91 @@
 <div align="center">
   <h1>Bitcoin Computer Wallet</h1>
   <p>
-    A Bitcoin and Litecoin Wallet for Payments and Smart Contracts
+    A self-custody wallet for payments and smart contracts
     <br />
-    <a href="http://bitcoincomputer.io/">website</a> &#183; <a href="http://docs.bitcoincomputer.io/">docs</a>
+    <a href="https://bitcoincomputer.io/">website</a> &#183; <a href="https://docs.bitcoincomputer.io/">docs</a>
   </p>
 </div>
 
-## Prerequisites
+The Bitcoin Computer Wallet is a browser wallet for Litecoin and Bitcoin that holds your coins and the smart objects you own. Your recovery phrase is encrypted with your password and never leaves your browser. Apps such as the [explorer](../explorer/README.md) connect to the wallet without ever seeing your keys, and before anything is signed the wallet shows you what the transaction will do to your objects, which coins go in and out, and the fee. You can unlock it with a password or a passkey, and on a local test chain a single click funds it. This README shows how to start the wallet with one command, how to use it, how an app connects to it, how to configure and deploy it, and finally how it protects your keys.
 
-You need to have [git](https://www.git-scm.com/) and [node.js](https://nodejs.org/) installed.
+## Quick Start
 
-## Installation
-
-Follow the instructions below to install the [Bitcoin Computer Monorepo](https://github.com/bitcoin-computer/monorepo).
-
-<font size=1>
+The wallet needs a Bitcoin Computer node. The [explorer quick start](../explorer/README.md#quick-start) starts a local node, the wallet, and the apps that use it together. With a node running on http://127.0.0.1:1031, run from the monorepo folder:
 
 ```sh
-# Download the monorepo
-git clone https://github.com/bitcoin-computer/monorepo.git
-
-# Move into monorepo folder
-cd monorepo
-
-# Install the dependencies
-npm install
-
-# Move to the package
-cd packages/wallet
+cd packages/wallet && npm start
 ```
 
-</font>
+Open http://localhost:1033. Use `localhost` rather than `127.0.0.1`, because the browser stores a separate wallet for each address.
 
-## Usage
+Without a `.env` file the wallet uses Litecoin regtest, a private test chain where coins are free, and the local node. Apps on the usual local ports (the DEX on 1030, the explorer on 1032) may connect to it.
 
-The wallet is an origin of its own. It keeps the seed in an encrypted IndexedDB vault on that origin. Creating a wallet always requires a password of at least 8 characters (scrypt and AES-GCM). When the browser supports WebAuthn PRF, the same seed can also be stored as a passkey copy. Unlock always offers the password, and offers the passkey when this device has one. The relying party id is the wallet host. Smart objects do not run on this page.
+## Using the Wallet
 
-Apps that open the drawer must be on the same site as the wallet. Browsers partition storage by site, so a drawer on another site cannot read this vault. Localhost ports are the same site. `127.0.0.1` and `localhost` are not. Do not serve the wallet on the user-content origin.
+- **Create or restore.** Click **Create a wallet** and write down the 12 words. They are shown only once. Check **I have written down this phrase**, choose a password of at least 8 characters, and click **Save wallet**. **Restore a wallet** takes an existing 12-word phrase instead.
+- **Fund.** On regtest, click **Fund** in the sidebar to receive 1 LTC of test coins from the node. If that fails, copy **Address** and run `npm run fund ltc <address>` from `packages/node` (see [Fund the Wallet](../node/README.md#fund-the-wallet)).
+- **Send.** The **Send** page sends coins to an address. On mainnet it first checks the address against the OFAC sanctions list.
+- **Lock and unlock.** Click **Lock** in the sidebar when you are done. Reloading or closing the tab locks the wallet too. To unlock, enter your password, or click **Unlock with a passkey** if you saved one for this wallet.
 
-The drawer is this app at `/drawer`. An app does not hold the seed. It sets `WALLET_ORIGIN` to this origin (http://localhost:1033 in local development) and opens `/drawer` in an iframe. List that app's origin in `FRAME_ANCESTORS`, or the browser refuses the frame. The local example includes the explorer on port 1032 and the DEX on port 1030. The user unlocks with the password and confirms in the drawer. The app then broadcasts the signed transaction.
+## Connecting an App
 
-### Local development
+An app shows the wallet's `/drawer` page in an iframe, called the drawer. The explorer and the DEX in this monorepo connect this way through the wallet session in [`@bitcoin-computer/components`](../components). You unlock the drawer once per visit. After that, each time the app asks for a signature the drawer shows a confirmation card:
 
-Run the commands below and open [http://localhost:1033](http://localhost:1033). This process is the wallet. Vite prints `http://127.0.0.1:1033/`. Open `http://localhost:1033` instead. `127.0.0.1` is a different site, so a page opened there cannot use this drawer. The explorer in local development is [http://localhost:1032](http://localhost:1032). Open that on `localhost` too.
+- the effect of the transaction: the value it returns and the new state of the objects it changes,
+- each input and output, with its amount in satoshis,
+- the fee,
+- **Confirm** and **Decline**.
 
-<font size=1>
+The wallet signs only after you click **Confirm**, and the app broadcasts the signed transaction. If the app does not send the expression behind the transaction, the card says so and still shows the inputs, outputs, and fee.
 
-```bash
-cp .env.local.example .env
-npm run start
-```
+For the browser to show the drawer, the app's origin (the scheme, host, and port of its pages) has to be listed in `FRAME_ANCESTORS`. The local defaults already include the DEX and the explorer.
 
-</font>
+## Configuration
 
-`.env.local.example` uses Litecoin regtest and `NODE_URL=http://127.0.0.1:1031`. `.env.remote.example` uses the public regtest node instead. `.env.example` is the production shape: Litecoin mainnet, with `https://wallet.bitcoincomputer.io` as the default origin a self-hoster replaces.
+To change a setting, create `.env` in `packages/wallet` and restart. The example files are starting points:
 
-To serve a production build on the same port:
+- `.env.remote.example` uses the public Litecoin regtest node instead of a local one.
+- `.env.local.example` spells out the local defaults.
+- `.env.example` shows the settings of the hosted wallet on Litecoin mainnet.
 
-<font size=1>
+| Key | Role |
+| --- | --- |
+| `NODE_URL` | Node the wallet talks to. Default `http://127.0.0.1:1031`. |
+| `CHAIN` | `LTC`, `BTC`, `DOGE`, or `PEPE`. Default `LTC`. |
+| `NETWORK` | `mainnet`, `testnet`, or `regtest`. Default `regtest` with `npm start` and `mainnet` with `npm run serve`. |
+| `WALLET_ORIGIN` | Origin of the wallet. Passkeys are tied to its hostname. Default: the address the page is served from. |
+| `WALLET_PORT` | Port. Default `1033`. |
+| `FRAME_ANCESTORS` | Space-separated origins allowed to show the drawer. Defaults to the local app ports with `npm start`, and to none with `npm run serve`. |
+| `CONNECT_SRC` | Optional. Space-separated URLs the wallet page may call besides the node. An entry that contains `;` or `,` is refused. |
+| `SDN_LIST_FILE` | Sanctions list served at `/sdn-list.json`. Default `packages/node/sdn/sdn-list.json`. |
+| `VITE_SDN_LIST_URL` | Optional. URL the wallet fetches the sanctions list from instead. Set it before `npm run build:prod`. A list on another origin also has to be in `CONNECT_SRC`. |
+| `VITE_EXPLORER_URL` | Explorer the **Play** link opens. Default `http://localhost:1032` with `npm start`. Set it before `npm run build:prod`. |
 
-```bash
+`VITE_URL`, `VITE_CHAIN`, and `VITE_NETWORK` are accepted as aliases of `NODE_URL`, `CHAIN`, and `NETWORK`.
+
+## Deployment
+
+Build the static files, then serve them on the same port:
+
+```sh
 npm run build:prod
 npm run serve
 ```
 
-</font>
+`npm run serve` uses production defaults (mainnet, and no app may show the drawer), so set your values in `.env` first, starting from `.env.example`. This package's `docker-compose.yml` serves the same build in a container. Give the wallet its own origin, separate from every app and from the [sandbox](../user-content/README.md) that runs app code.
 
-`serve` reads `WALLET_ORIGIN`, `NODE_URL`, `USER_CONTENT_ORIGIN`, `FRAME_ANCESTORS`, `CHAIN`, `NETWORK`, `WALLET_PORT`, and `SDN_LIST_FILE` from the environment, and from `.env` when a key is not already set. `CONNECT_SRC` and `SDN_LIST_FILE` are optional.
+## Security
 
-The key page does not allow `unsafe-eval` and does not set `report-uri` or `report-to`. The library's caught constructor probes would otherwise be reported. Its `frame-src` is the wallet origin, so the drawer can load `/frame.html`. `/frame.html` is a separate document. Its response header allows `unsafe-eval`, lists the wallet origin in `script-src` (a null origin does not match `'self'`), sets `frame-ancestors` to the wallet origin plus `FRAME_ANCESTORS`, and sets `sandbox allow-scripts`. It does not set `Cross-Origin-Opener-Policy`. The frame and the drawer both set `Cross-Origin-Embedder-Policy: require-corp`. A drawer with that policy cannot load a frame that omits it. `serve` sets `Cross-Origin-Opener-Policy` on the drawer only. Opening the frame URL directly cannot read the wallet's storage. Production (CloudFront) must send that same frame header, plus `Access-Control-Allow-Origin: *` and `Cross-Origin-Resource-Policy: cross-origin`. A meta tag cannot set `sandbox`.
-
-### Docker
-
-This package has no Compose file. In a workspace checkout, build the static files with the `build:prod` command above, copy `stack/.env.example` to `stack/.env`, set the origins, and follow the workspace's stack/README.md.
-
-### Configuration
-
-| Key | Role |
-| --- | --- |
-| `WALLET_ORIGIN` | Origin of this app. The passkey relying party id is its host. |
-| `NODE_URL` | Bitcoin Computer node the wallet talks to. |
-| `FRAME_ANCESTORS` | Space-separated origins allowed to frame the wallet (`Content-Security-Policy` `frame-ancestors`). |
-| `CHAIN` | `LTC` for launch. |
-| `NETWORK` | `mainnet` in production, `regtest` in local development. |
-| `WALLET_PORT` | Host and container port. Default `1033`. |
-| `CONNECT_SRC` | Optional. Space-separated URLs. Each origin is added to `connect-src` and published in `/config.js`. Unset adds nothing. Compose passes the value through. An entry that contains `;` or `,` is refused. |
-| `SDN_LIST_FILE` | File `serve` returns for `GET /sdn-list.json`. Default `packages/node/sdn/sdn-list.json`, the same path as the dev server. Compose mounts `SDN_LIST_DIR` (default `packages/node/sdn`) at `/var/lib/bcn` and sets this to `/var/lib/bcn/sdn-list.json`. |
-| `VITE_SDN_LIST_URL` | Optional URL the wallet fetches instead of `/sdn-list.json`. Vite reads it when the app is built, so set it before `npm run build:prod`. A list on another origin has to be in `CONNECT_SRC`, or the page's content security policy blocks the fetch. |
-
-The page also accepts `VITE_URL`, `VITE_CHAIN`, and `VITE_NETWORK` as aliases of `NODE_URL`, `CHAIN`, and `NETWORK`.
-
-### Fund the Wallet
-
-See [Fund the wallet](../node/README.md#fund-the-wallet). The address is on the wallet page after you unlock.
+- **Encrypted recovery phrase.** The recovery phrase is the secret the wallet signs with. scrypt turns your password into an encryption key, and it is slow on purpose so that guessing passwords takes a long time. AES-GCM encrypts the phrase with that key and stores it in the browser's IndexedDB. If the stored bytes are changed, decryption fails, so tampering is detected.
+- **Unlocked only in memory.** Unlocking decrypts the phrase into the open page only. **Lock**, a reload, or closing the tab drops it. The encrypted copy, the address, and the public key stay in IndexedDB.
+- **Passkeys.** A passkey is a sign-in held by the browser or the device. When the browser supports it, the wallet can store a second encrypted copy of the phrase that a passkey unlocks. The passkey's own secret is never written to IndexedDB. Passkeys are registered for the hostname of `WALLET_ORIGIN`, so a passkey for one host cannot unlock a wallet on another.
+- **Separate origin.** Browsers keep each origin's storage apart, so apps that show the drawer cannot read the wallet's data. `frame-ancestors` limits which sites may show the drawer to those in `FRAME_ANCESTORS`.
+- **Strict content security policy.** A content security policy is the set of rules the browser enforces for a page: which scripts it may run, which servers it may call, and which sites may embed it. The wallet page does not allow `unsafe-eval`, so it cannot turn strings into code. The effect preview is computed in a hidden iframe at `/frame.html` that may evaluate code but holds no keys. It is served with `sandbox allow-scripts`, so it cannot read the wallet's IndexedDB, and its `script-src` names the wallet origin because a sandboxed page does not match `'self'`.
 
 ## Documentation
 
-Have a look at the [documentation](https://docs.bitcoincomputer.io/).
+The [Bitcoin Computer documentation](https://docs.bitcoincomputer.io/) explains how to write smart contracts, how objects and modules work, and the full `Computer` API.
 
 ## Getting Help
 

@@ -23,33 +23,7 @@
   </p>
 </div>
 
-Objects live in UTXOs. Ownership is as strong as holding bitcoin. No sidechains.
-No extra tokens. No trusted intermediaries. Computation cost is independent of
-the number of steps.
-
-Write normal JavaScript/TypeScript classes. Calling a method that changes state
-automatically builds, funds, signs and broadcasts a real transaction on a UTXO
-chain.
-
-Supported chains: Bitcoin · Litecoin · Dogecoin · Pepecoin
-
-## Why Bitcoin Computer?
-
-- **Native UTXO ownership** — Smart objects are stored in outputs. Only the
-  owner can update them.
-- **Cost independent of computational complexity** — All logic runs on the
-  client. You pay for the size of the metadata, not for the number of
-  computational steps.
-- **Real JavaScript** — No new language or virtual machine. Use the tools and
-  libraries you already know.
-- **Multichain by design** — The same contract code runs on Bitcoin, Litecoin,
-  Dogecoin and Pepecoin.
-- **Perfectly sharded** — Users only compute the objects they care about. There
-  is no global state execution.
-- **Composable** — Objects can freely reference each other (with explicit
-  ownership consent).
-- **Compatible** — Works alongside Ordinals, Runes, BitVM and other Bitcoin
-  protocols.
+A smart object is an instance of a JavaScript class stored in an unspent output on a UTXO chain. A UTXO chain, such as Bitcoin or Litecoin, records coins as outputs that have not been spent. You write the class in ordinary JavaScript. When the computer holds your key and a method changes the object, the library builds a transaction, funds it, signs it, and broadcasts it. The expression runs on the machine that builds the transaction, and the chain stores that transaction. The same classes run on the chains built into this repository: Litecoin, Bitcoin, Dogecoin, Pepecoin, and Wojak.
 
 ## Quick Example
 
@@ -137,7 +111,7 @@ The public apps are the wallet, the explorer, and the user-content sandbox. They
 
 Open the wallet and the explorer on `localhost`. `127.0.0.1` is a different site, so the drawer cannot read the wallet from a page opened there. User-content stays on `http://127.0.0.1:1040`. It is the sandbox. Do not serve the wallet on that origin.
 
-Create a wallet, fund the address from the node README, and connect it in the explorer. Create a Counter and call `inc` in the drawer. Then create an object whose class has `render()` and open its App section.
+The first-time walkthrough (create a wallet, fund it, connect, create a Counter, call `inc`, and open an app object) is in the [explorer README](packages/explorer/README.md#quick-start).
 
 ## Monorepo Structure
 

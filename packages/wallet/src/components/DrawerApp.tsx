@@ -2,18 +2,21 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   finalizePsbt,
   initPsbtEcc,
+  originAllowed,
   parentOrigins,
   PROVIDER_CHANNEL,
   psbtCoversUnfunded,
+  userFacingError,
   type EffectView,
   type EncodeBuild,
 } from '@bitcoin-computer/components'
 import { address as addressLib, networks, Psbt } from '@bitcoin-computer/nakamotojs'
 import { Gate } from './Gate'
 import { ConfirmationCard } from './ConfirmationCard'
-import type { Keystore, Session } from '../keystore'
+import { VAULT_CHANNEL, type Keystore, type Session } from '../keystore'
 import type { WalletConfig } from '../wallet-env'
 import { DrawerController } from '../provider/controller'
+import { createParentInbox, type ParentInbox } from '../provider/inbox'
 import { describeTransaction } from '../provider/decode'
 import { loadPrevout, prevoutAt, prevoutsForInputs } from '../provider/prevout'
 import { signerFromMnemonic, signListedInputs } from '../provider/sign'
@@ -79,7 +82,24 @@ function readyTargets(frameAncestors: string): string[] {
   return origins
 }
 
-function DrawerHost({ config, session }: { config: WalletConfig; session: Session }) {
+function postToParent(frameAncestors: string, body: Record<string, unknown>) {
+  if (window.parent === window) return
+  for (const origin of readyTargets(frameAncestors)) {
+    window.parent.postMessage(body, origin)
+  }
+}
+
+function DrawerHost({
+  config,
+  session,
+  onLock,
+  inbox,
+}: {
+  config: WalletConfig
+  session: Session
+  onLock: () => void
+  inbox: ParentInbox
+}) {
   const frameRef = useRef<HTMLIFrameElement>(null)
   const resolveFrame = useRef<((frame: Window) => void) | null>(null)
   const frameReady = useRef<Promise<Window> | null>(null)
@@ -130,11 +150,16 @@ function DrawerHost({ config, session }: { config: WalletConfig; session: Sessio
         const network = networks.getNetwork(config.chain, config.network)
         const raw = finalizePsbt(signedPsbt, network)
         const root = config.nodeUrl.replace(/\/$/, '')
-        const response = await fetch(`${root}/v1/${config.chain}/${config.network}/tx/post`, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ hex: raw.hex }),
-        })
+        let response: Response
+        try {
+          response = await fetch(`${root}/v1/${config.chain}/${config.network}/tx/post`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ hex: raw.hex }),
+          })
+        } catch (error) {
+          throw new Error(userFacingError(error, 'Broadcast failed.', root))
+        }
         if (!response.ok) throw new Error(`Broadcast failed (${response.status}).`)
         const body = (await response.json()) as unknown
         if (typeof body === 'string') return body
@@ -158,22 +183,31 @@ function DrawerHost({ config, session }: { config: WalletConfig; session: Sessio
   }, [])
 
   useEffect(() => {
-    const onMessage = (event: MessageEvent) => {
+    inbox.bind((event) => {
       void controller.onParentMessage(event)
-    }
-    window.addEventListener('message', onMessage)
-    for (const origin of readyTargets(config.frameAncestors)) {
-      window.parent.postMessage({ channel: PROVIDER_CHANNEL, ready: true }, origin)
-    }
+    })
+    postToParent(config.frameAncestors, { channel: PROVIDER_CHANNEL, ready: true })
     return () => {
-      window.removeEventListener('message', onMessage)
-      controller.close()
+      inbox.bind(null)
+      postToParent(config.frameAncestors, { channel: PROVIDER_CHANNEL, ready: false })
     }
-  }, [controller, config.frameAncestors])
+  }, [controller, config.frameAncestors, inbox])
 
   return (
     <div className="p-4 mx-auto max-w-lg min-h-screen dark:bg-gray-800">
-      <h2 className="text-2xl mb-4 font-bold dark:text-white">Wallet</h2>
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <h2 className="text-2xl font-bold dark:text-white">Wallet</h2>
+        <button
+          type="button"
+          onClick={() => {
+            controller.close()
+            onLock()
+          }}
+          className="text-gray-900 bg-white border border-gray-300 font-medium rounded-lg text-sm px-5 py-2.5 dark:bg-gray-800 dark:text-white dark:border-gray-600"
+        >
+          Lock
+        </button>
+      </div>
       <iframe
         ref={frameRef}
         title="Transaction builder"
@@ -216,15 +250,86 @@ export function DrawerApp({
   locked,
   session,
   onUnlocked,
+  onLock,
 }: {
   config: WalletConfig
   keystore: Keystore
   locked: boolean
   session: Session | null
   onUnlocked: (session: Session) => void
+  onLock: () => void
 }) {
+  const inboxRef = useRef<ParentInbox | null>(null)
+  if (inboxRef.current === null) inboxRef.current = createParentInbox()
+  const inbox = inboxRef.current
+
+  useEffect(() => {
+    // checkConnection is answered here, locked or not, from the vault record's public
+    // address and public key. The reply says only whether the app's pair matches.
+    const onMessage = (event: MessageEvent) => {
+      if (event.source !== window.parent) return
+      const data = event.data as {
+        channel?: string
+        id?: unknown
+        method?: unknown
+        params?: { address?: unknown; publicKey?: unknown }
+      } | null
+      if (!data || data.channel !== PROVIDER_CHANNEL) return
+      if (data.method === 'checkConnection') {
+        if (!originAllowed(event.origin, config.frameAncestors)) return
+        if (typeof data.id !== 'string') return
+        const id = data.id
+        const origin = event.origin
+        const asked = data.params
+        void keystore.read().then(
+          (record) => {
+            const matches =
+              !!record &&
+              !!asked &&
+              asked.address === record.address &&
+              asked.publicKey === record.publicKey
+            window.parent.postMessage(
+              { channel: PROVIDER_CHANNEL, id, result: { matches } },
+              origin,
+            )
+          },
+          () => {
+            // The vault could not be read. No answer, so the app keeps its stored pair.
+          },
+        )
+        return
+      }
+      inbox.push(event)
+    }
+    window.addEventListener('message', onMessage)
+    // Lets a check sent before this listener was ready be sent again, also while locked.
+    postToParent(config.frameAncestors, { channel: PROVIDER_CHANNEL, ready: true })
+    return () => window.removeEventListener('message', onMessage)
+  }, [inbox, keystore, config.frameAncestors])
+
+  // The wallet page may forget, create, or restore the wallet while this drawer stays
+  // mounted. Tell the app to check its stored pair, and lock a session of another wallet.
+  useEffect(() => {
+    if (typeof BroadcastChannel === 'undefined') return
+    const channel = new BroadcastChannel(VAULT_CHANNEL)
+    channel.onmessage = () => {
+      postToParent(config.frameAncestors, { channel: PROVIDER_CHANNEL, vaultChanged: true })
+      if (!session) return
+      void keystore.read().then((record) => {
+        if (
+          !record ||
+          record.address !== session.address ||
+          record.publicKey !== session.publicKey
+        ) {
+          onLock()
+        }
+      })
+    }
+    return () => channel.close()
+  }, [config.frameAncestors, keystore, session, onLock])
+
   if (!session) {
     return <Gate config={config} keystore={keystore} locked={locked} onUnlocked={onUnlocked} />
   }
-  return <DrawerHost config={config} session={session} />
+  return <DrawerHost config={config} session={session} onLock={onLock} inbox={inbox} />
 }

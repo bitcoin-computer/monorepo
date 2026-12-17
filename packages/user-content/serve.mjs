@@ -95,5 +95,7 @@ const server = createServer(async (req, res) => {
 })
 
 server.listen(port, '0.0.0.0', () => {
-  console.log(`user-content ${origin} listening on ${port}`)
+  const local = `http://127.0.0.1:${port}`
+  const where = origin === local ? local : `${local} (public origin ${origin})`
+  console.log(`user-content is listening on ${where}. Leave this terminal open while you use the explorer.`)
 })

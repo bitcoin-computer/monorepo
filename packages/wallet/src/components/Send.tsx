@@ -1,6 +1,6 @@
 import { initFlowbite } from 'flowbite'
 import { useCallback, useContext, useEffect, useState } from 'react'
-import { strToBigInt, UtilsContext, ComputerContext } from '@bitcoin-computer/components'
+import { strToBigInt, UtilsContext, ComputerContext, userFacingError } from '@bitcoin-computer/components'
 import { Computer } from '@bitcoin-computer/lib'
 import { assertNotListed, loadList } from '@bitcoin-computer/sdn-screen/browser'
 import { HiRefresh } from 'react-icons/hi'
@@ -98,7 +98,7 @@ export function SendForm({ computer }: { computer: Computer }) {
       setTo('')
       setAmount('')
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Something went wrong')
+      toast.error(userFacingError(err, 'Something went wrong'))
     }
   }
 
