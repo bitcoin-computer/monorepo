@@ -212,8 +212,8 @@ The patented technology is currently available under free open terms for all
 uses. BCDB Inc. reserves the right to introduce paid commercial licensing terms
 in the future. Transactions created before 2026-06-15 are grandfathered.
 
-When using direct on-chain storage, transactions include minimal technical dust
-required by the Bitcoin protocol plus a small amount for UTXO hygiene. See
+When using direct on-chain storage, transactions created with software published
+by BCDB Inc. include small data outputs that carry BCDB's fee. See
 [LEGAL.md](LEGAL.md) and the [Fees
 documentation](https://docs.bitcoincomputer.io) for full details.
 
