@@ -9,6 +9,7 @@ import { FieldError } from './InlineAlert';
 import { PreSignView } from './provider/PreSignView';
 import { canSignLocally } from './provider/computer';
 import { useWalletSession } from './provider/WalletSession';
+import { MINER_FEE_REQUIRED, useApplyMinerFee } from './common/minerFee';
 export { getErrorMessage };
 const PREVIEW_NOTE = 'Encoded without funding or signing. Nothing was broadcast.';
 const previewBtnClassName = 'text-sm font-medium text-blue-700 border border-blue-600 rounded-lg px-3 py-1.5 hover:bg-blue-50 dark:text-blue-400 dark:border-blue-500 dark:hover:bg-blue-950/40 disabled:opacity-40 disabled:cursor-not-allowed';
@@ -164,8 +165,13 @@ export const SmartObjectFunction = ({ smartObject, functionsExist, options, func
             env,
         }));
     };
+    const applyMinerFee = useApplyMinerFee();
     const handlePreview = async () => {
         setFormError(null);
+        if (!applyMinerFee(computer)) {
+            setFormError(MINER_FEE_REQUIRED);
+            return;
+        }
         showLoader(true);
         try {
             const { tx, effect } = await encodeMethod(smartObject, funcName, parameterList, {
@@ -192,6 +198,10 @@ export const SmartObjectFunction = ({ smartObject, functionsExist, options, func
         event.preventDefault();
         setFormError(null);
         setCallResult(null);
+        if (!applyMinerFee(computer)) {
+            setFormError(MINER_FEE_REQUIRED);
+            return;
+        }
         showLoader(true);
         try {
             const watchOnly = !canSignLocally(computer);
