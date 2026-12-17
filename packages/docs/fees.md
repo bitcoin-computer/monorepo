@@ -61,7 +61,7 @@ The amount of metadata written on chain depends on how you configure storage for
 
 ### Licence Terms
 
-BCDB's U.S. patents are licensed under the open terms in the [Legal Notice](./legal.md), currently at no charge. See the [Legal Notice](./legal.md) for the licence terms and for your compliance responsibilities.
+For the licence terms and your compliance responsibilities, see the [Legal Notice](./legal.md).
 
 Last updated: 2026-12-16
 
