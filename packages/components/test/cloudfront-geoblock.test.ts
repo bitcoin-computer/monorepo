@@ -48,13 +48,24 @@ describe('CloudFront residency function', () => {
     expect(handler(event(country, region)).statusCode).toBe(403)
   })
 
-  it('allows a request when the viewer headers are missing', () => {
-    const input = event()
-    expect(handler(input)).toBe(input.request)
+  it('blocks a request when the viewer headers are missing', () => {
+    expect(handler(event()).statusCode).toBe(403)
   })
 
-  it.each(['US', 'UA'])('allows %s when CloudFront sends no region header', (country) => {
-    const input = event(country)
+  it.each(['US', 'UA'])('blocks %s when CloudFront sends no region header', (country) => {
+    expect(handler(event(country)).statusCode).toBe(403)
+  })
+
+  it.each(['XX1', '1', 'U S'])('blocks an unrecognised country value %s', (country) => {
+    expect(handler(event(country, 'TX')).statusCode).toBe(403)
+  })
+
+  it.each(['US', 'UA'])('blocks %s with an unrecognised region value', (country) => {
+    expect(handler(event(country, 'C-A')).statusCode).toBe(403)
+  })
+
+  it('allows a non-US, non-UA country without a region header', () => {
+    const input = event('DE')
     expect(handler(input)).toBe(input.request)
   })
 })
