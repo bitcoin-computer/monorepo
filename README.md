@@ -208,12 +208,10 @@ not show that the app files still match the checksums.
 
 The software includes patented technology (U.S. Patent Nos. 11,188,911 and
 11,694,197 and related family members).  
-The patented technology is currently available under free open terms for all
-uses. BCDB Inc. reserves the right to introduce paid commercial licensing terms
-in the future. Transactions created before 2026-06-15 are grandfathered.
+The patented technology is currently licensed under open terms, at no charge, for all uses. BCDB Inc. may change those terms, including by introducing paid commercial licensing or licence conditions. A change applies only to transactions created after it takes effect, at least 90 days after notice. Transactions created before 2026-06-15 are grandfathered.
 
-When using direct on-chain storage, transactions include minimal technical dust
-required by the Bitcoin protocol plus a small amount for UTXO hygiene. See
+When using direct on-chain storage, transactions created with software published
+by BCDB Inc. include small data outputs that carry BCDB's fee. See
 [LEGAL.md](LEGAL.md) and the [Fees
 documentation](https://docs.bitcoincomputer.io) for full details.
 
