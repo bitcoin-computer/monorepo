@@ -54,12 +54,10 @@ This package is a fork of bitcoinjs-lib used within the Bitcoin Computer ecosyst
 The core Bitcoin Computer technology (object-oriented smart contracts on
 UTXO-based blockchains) is protected by U.S. Patent Nos. 11,188,911 and
 11,694,197 (and related family members). The patented technology is currently
-available under **free open terms**.
+available under open terms, at no charge.
 
-When using direct on-chain storage methods, any value transferred consists
-solely of the minimal technical dust required by Bitcoin primitives plus
-compensation for the UTXO hygiene service. This is not a license fee for the
-patented technology.
+Transactions created with software published by BCDB Inc. include small data
+outputs that carry BCDB's fee for the software; see LEGAL.md.
 
 For full details on current licensing status, grandfathering (creations before
 2026-06-15), user compliance responsibilities, and alternative licensing options,

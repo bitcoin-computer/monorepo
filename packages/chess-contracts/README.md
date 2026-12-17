@@ -273,7 +273,6 @@ MIT License — see [LICENSE.md](./LICENSE.md).
 
 This software includes patented technology (U.S. Patent Nos. 11,188,911 and
 11,694,197 and family). The patented technology is currently available under
-open terms; mainnet / production use is subject to the technical-dust +
-hygiene-service model and the terms in [LEGAL.md](./LEGAL.md). Transactions
+open terms; mainnet / production use is subject to the terms in [LEGAL.md](./LEGAL.md). Transactions
 created before 2026-06-15 are grandfathered. Contact clemens@bitcoincomputer.io
 for alternative licensing.
