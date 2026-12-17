@@ -47,7 +47,12 @@ export type SignPsbtResult = {
   txid?: string
 }
 
-export type ProviderMethod = 'getAddresses' | 'signPsbt' | 'disconnect' | 'close'
+export type ProviderMethod =
+  | 'getAddresses'
+  | 'signPsbt'
+  | 'disconnect'
+  | 'close'
+  | 'checkConnection'
 
 export type ProviderRequest = {
   channel: typeof PROVIDER_CHANNEL

@@ -11,6 +11,8 @@ export type WalletClientOptions = {
  */
 export declare class WalletClient {
     readonly walletOrigin: string;
+    /** Called when the wallet origin says its stored wallet was forgotten, created, or restored. */
+    onVaultChanged: (() => void) | null;
     private iframe;
     private readonly pending;
     constructor(options: WalletClientOptions);

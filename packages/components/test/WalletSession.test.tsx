@@ -249,4 +249,103 @@ describe('WalletSession connection', () => {
     })
     await waitFor(() => expect(screen.getByText('connected')).toBeTruthy())
   })
+
+  it('drops a stored connection the wallet no longer has when the page loads', async () => {
+    localStorage.setItem(CONNECTION_KEY, JSON.stringify({ address: 'ltc1q', publicKey: '02ab' }))
+    renderSession()
+    expect(screen.getByText('connected').textContent).toBe('connected')
+    const frame = document.querySelector('iframe') as HTMLIFrameElement
+    const source = frame.contentWindow
+    if (!source) throw new Error('iframe has no contentWindow')
+    const sent: { id?: string; method?: string; params?: unknown }[] = []
+    source.postMessage = (data: unknown) => {
+      sent.push(data as { id?: string; method?: string; params?: unknown })
+    }
+    // The locked drawer says it is listening, and the check is sent again.
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          origin: config.WALLET_ORIGIN,
+          source,
+          data: { channel: PROVIDER_CHANNEL, ready: true },
+        }),
+      )
+    })
+    await waitFor(() => expect(sent.some((body) => body.method === 'checkConnection')).toBe(true))
+    const checks = sent.filter((body) => body.method === 'checkConnection')
+    expect(checks[0].params).toEqual({ address: 'ltc1q', publicKey: '02ab' })
+    // The drawer stays hidden.
+    expect(frame.className).toContain('opacity-0')
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          origin: config.WALLET_ORIGIN,
+          source,
+          data: { channel: PROVIDER_CHANNEL, id: checks[checks.length - 1].id, result: { matches: false } },
+        }),
+      )
+    })
+    await waitFor(() => expect(screen.getByText('Connect wallet').textContent).toBe('Connect wallet'))
+    expect(localStorage.getItem(CONNECTION_KEY)).toBeNull()
+  })
+
+  it('keeps a stored connection the wallet still has, and rechecks when the wallet changes', async () => {
+    localStorage.setItem(CONNECTION_KEY, JSON.stringify({ address: 'ltc1q', publicKey: '02ab' }))
+    renderSession()
+    const frame = document.querySelector('iframe') as HTMLIFrameElement
+    const source = frame.contentWindow
+    if (!source) throw new Error('iframe has no contentWindow')
+    const sent: { id?: string; method?: string }[] = []
+    const reply = (data: unknown) => {
+      window.dispatchEvent(
+        new MessageEvent('message', { origin: config.WALLET_ORIGIN, source, data }),
+      )
+    }
+    source.postMessage = (data: unknown) => {
+      sent.push(data as { id?: string; method?: string })
+    }
+    act(() => reply({ channel: PROVIDER_CHANNEL, ready: true }))
+    await waitFor(() => expect(sent.some((body) => body.method === 'checkConnection')).toBe(true))
+    const first = sent.find((body) => body.method === 'checkConnection')
+    act(() => reply({ channel: PROVIDER_CHANNEL, id: first?.id, result: { matches: true } }))
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(screen.getByText('connected').textContent).toBe('connected')
+
+    // The wallet page replaced the wallet. The drawer says so without an address.
+    const before = sent.filter((body) => body.method === 'checkConnection').length
+    act(() => reply({ channel: PROVIDER_CHANNEL, vaultChanged: true }))
+    await waitFor(() =>
+      expect(sent.filter((body) => body.method === 'checkConnection').length).toBe(before + 1),
+    )
+    const last = [...sent].reverse().find((body) => body.method === 'checkConnection')
+    act(() => reply({ channel: PROVIDER_CHANNEL, id: last?.id, result: { matches: false } }))
+    await waitFor(() => expect(screen.getByText('Connect wallet').textContent).toBe('Connect wallet'))
+    expect(localStorage.getItem(CONNECTION_KEY)).toBeNull()
+  })
+
+  it('does not ask the wallet anything when the app is not connected', async () => {
+    renderSession()
+    const frame = document.querySelector('iframe') as HTMLIFrameElement
+    const source = frame.contentWindow
+    if (!source) throw new Error('iframe has no contentWindow')
+    const sent: { method?: string }[] = []
+    source.postMessage = (data: unknown) => {
+      sent.push(data as { method?: string })
+    }
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          origin: config.WALLET_ORIGIN,
+          source,
+          data: { channel: PROVIDER_CHANNEL, vaultChanged: true },
+        }),
+      )
+    })
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(sent).toEqual([])
+  })
 })

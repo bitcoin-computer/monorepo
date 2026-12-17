@@ -9,6 +9,8 @@ import { isRecord } from './protocol';
  */
 export class WalletClient {
     constructor(options) {
+        /** Called when the wallet origin says its stored wallet was forgotten, created, or restored. */
+        this.onVaultChanged = null;
         this.iframe = null;
         this.pending = new Map();
         this.handleMessage = (event) => {
@@ -26,6 +28,10 @@ export class WalletClient {
             // open and is sent again on the next ready. Closing the drawer is what rejects it.
             if (event.data.ready === false)
                 return;
+            if (event.data.vaultChanged === true) {
+                this.onVaultChanged?.();
+                return;
+            }
             if (typeof event.data.id !== 'string')
                 return;
             const waiting = this.pending.get(event.data.id);

@@ -124,6 +124,35 @@ export function WalletSessionProvider({
     if (frame) client.attach(frame)
   }, [client])
 
+  // The stored pair is only dropped when the drawer says it no longer belongs to the wallet.
+  // The app sends its pair, and the drawer answers only whether it matches.
+  const checkStored = useCallback(async () => {
+    const stored = readStoredConnection()
+    if (!stored) return
+    try {
+      const result = (await client.request('checkConnection', stored)) as { matches?: unknown }
+      if (result?.matches !== false) return
+      const now = readStoredConnection()
+      if (!now || now.address !== stored.address || now.publicKey !== stored.publicKey) return
+      clearStoredConnection()
+      setAddress(undefined)
+      setPublicKey(undefined)
+    } catch {
+      // The drawer closed or did not answer. The stored pair stays as it is.
+    }
+  }, [client])
+
+  useEffect(() => {
+    void checkStored()
+  }, [checkStored])
+
+  useEffect(() => {
+    client.onVaultChanged = () => void checkStored()
+    return () => {
+      client.onVaultChanged = null
+    }
+  }, [client, checkStored])
+
   const ensureOpen = useCallback(() => {
     const ticket = generation.current + 1
     generation.current = ticket

@@ -269,6 +269,16 @@ export type Keystore = {
   forget(): Promise<void>
 }
 
+/** Same-origin notice that the stored wallet was forgotten, created, or restored. */
+export const VAULT_CHANNEL = 'bc-wallet-vault'
+
+function announceVaultChange(): void {
+  if (typeof BroadcastChannel === 'undefined') return
+  const channel = new BroadcastChannel(VAULT_CHANNEL)
+  channel.postMessage('changed')
+  channel.close()
+}
+
 export function openKeystore(
   config: WalletConfig,
   store: VaultStore = indexedDbStore(),
@@ -331,6 +341,7 @@ export function openKeystore(
       record.passkeyCiphertext = passkeySealed.ciphertext
     }
     await store.write(record)
+    announceVaultChange()
     session = next
     return next
   }
@@ -351,6 +362,7 @@ export function openKeystore(
     async forget() {
       session = null
       await store.clear()
+      announceVaultChange()
     },
     async createWithPassword(mnemonic, password, params = SCRYPT_PARAMS) {
       return seal(mnemonic, password, params, false)
