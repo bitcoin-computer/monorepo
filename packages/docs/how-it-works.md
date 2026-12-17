@@ -80,7 +80,7 @@ Smart contracts can contain the keyword properties `_owners`, `_satoshis`, `_url
 - The `_url` and `_readers` properties together control where the metadata (including the JavaScript expression) is stored and whether it is encrypted. There are four combinations:
   - **Neither `_url` nor `_readers`**: The expression and full metadata are stored unencrypted directly in the transaction’s metadata outputs.
   - **Only `_readers`**: The expression and metadata are stored encrypted directly in the transaction’s metadata outputs (only the specified readers can decrypt them).
-  - **Only `_url`**: Only a small pointer/hash is stored on-chain in the (still-present) dust metadata output(s). The full (unencrypted) metadata is stored on the server at the provided URL. This changes the on-chain dust cost from proportional to the size of the expression to a small constant, independent of expression size.
+  - **Only `_url`**: Only a small pointer/hash is stored on-chain in the (still-present) data output(s). The full (unencrypted) metadata is stored on the server at the provided URL. This changes the number of data outputs, and therefore BCDB's fee, from proportional to the size of the expression to a small constant, independent of expression size.
   - **Both `_url` and `_readers`**: The metadata is stored encrypted on the server at the provided URL; only a pointer goes on-chain.
 
   The `_url` value must be a Bitcoin Computer node (or a compatible server implementing the required secret storage endpoint). These choices (plus use of the module system and `moduleStorageType`) affect how much data is written to the blockchain and therefore BCDB's fee. See the [Fees](./fees.md) page, especially the "Reducing On-Chain Metadata" section.

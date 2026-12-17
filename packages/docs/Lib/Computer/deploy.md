@@ -24,7 +24,7 @@ The `deploy` function stores a JavaScript module on the blockchain and returns a
 
 Module deploys are **not** smart-object transitions. They do not store `{ exp, env, mod, v }` metadata. Use [`computer.load`](./load.md) to retrieve and evaluate a module; [`computer.decode`](./decode.md) rejects module deploy transactions.
 
-The rationale for deploying modules is to minimize on-chain data (and thereby BCDB's fee): a module can be deployed once (preferably via taproot) and then referenced to create or update many smart objects using tiny expressions. This keeps using transactions small. This is unlike on-chain objects whose associated data is tied to a single use/revision. See the [Fees](../../fees.md) "User Choices..." section for full minimization guidance.
+The rationale for deploying modules is to minimize on-chain data (and thereby BCDB's fee): a module can be deployed once (preferably via taproot) and then referenced to create or update many smart objects using tiny expressions. This keeps using transactions small. This is unlike on-chain objects whose associated data is tied to a single use/revision. See the [Fees](../../fees.md) "Reducing On-Chain Metadata" section for full minimization guidance.
 
 ### On-chain encoding
 
