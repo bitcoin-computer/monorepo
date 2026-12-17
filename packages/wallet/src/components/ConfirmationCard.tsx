@@ -57,7 +57,9 @@ export function ConfirmationCard({
       ) : (
         <p className="text-sm text-gray-500">The app did not include an effect.</p>
       )}
-      {view.partial ? <p className="text-sm dark:text-white">This transaction is partial.</p> : null}
+      {view.partial ? (
+        <p className="text-sm dark:text-white">This transaction is partial.</p>
+      ) : null}
       <Rows
         title="Inputs"
         rows={view.inputs.map((input) => ({
@@ -73,9 +75,15 @@ export function ConfirmationCard({
       ))}
       <Rows title="Outputs" rows={view.outputs} />
       {view.partial || view.fee === null ? null : (
-        <p className="text-sm dark:text-white">
-          Fee <span className="font-mono">{view.fee} satoshis</span>
-        </p>
+        <>
+          <p className="text-sm dark:text-white">
+            BCDB's fee: <span className="font-mono">{view.bcdbFee ?? 0} satoshis</span>
+          </p>
+          <p className="text-sm dark:text-white">
+            Network fee:{' '}
+            <span className="font-mono">{view.fee - (view.bcdbFee ?? 0)} satoshis</span>
+          </p>
+        </>
       )}
       <div className="flex gap-2">
         <button
