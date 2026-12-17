@@ -50,20 +50,28 @@ function blockResponse() {
   }
 }
 
+// Known viewer countries are two uppercase letters (ISO 3166-1 alpha-2).
+function isCountryCode(value) {
+  return /^[A-Z][A-Z]$/.test(value)
+}
+
+// Known subdivisions are the ISO 3166-2 code without the country prefix, at most
+// three letters or digits.
+function isRegionCode(value) {
+  return /^[A-Z0-9]{1,3}$/.test(value)
+}
+
 function handler(event) {
   var headers = (event.request && event.request.headers) || {}
   var country = headerValue(headers, 'cloudfront-viewer-country')
   var region = headerValue(headers, 'cloudfront-viewer-country-region')
 
-  // CloudFront adds these headers only when the behavior's cache policy or
-  // origin request policy includes them. It does not add
-  // CloudFront-Viewer-Country-Region for requests from the AWS network.
-  // If a header this decision needs is missing, let the request through.
-  if (!country) return event.request
+  // Fail closed: a missing, unknown, or unrecognised country or region is blocked.
+  if (!isCountryCode(country)) return blockResponse()
   if (BLOCKED_COUNTRIES[country]) return blockResponse()
 
   if (country === 'US' || country === 'UA') {
-    if (!region) return event.request
+    if (!isRegionCode(region)) return blockResponse()
     var regions = country === 'US' ? BLOCKED_US_REGIONS : BLOCKED_UA_REGIONS
     if (regions[region]) return blockResponse()
   }
