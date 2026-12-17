@@ -21,7 +21,13 @@ function request(requestPath, requestPort = port) {
     })
     socket.on('end', () => {
       const [head, body = ''] = data.split('\r\n\r\n')
-      resolve({ status: Number(head.split(' ')[1]), body })
+      const lines = head.split('\r\n')
+      const headers = {}
+      for (const line of lines.slice(1)) {
+        const index = line.indexOf(':')
+        if (index > 0) headers[line.slice(0, index).toLowerCase()] = line.slice(index + 1).trim()
+      }
+      resolve({ status: Number(lines[0].split(' ')[1]), body, headers })
     })
     socket.on('error', reject)
   })
@@ -121,5 +127,29 @@ describe('serve without a sanctions list', () => {
   it('answers a missing list with 404', async () => {
     const missing = await request('/sdn-list.json', missingPort)
     assert.equal(missing.status, 404)
+  })
+
+  it('sets the frame CSP header and keeps unsafe-eval off the key page', async () => {
+    const frame = await request('/frame.html', missingPort)
+    assert.equal(frame.headers['content-security-policy'].includes('sandbox allow-scripts'), true)
+    assert.equal(frame.headers['content-security-policy'].includes('unsafe-eval'), true)
+    assert.equal(
+      frame.headers['content-security-policy'].includes(`frame-ancestors http://localhost:${missingPort}`),
+      true,
+    )
+    assert.equal(frame.headers['access-control-allow-origin'], '*')
+    assert.equal(frame.headers['cross-origin-resource-policy'], 'cross-origin')
+    assert.equal(frame.headers['cross-origin-embedder-policy'], 'require-corp')
+    assert.equal(frame.headers['cross-origin-opener-policy'], undefined)
+    const key = await request('/config.js', missingPort)
+    assert.equal(key.headers['content-security-policy'].includes('unsafe-eval'), false)
+    assert.equal(key.headers['content-security-policy'].includes('sandbox'), false)
+    assert.equal(key.headers['content-security-policy'].includes('report-uri'), false)
+    assert.equal(
+      key.headers['content-security-policy'].includes(`frame-src http://localhost:${missingPort}`),
+      true,
+    )
+    assert.equal(key.headers['cross-origin-embedder-policy'], 'require-corp')
+    assert.equal(key.headers['cross-origin-opener-policy'], 'same-origin')
   })
 })

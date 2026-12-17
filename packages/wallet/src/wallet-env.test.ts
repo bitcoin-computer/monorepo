@@ -1,4 +1,10 @@
-import { configFrom, contentSecurityPolicy, publicConfigScript, relyingPartyId } from './wallet-env'
+import {
+  configFrom,
+  contentSecurityPolicy,
+  frameContentSecurityPolicy,
+  publicConfigScript,
+  relyingPartyId,
+} from './wallet-env'
 
 describe('wallet env', () => {
   it('reads WALLET_ORIGIN and NODE_URL from env and does not require the official host', () => {
@@ -35,12 +41,14 @@ describe('wallet env', () => {
     const csp = contentSecurityPolicy({
       nodeUrl: 'http://127.0.0.1:1031',
       frameAncestors: ancestors,
+      walletOrigin: 'https://wallet.bitcoincomputer.io',
       dev: false,
     })
     expect(csp.startsWith("default-src 'none'")).toBe(true)
     expect(csp.split('; ').find((part) => part.startsWith('script-src'))).toBe("script-src 'self'")
     expect(csp).toContain("connect-src 'self' http://127.0.0.1:1031 ws://127.0.0.1:1031")
     expect(csp).toContain(`frame-ancestors ${ancestors}`)
+    expect(csp).toContain('frame-src https://wallet.bitcoincomputer.io')
     expect(csp).toContain("object-src 'none'")
     expect(csp).not.toContain('unsafe-eval')
 
@@ -54,6 +62,38 @@ describe('wallet env', () => {
       "script-src 'self' 'unsafe-inline'",
     )
     expect(dev).not.toContain('unsafe-eval')
+    expect(csp).not.toContain('report-uri')
+    expect(csp).not.toContain('report-to')
+    expect(csp).not.toContain('sandbox')
+
+    const frame = frameContentSecurityPolicy({
+      nodeUrl: 'http://127.0.0.1:1031',
+      dev: false,
+      walletOrigin: 'https://wallet.bitcoincomputer.io',
+      frameAncestors: ancestors,
+    })
+    expect(frame).toContain("script-src 'self' 'unsafe-eval'")
+    expect(frame).toContain('sandbox allow-scripts')
+    expect(frame).toContain(
+      'frame-ancestors https://wallet.bitcoincomputer.io https://dex.bitcoincomputer.io https://explorer.bitcoincomputer.io https://market.bitcoincomputer.io',
+    )
+    expect(frame).not.toContain('report-uri')
+  })
+
+  it('normalizes a trailing slash and rejects an invalid wallet origin', () => {
+    const config = configFrom({
+      env: { WALLET_ORIGIN: 'https://wallet.example/' },
+      pageOrigin: 'http://localhost:1033',
+      dev: false,
+    })
+    expect(config.walletOrigin).toBe('https://wallet.example')
+    expect(() =>
+      configFrom({
+        env: { WALLET_ORIGIN: 'not a url' },
+        pageOrigin: 'http://localhost:1033',
+        dev: false,
+      }),
+    ).toThrow('WALLET_ORIGIN is not a valid origin: not a url')
   })
 
   it('rejects an unknown chain or network and keeps the defaults when unset', () => {
@@ -105,6 +145,28 @@ describe('wallet env', () => {
   it('uses the wallet host as the relying party id', () => {
     expect(relyingPartyId('https://wallet.bitcoincomputer.io')).toBe('wallet.bitcoincomputer.io')
     expect(relyingPartyId('http://localhost:1033')).toBe('localhost')
+  })
+
+  it('drops every localhost ancestor when user content is also localhost', () => {
+    const ancestors = 'http://localhost:1030 http://localhost:1032 http://localhost:1034'
+    const dropped = configFrom({
+      env: {
+        USER_CONTENT_ORIGIN: 'http://localhost:1036',
+        FRAME_ANCESTORS: ancestors,
+      },
+      pageOrigin: 'http://localhost:1033',
+      dev: false,
+    })
+    expect(dropped.frameAncestors).toBe("'none'")
+    const kept = configFrom({
+      env: {
+        USER_CONTENT_ORIGIN: 'http://127.0.0.1:1040',
+        FRAME_ANCESTORS: ancestors,
+      },
+      pageOrigin: 'http://localhost:1033',
+      dev: false,
+    })
+    expect(kept.frameAncestors).toBe(ancestors)
   })
 
   it('never lets the user-content origin frame the wallet', () => {

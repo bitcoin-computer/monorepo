@@ -18,6 +18,11 @@ function liveEnv(): Record<string, string | undefined> {
 }
 
 export function readConfig(): WalletConfig {
+  const runtime = (window as unknown as { __BC_WALLET_CONFIG__?: Record<string, string> })
+    .__BC_WALLET_CONFIG__
+  if (import.meta.env.PROD && !runtime) {
+    throw new Error('Missing /config.js. This build has no wallet or node origin.')
+  }
   return configFrom({
     env: liveEnv(),
     pageOrigin: window.location.origin,

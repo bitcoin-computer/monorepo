@@ -5,6 +5,9 @@ import { getErrorMessage, isMissingOrSpentError, isValidRev, toObject } from './
 import { UtilsContext } from './UtilsContext'
 import { ComputerContext } from './ComputerContext'
 import { FieldError } from './InlineAlert'
+import { PreSignView } from './provider/PreSignView'
+import { canSignLocally } from './provider/computer'
+import { useWalletSession } from './provider/WalletSession'
 
 export { getErrorMessage }
 
@@ -20,21 +23,6 @@ type EffectPreviewData = {
   txId?: string
   txHexLength?: number
   note?: string
-}
-
-function safeStringify(value: unknown): string {
-  try {
-    if (value !== null && typeof value === 'object') {
-      return toObject(value)
-    }
-    return String(value)
-  } catch {
-    try {
-      return JSON.stringify(value, (_k, v) => (typeof v === 'bigint' ? v.toString() : v), 2)
-    } catch {
-      return String(value)
-    }
-  }
 }
 
 function MethodEffectPanel({
@@ -119,46 +107,16 @@ function EffectBody({ data }: { data: EffectPreviewData }) {
 
   return (
     <>
-      {data.note ? (
-        <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">{data.note}</p>
+      <PreSignView effect={{ res: data.res, env: data.env }} note={data.note} />
+      {data.txId ? (
+        <p className="text-xs text-gray-600 dark:text-gray-400 font-mono break-all">txId {data.txId}</p>
       ) : null}
-
-      <div className="space-y-3">
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-1">
-            effect.res
-          </p>
-          <pre
-            className="text-xs font-mono p-2.5 rounded-md bg-slate-50 dark:bg-gray-900 border border-gray-100 dark:border-gray-700 overflow-x-auto max-h-56 whitespace-pre-wrap break-words"
-            tabIndex={0}
-          >
-            {safeStringify(data.res)}
-          </pre>
-        </div>
-
-        {data.env && Object.keys(data.env).length > 0 ? (
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-1">
-              effect.env
-            </p>
-            <pre className="text-xs font-mono p-2.5 rounded-md bg-slate-50 dark:bg-gray-900 border border-gray-100 dark:border-gray-700 overflow-x-auto max-h-40 whitespace-pre-wrap break-words">
-              {safeStringify(data.env)}
-            </pre>
-          </div>
-        ) : null}
-
-        {data.txId ? (
-          <p className="text-xs text-gray-600 dark:text-gray-400 font-mono break-all">
-            txId {data.txId}
-          </p>
-        ) : null}
-        {data.txHexLength != null ? (
-          <p className="text-xs text-gray-500 dark:text-gray-400">
-            Encoded tx ~{data.txHexLength} hex chars
-            {isPreview ? ' (unsigned / unfunded if dry-run)' : ''}
-          </p>
-        ) : null}
-      </div>
+      {data.txHexLength != null ? (
+        <p className="text-xs text-gray-500 dark:text-gray-400">
+          Encoded tx ~{data.txHexLength} hex chars
+          {isPreview ? ' (unsigned / unfunded if dry-run)' : ''}
+        </p>
+      ) : null}
     </>
   )
 }
@@ -291,6 +249,7 @@ export const SmartObjectFunction = ({
   const [effectPreview, setEffectPreview] = useState<EffectPreviewData | null>(null)
   const { showLoader, toast } = UtilsContext.useUtilsComponents()
   const computer = useContext(ComputerContext)
+  const session = useWalletSession()
   const navigate = useNavigate()
 
   // Keep form fields in sync if parameter list resolves after mount
@@ -319,11 +278,13 @@ export const SmartObjectFunction = ({
       }
     })
 
-    return computer.encode({
-      exp: `smartObject.${fnName}(${getParameters(params, fnName, formState)})`,
-      env: { smartObject: smartObj._rev, ...revMap },
-      ...opts,
-    })
+    const exp = `smartObject.${fnName}(${getParameters(params, fnName, formState)})`
+    const env = { smartObject: smartObj._rev, ...revMap }
+    return computer.encode({ exp, env, ...opts }).then((encoded: { tx: any; effect: any }) => ({
+      ...encoded,
+      exp,
+      env,
+    }))
   }
 
   const handlePreview = async () => {
@@ -355,12 +316,63 @@ export const SmartObjectFunction = ({
     setCallResult(null)
     showLoader(true)
     try {
-      const { tx, effect } = await encodeMethod(smartObj, fnName, params)
+      const watchOnly = !canSignLocally(computer)
+      const { tx, effect, exp, env } = await encodeMethod(
+        smartObj,
+        fnName,
+        params,
+        watchOnly ? { fund: true, sign: false } : {},
+      )
 
       // Getters / pure methods do not create an on-chain update, so encode returns tx: null.
       if (!tx) {
         setCallResult(formatReturnValue(effect?.res))
         setEffectPreview(null)
+        return
+      }
+
+      if (watchOnly) {
+        if (!session?.connected) throw new Error('Connect the wallet to broadcast.')
+        setEffectPreview({
+          kind: 'preview',
+          res: effect?.res,
+          env: effect?.env as Record<string, unknown> | undefined,
+          txHexLength: tx.toHex?.()?.length,
+          note: 'Confirm in the wallet to sign. This app broadcasts the signed transaction.',
+        })
+        showLoader(false)
+        const signed = await session.signAndBroadcast(
+          tx.toHex(),
+          { res: effect?.res, env: effect?.env },
+          {
+            exp,
+            env,
+            fund: true,
+            address: computer.getAddress(),
+            publicKey: computer.getPublicKey(),
+            chain: computer.getChain(),
+            network: computer.getNetwork(),
+            url: computer.getUrl(),
+          },
+        )
+        showLoader(true)
+        await computer.waitForIndexed(signed.txId)
+        const rev = await computer.latest(smartObject._id)
+        if (rev && rev !== smartObject._rev) {
+          toast.success(`Method “${fnName}” executed. Showing the latest revision.`, {
+            title: 'Success',
+            durationMs: 8000,
+          })
+          navigate(`/objects/${rev}`)
+          return
+        }
+        setEffectPreview({
+          kind: 'broadcast',
+          res: effect?.res,
+          env: effect?.env as Record<string, unknown> | undefined,
+          txId: signed.txId,
+          note: `Signed revisions: ${signed.outRevs.join(', ')}`,
+        })
         return
       }
 

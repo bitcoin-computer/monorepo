@@ -18,14 +18,17 @@ function filesUnder(dir) {
 }
 
 describe('wallet is not a user-content embedder', () => {
-  it('does not frame the user-content origin or set a sandbox iframe', () => {
+  it('does not frame the user-content origin', () => {
     const roots = [join(packageDir, 'src'), join(packageDir, 'serve.mjs')]
     const files = roots.flatMap((path) => (statSync(path).isDirectory() ? filesUnder(path) : [path]))
     for (const file of files) {
       const source = readFileSync(file, 'utf8')
-      assert.equal(source.includes('sandbox='), false, file)
       assert.equal(source.includes('UserContentFrame'), false, file)
       assert.equal(source.includes('USER_CONTENT_SANDBOX'), false, file)
+      // The wallet's own encode frame is sandboxed. That iframe is not user content.
+      if (source.includes('sandbox=')) {
+        assert.equal(source.includes('/frame.html'), true, file)
+      }
     }
   })
 })
