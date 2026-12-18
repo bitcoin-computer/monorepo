@@ -68,4 +68,40 @@ describe('confirmation card', () => {
     expect(card).toHaveTextContent('Not signed by this wallet')
     expect(card).not.toHaveTextContent('Fee')
   })
+
+  it("shows BCDB's fee and the network fee as separate lines", () => {
+    const withFee = { ...view, fee: 10000, bcdbFee: 7860 }
+    render(<ConfirmationCard view={withFee} onConfirm={() => {}} onDecline={() => {}} />)
+    const card = screen.getByTestId('confirmation-card')
+    expect(card).toHaveTextContent("BCDB's fee: 7860 satoshis")
+    // view.fee is inputs minus outputs, so the BCDB data outputs are not in it.
+    expect(card).toHaveTextContent('Network fee: 10000 satoshis')
+    expect(card).not.toHaveTextContent('Network fee: 2140 satoshis')
+  })
+
+  it("shows BCDB's fee as 0 for a transaction without data outputs", () => {
+    const plain = { ...view, fee: 100, bcdbFee: 0 }
+    render(<ConfirmationCard view={plain} onConfirm={() => {}} onDecline={() => {}} />)
+    const card = screen.getByTestId('confirmation-card')
+    expect(card).toHaveTextContent("BCDB's fee: 0 satoshis")
+    expect(card).toHaveTextContent('Network fee: 100 satoshis')
+  })
+
+  it('shows neither fee line for a partial transaction', () => {
+    const partial: TxView = {
+      inputs: [
+        view.inputs[0],
+        { txid: '0'.repeat(64), vout: 0, value: 0, label: 'Filled in later', placeholder: true },
+      ],
+      outputs: view.outputs,
+      fee: null,
+      bcdbFee: 0,
+      partial: true,
+      previous: {},
+    }
+    render(<ConfirmationCard view={partial} onConfirm={() => {}} onDecline={() => {}} />)
+    const card = screen.getByTestId('confirmation-card')
+    expect(card).not.toHaveTextContent("BCDB's fee")
+    expect(card).not.toHaveTextContent('Network fee')
+  })
 })
