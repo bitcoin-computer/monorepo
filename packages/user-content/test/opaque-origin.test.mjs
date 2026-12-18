@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
-import { execFileSync, spawn } from 'node:child_process'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { createServer } from 'node:http'
-import { existsSync, mkdtempSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, describe, it } from 'node:test'
@@ -64,35 +64,71 @@ function kill(child) {
   }
 }
 
+function chromeVersion() {
+  const result = spawnSync(chromeBin, ['--version'], {
+    encoding: 'utf8',
+    timeout: 3000,
+    killSignal: 'SIGKILL',
+    maxBuffer: 8192,
+  })
+  if (result.error) return `unavailable (${result.error.message})`
+  if (result.status !== 0) return `unavailable (exit code ${result.status}, signal ${result.signal})`
+  return result.stdout.trim() || result.stderr.trim() || 'unavailable (empty output)'
+}
+
+function devToolsActivePort(profile) {
+  try {
+    return `present: ${JSON.stringify(readFileSync(join(profile, 'DevToolsActivePort'), 'utf8'))}`
+  } catch (error) {
+    return error.code === 'ENOENT' ? 'absent' : `could not read: ${error.message}`
+  }
+}
+
 async function pageText(url) {
   const profile = mkdtempSync(join(tmpdir(), 'user-content-chrome-'))
-  const chrome = spawn(
-    chromeBin,
-    [
-      '--headless=new',
-      '--disable-gpu',
-      '--no-first-run',
-      '--no-default-browser-check',
-      `--user-data-dir=${profile}`,
-      '--remote-debugging-port=0',
-      'about:blank',
-    ],
-    { stdio: ['ignore', 'ignore', 'pipe'] },
-  )
+  const stderrLimit = 8192
+  let stderrTail = ''
+  let timedOut = false
+  let chrome
+  let browserWs
   try {
-    const browserWs = await new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error('Chrome did not open a debugging port')), 10000)
+    const startupStarted = performance.now()
+    chrome = spawn(
+      chromeBin,
+      [
+        '--headless=new',
+        '--disable-gpu',
+        '--no-first-run',
+        '--no-default-browser-check',
+        `--user-data-dir=${profile}`,
+        '--remote-debugging-port=0',
+        'about:blank',
+      ],
+      { stdio: ['ignore', 'ignore', 'pipe'] },
+    )
+    browserWs = await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        timedOut = true
+        reject(new Error('Chrome did not open a debugging port within 30000 ms (no DevTools URL recognized, no exit observed)'))
+      }, 30000)
       chrome.stderr?.on('data', (chunk) => {
-        const match = String(chunk).match(/ws:\/\/127\.0\.0\.1:\d+\/devtools\/browser\/\S+/)
+        const output = String(chunk)
+        stderrTail = (stderrTail + output).slice(-stderrLimit)
+        const match = output.match(/ws:\/\/127\.0\.0\.1:\d+\/devtools\/browser\/\S+/)
         if (!match) return
         clearTimeout(timer)
         resolve(match[0])
       })
-      chrome.on('exit', (code) => {
+      chrome.on('error', (error) => {
         clearTimeout(timer)
-        reject(new Error(`Chrome exited ${code} before the debugging port opened`))
+        reject(new Error(`Chrome spawn error: ${error.message}`, { cause: error }))
+      })
+      chrome.on('exit', (code, signal) => {
+        clearTimeout(timer)
+        reject(new Error(`Chrome exited before the debugging port opened (code=${code}, signal=${signal})`))
       })
     })
+    console.log(`Chrome DevTools endpoint recognized after ${Math.round(performance.now() - startupStarted)} ms`)
     const httpBase = browserWs.replace('ws://', 'http://').replace(/\/devtools\/browser\/.*$/, '')
     const opened = await fetch(`${httpBase}/json/new?${url}`, { method: 'PUT' })
     if (!opened.ok) throw new Error(`Chrome did not open the probe page (${opened.status})`)
@@ -114,6 +150,19 @@ async function pageText(url) {
     } finally {
       ws.close()
     }
+  } catch (error) {
+    if (browserWs) throw error
+    const details = [
+      chrome ? error.message : `Chrome spawn error: ${error.message}`,
+      `Chrome binary: ${chromeBin}`,
+      `Chrome process: pid=${chrome?.pid ?? 'none'}, exitCode=${chrome?.exitCode ?? null}, signal=${chrome?.signalCode ?? null}`,
+    ]
+    if (timedOut) details.push(`DevToolsActivePort: ${devToolsActivePort(profile)}`)
+    details.push(
+      `Chrome version: ${chromeVersion()}`,
+      `Chrome stderr (last ${stderrLimit} characters):\n${stderrTail || '(empty)'}`,
+    )
+    throw new Error(details.join('\n'), { cause: error })
   } finally {
     kill(chrome)
   }
