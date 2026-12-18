@@ -1,5 +1,11 @@
 import { useCallback, useContext, useMemo } from 'react'
-import { ComputerContext, UtilsContext, getErrorMessage } from '@bitcoin-computer/components'
+import {
+  ComputerContext,
+  MINER_FEE_REQUIRED,
+  UtilsContext,
+  getErrorMessage,
+  useApplyMinerFee,
+} from '@bitcoin-computer/components'
 import { PlaygroundWorkspace } from './PlaygroundWorkspace'
 import { PlaygroundResult } from './ui'
 import { usePlaygroundDraft } from './usePlaygroundDraft'
@@ -46,8 +52,13 @@ export function DeployModule(props: {
     })
   }, [module, reportResult])
 
+  const applyMinerFee = useApplyMinerFee()
   const handleModuleDeploy = useCallback(async () => {
     const src = module.trim()
+    if (!applyMinerFee(computer)) {
+      reportResult({ status: 'error', title: 'Error', data: MINER_FEE_REQUIRED })
+      return
+    }
     try {
       showLoader(true)
       const modSpec = await computer.deploy(src)
@@ -66,7 +77,7 @@ export function DeployModule(props: {
     } finally {
       showLoader(false)
     }
-  }, [computer, module, onBroadcastDone, reportResult, showLoader])
+  }, [applyMinerFee, computer, module, onBroadcastDone, reportResult, showLoader])
 
   const disabled = useMemo(() => !module?.trim(), [module])
 

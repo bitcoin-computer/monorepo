@@ -8,6 +8,7 @@ import { FieldError } from './InlineAlert'
 import { PreSignView } from './provider/PreSignView'
 import { canSignLocally } from './provider/computer'
 import { useWalletSession } from './provider/WalletSession'
+import { MINER_FEE_REQUIRED, useApplyMinerFee } from './common/minerFee'
 
 export { getErrorMessage }
 
@@ -287,8 +288,14 @@ export const SmartObjectFunction = ({
     }))
   }
 
+  const applyMinerFee = useApplyMinerFee()
+
   const handlePreview = async () => {
     setFormError(null)
+    if (!applyMinerFee(computer)) {
+      setFormError(MINER_FEE_REQUIRED)
+      return
+    }
     showLoader(true)
     try {
       const { tx, effect } = await encodeMethod(smartObject, funcName, parameterList, {
@@ -314,6 +321,10 @@ export const SmartObjectFunction = ({
     event.preventDefault()
     setFormError(null)
     setCallResult(null)
+    if (!applyMinerFee(computer)) {
+      setFormError(MINER_FEE_REQUIRED)
+      return
+    }
     showLoader(true)
     try {
       const watchOnly = !canSignLocally(computer)
