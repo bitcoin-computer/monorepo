@@ -92,6 +92,7 @@ async function pageText(url) {
   let chrome
   let browserWs
   try {
+    const startupStarted = performance.now()
     chrome = spawn(
       chromeBin,
       [
@@ -108,8 +109,8 @@ async function pageText(url) {
     browserWs = await new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         timedOut = true
-        reject(new Error('Chrome did not open a debugging port within 10000 ms (no DevTools URL recognized, no exit observed)'))
-      }, 10000)
+        reject(new Error('Chrome did not open a debugging port within 30000 ms (no DevTools URL recognized, no exit observed)'))
+      }, 30000)
       chrome.stderr?.on('data', (chunk) => {
         const output = String(chunk)
         stderrTail = (stderrTail + output).slice(-stderrLimit)
@@ -127,6 +128,7 @@ async function pageText(url) {
         reject(new Error(`Chrome exited before the debugging port opened (code=${code}, signal=${signal})`))
       })
     })
+    console.log(`Chrome DevTools endpoint recognized after ${Math.round(performance.now() - startupStarted)} ms`)
     const httpBase = browserWs.replace('ws://', 'http://').replace(/\/devtools\/browser\/.*$/, '')
     const opened = await fetch(`${httpBase}/json/new?${url}`, { method: 'PUT' })
     if (!opened.ok) throw new Error(`Chrome did not open the probe page (${opened.status})`)
