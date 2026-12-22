@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it } from 'vitest'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ConfirmationCard } from './ConfirmationCard'
 import type { TxView } from '../provider/decode'
@@ -103,5 +104,219 @@ describe('confirmation card', () => {
     const card = screen.getByTestId('confirmation-card')
     expect(card).not.toHaveTextContent("BCDB's fee")
     expect(card).not.toHaveTextContent('Network fee')
+  })
+})
+
+type ObserverOptions = IntersectionObserverInit & { trackVisibility?: boolean; delay?: number }
+
+class FakeObserver {
+  static records: FakeObserver[] = []
+  static honorTrack = false
+  callback: IntersectionObserverCallback
+  options: ObserverOptions
+  trackVisibility: boolean
+  observed: Element[] = []
+
+  constructor(callback: IntersectionObserverCallback, options?: ObserverOptions) {
+    this.callback = callback
+    this.options = options ?? {}
+    this.trackVisibility = FakeObserver.honorTrack && options?.trackVisibility === true
+    FakeObserver.records.push(this)
+  }
+
+  observe(element: Element) {
+    this.observed.push(element)
+  }
+
+  unobserve() {}
+
+  disconnect() {
+    this.observed = []
+  }
+
+  takeRecords() {
+    return []
+  }
+}
+
+function watching(): FakeObserver {
+  const record = [...FakeObserver.records].reverse().find((item) => item.observed.length > 0)
+  if (!record) throw new Error('confirmation card is not observed')
+  return record
+}
+
+function emit(partial: {
+  isIntersecting: boolean
+  intersectionRatio: number
+  isVisible?: boolean
+}) {
+  const record = watching()
+  const entry = {
+    isIntersecting: partial.isIntersecting,
+    intersectionRatio: partial.intersectionRatio,
+    isVisible: partial.isVisible,
+    target: record.observed[0],
+  } as unknown as IntersectionObserverEntry
+  act(() => {
+    record.callback([entry], record as unknown as IntersectionObserver)
+  })
+}
+
+const box = {
+  x: 8,
+  y: 8,
+  left: 8,
+  top: 8,
+  right: 308,
+  bottom: 208,
+  width: 300,
+  height: 200,
+  toJSON() {
+    return {}
+  },
+} as DOMRect
+
+function place(card: HTMLElement) {
+  card.getBoundingClientRect = () => box
+}
+
+describe('confirmation card visibility', () => {
+  let restoreHit: (() => void) | undefined
+  let hit: Element | null = null
+
+  afterEach(() => {
+    cleanup()
+    restoreHit?.()
+    restoreHit = undefined
+    FakeObserver.records = []
+    FakeObserver.honorTrack = false
+    Reflect.deleteProperty(window, 'IntersectionObserver')
+    Reflect.deleteProperty(window, 'IntersectionObserverEntry')
+  })
+
+  function install(honorTrack: boolean) {
+    FakeObserver.honorTrack = honorTrack
+    FakeObserver.records = []
+    window.IntersectionObserver = FakeObserver as unknown as typeof IntersectionObserver
+    window.IntersectionObserverEntry = class Entry {} as unknown as typeof IntersectionObserverEntry
+    if (honorTrack) {
+      Object.defineProperty(window.IntersectionObserverEntry.prototype, 'isVisible', {
+        configurable: true,
+        value: false,
+      })
+    }
+    const previous = document.elementFromPoint
+    document.elementFromPoint = (() => hit) as typeof document.elementFromPoint
+    restoreHit = () => {
+      document.elementFromPoint = previous
+    }
+    window.innerWidth = 1024
+    window.innerHeight = 768
+  }
+
+  function renderCard() {
+    let confirmed = false
+    render(
+      <ConfirmationCard
+        view={view}
+        onConfirm={() => {
+          confirmed = true
+        }}
+        onDecline={() => {}}
+      />,
+    )
+    const card = screen.getByTestId('confirmation-card')
+    place(card)
+    hit = card
+    return {
+      card,
+      button: screen.getByRole('button', { name: 'Confirm' }) as HTMLButtonElement,
+      confirmed: () => confirmed,
+    }
+  }
+
+  it('keeps Confirm disabled until trackVisibility reports the card fully visible', async () => {
+    install(true)
+    const { button, confirmed } = renderCard()
+    const observer = watching()
+    expect(observer.trackVisibility).toBe(true)
+    expect(observer.options.trackVisibility).toBe(true)
+    expect(observer.options.delay).toBeGreaterThanOrEqual(100)
+    expect(observer.options.threshold).toBe(1)
+    expect(button.disabled).toBe(true)
+
+    emit({ isIntersecting: true, intersectionRatio: 1, isVisible: false })
+    await new Promise((resolve) => setTimeout(resolve, 180))
+    expect(button.disabled).toBe(true)
+    fireEvent.click(button)
+    expect(confirmed()).toBe(false)
+
+    emit({ isIntersecting: true, intersectionRatio: 0.4, isVisible: true })
+    await new Promise((resolve) => setTimeout(resolve, 180))
+    expect(button.disabled).toBe(true)
+
+    emit({ isIntersecting: true, intersectionRatio: 1, isVisible: true })
+    await new Promise((resolve) => setTimeout(resolve, 40))
+    expect(button.disabled).toBe(true)
+    emit({ isIntersecting: true, intersectionRatio: 1, isVisible: false })
+    await new Promise((resolve) => setTimeout(resolve, 180))
+    expect(button.disabled).toBe(true)
+
+    emit({ isIntersecting: true, intersectionRatio: 1, isVisible: true })
+    await waitFor(() => expect(button.disabled).toBe(false))
+    fireEvent.click(button)
+    expect(confirmed()).toBe(true)
+  })
+
+  it('rejects Confirm when the card is occluded at click time', async () => {
+    install(true)
+    const { card, button, confirmed } = renderCard()
+    emit({ isIntersecting: true, intersectionRatio: 1, isVisible: true })
+    await waitFor(() => expect(button.disabled).toBe(false))
+    hit = document.body
+    fireEvent.click(button)
+    expect(confirmed()).toBe(false)
+    expect(button.disabled).toBe(true)
+    expect(card).toBeTruthy()
+  })
+
+  it('uses a hit-test fallback when trackVisibility is not supported', async () => {
+    install(false)
+    const { card, button, confirmed } = renderCard()
+    const observer = watching()
+    expect(observer.trackVisibility).toBe(false)
+    expect(observer.options.trackVisibility).toBeUndefined()
+    expect(observer.options.threshold).toBe(1)
+
+    emit({ isIntersecting: true, intersectionRatio: 1 })
+    await new Promise((resolve) => setTimeout(resolve, 40))
+    hit = document.body
+    await new Promise((resolve) => setTimeout(resolve, 180))
+    expect(button.disabled).toBe(true)
+    fireEvent.click(button)
+    expect(confirmed()).toBe(false)
+
+    hit = card
+    card.style.opacity = '0'
+    emit({ isIntersecting: true, intersectionRatio: 1 })
+    await new Promise((resolve) => setTimeout(resolve, 180))
+    expect(button.disabled).toBe(true)
+
+    card.style.opacity = '1'
+    card.style.visibility = 'hidden'
+    await new Promise((resolve) => setTimeout(resolve, 180))
+    expect(button.disabled).toBe(true)
+
+    card.style.visibility = 'visible'
+    emit({ isIntersecting: true, intersectionRatio: 1 })
+    await waitFor(() => expect(button.disabled).toBe(false))
+    const child = card.querySelector('button')
+    if (!child) throw new Error('confirm button missing')
+    hit = child
+    fireEvent.click(button)
+    expect(confirmed()).toBe(true)
+
+    hit = document.body
+    await waitFor(() => expect(button.disabled).toBe(true))
   })
 })

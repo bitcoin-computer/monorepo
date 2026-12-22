@@ -195,15 +195,21 @@ describe('drawer signPsbt', () => {
     await drawer.waitForSelector('[data-testid=confirmation-card]')
     const effectText = await drawer.$eval('[data-testid=pre-sign-effect]', (el) => el.textContent || '')
     assert.match(effectText, /Effect from the transaction builder/)
-    const confirm = await drawer.waitForSelector('button')
+    await drawer.waitForFunction(() => {
+      const button = [...document.querySelectorAll('button')].find(
+        (el) => el.textContent === 'Confirm',
+      )
+      return button instanceof HTMLButtonElement && !button.disabled
+    })
     const clicked = await drawer.evaluate(() => {
-      const button = [...document.querySelectorAll('button')].find((el) => el.textContent === 'Confirm')
-      if (!button) return false
+      const button = [...document.querySelectorAll('button')].find(
+        (el) => el.textContent === 'Confirm',
+      )
+      if (!(button instanceof HTMLButtonElement) || button.disabled) return false
       button.click()
       return true
     })
     assert.equal(clicked, true)
-    void confirm
     const result = await page.evaluate(() => window.result)
     assert.equal(typeof result.result?.psbt, 'string')
     assert.equal(result.error, undefined)

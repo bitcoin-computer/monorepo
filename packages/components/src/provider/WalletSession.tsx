@@ -54,6 +54,9 @@ export type WalletSessionValue = {
 
 const WalletSessionContext = createContext<WalletSessionValue | null>(null)
 
+/** Above snackbars (`z-[60]`) and the rest of the app UI. */
+const walletLayer = 'z-[70]'
+
 export function useWalletSession(): WalletSessionValue | null {
   return useContext(WalletSessionContext)
 }
@@ -281,7 +284,7 @@ export function WalletSessionProvider({
     <WalletSessionContext.Provider value={value}>
       {children}
       {open ? (
-        <div className="fixed inset-0 z-50 flex justify-end bg-black/40">
+        <div className={`fixed inset-0 ${walletLayer} flex justify-end bg-black/40`}>
           <button
             type="button"
             aria-label="Close wallet"
@@ -298,7 +301,7 @@ export function WalletSessionProvider({
         aria-hidden={open ? undefined : true}
         className={
           open
-            ? 'fixed inset-y-0 right-0 z-50 h-full w-full max-w-md border-0 bg-white'
+            ? `fixed inset-y-0 right-0 ${walletLayer} h-full w-full max-w-md border-0 bg-white`
             : 'pointer-events-none fixed top-0 left-0 h-px w-px overflow-hidden opacity-0'
         }
       />
