@@ -110,6 +110,8 @@ function DrawerHost({
   }
   const [, setTick] = useState(0)
   const [busy, setBusy] = useState(false)
+  const onLockRef = useRef(onLock)
+  onLockRef.current = onLock
   const controllerRef = useRef<DrawerController | null>(null)
   if (controllerRef.current === null) {
     controllerRef.current = new DrawerController({
@@ -117,6 +119,7 @@ function DrawerHost({
       address: session.address,
       publicKey: session.publicKey,
       parent: window.parent,
+      onLock: () => onLockRef.current(),
       reply: (origin, body) => window.parent.postMessage(body, origin),
       onChange: () => setTick((value) => value + 1),
       describe: async (psbt) => {
@@ -262,6 +265,8 @@ export function DrawerApp({
   const inboxRef = useRef<ParentInbox | null>(null)
   if (inboxRef.current === null) inboxRef.current = createParentInbox()
   const inbox = inboxRef.current
+  const sessionRef = useRef(session)
+  sessionRef.current = session
 
   useEffect(() => {
     // checkConnection is answered here, locked or not, from the vault record's public
@@ -298,6 +303,18 @@ export function DrawerApp({
           },
         )
         return
+      }
+      // Answer a disconnect while locked here. Queueing it would lock the next unlock.
+      if (data.method === 'disconnect') {
+        if (!originAllowed(event.origin, config.frameAncestors)) return
+        if (typeof data.id !== 'string' || data.id.length === 0) return
+        if (!sessionRef.current) {
+          window.parent.postMessage(
+            { channel: PROVIDER_CHANNEL, id: data.id, result: { ok: true } },
+            event.origin,
+          )
+          return
+        }
       }
       inbox.push(event)
     }
