@@ -205,45 +205,47 @@ export function ConfirmationCard({
     <section
       ref={cardRef}
       data-testid="confirmation-card"
-      className="space-y-4"
+      className="flex min-h-0 flex-1 flex-col overflow-hidden"
       aria-label="Confirm transaction"
     >
-      {effect ? (
-        <PreSignView effect={effect} note="Effect from the transaction builder." />
-      ) : (
-        <p className="text-sm text-gray-500">
-          No state preview was attached. The inputs and outputs below are what you sign.
-        </p>
-      )}
-      {view.partial ? (
-        <p className="text-sm dark:text-white">This transaction is partial.</p>
-      ) : null}
-      <Rows
-        title="Inputs"
-        rows={view.inputs.map((input) => ({
-          value: input.placeholder ? null : input.value,
-          label: input.label,
-          extra: input.placeholder ? 'Not signed by this wallet' : `${input.txid}:${input.vout}`,
-        }))}
-      />
-      {notes.map((note) => (
-        <p key={note} className="text-sm dark:text-white">
-          {note}
-        </p>
-      ))}
-      <Rows title="Outputs" rows={view.outputs} />
-      {view.partial || view.fee === null ? null : (
-        <>
-          <p className="text-sm dark:text-white">
-            BCDB's fee: <span className="font-mono">{view.bcdbFee ?? 0} satoshis</span>
+      <div data-testid="confirmation-card-body" className="min-h-0 flex-1 space-y-4 overflow-y-auto">
+        {effect ? (
+          <PreSignView effect={effect} note="Effect from the transaction builder." />
+        ) : (
+          <p className="text-sm text-gray-500">
+            No state preview was attached. The inputs and outputs below are what you sign.
           </p>
-          <p className="text-sm dark:text-white">
-            Network fee:{' '}
-            <span className="font-mono">{view.fee} satoshis</span>
+        )}
+        {view.partial ? (
+          <p className="text-sm dark:text-white">This transaction is partial.</p>
+        ) : null}
+        <Rows
+          title="Inputs"
+          rows={view.inputs.map((input) => ({
+            value: input.placeholder ? null : input.value,
+            label: input.label,
+            extra: input.placeholder ? 'Not signed by this wallet' : `${input.txid}:${input.vout}`,
+          }))}
+        />
+        {notes.map((note) => (
+          <p key={note} className="text-sm dark:text-white">
+            {note}
           </p>
-        </>
-      )}
-      <div className="flex gap-2">
+        ))}
+        <Rows title="Outputs" rows={view.outputs} />
+        {view.partial || view.fee === null ? null : (
+          <>
+            <p className="text-sm dark:text-white">
+              BCDB's fee: <span className="font-mono">{view.bcdbFee ?? 0} satoshis</span>
+            </p>
+            <p className="text-sm dark:text-white">
+              Network fee:{' '}
+              <span className="font-mono">{view.fee} satoshis</span>
+            </p>
+          </>
+        )}
+      </div>
+      <div className="flex shrink-0 gap-2 pt-4">
         <button
           type="button"
           className="flex-1 text-white bg-blue-700 hover:bg-blue-800 font-medium rounded-lg text-sm px-5 py-2.5 disabled:opacity-50"

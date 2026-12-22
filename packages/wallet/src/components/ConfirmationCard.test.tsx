@@ -319,4 +319,153 @@ describe('confirmation card visibility', () => {
     hit = document.body
     await waitFor(() => expect(button.disabled).toBe(true))
   })
+
+  const tallView: TxView = {
+    inputs: [{ txid: 'aa', vout: 0, value: 50000, label: 'from-address' }],
+    outputs: Array.from({ length: 30 }, (_, index) => ({
+      value: 1000 + index,
+      label: `Output ${index}`,
+    })),
+    fee: 100,
+    bcdbFee: 0,
+    previous: {},
+  }
+
+  const fittedBox = {
+    x: 16,
+    y: 72,
+    left: 16,
+    top: 72,
+    right: 432,
+    bottom: 760,
+    width: 416,
+    height: 688,
+    toJSON() {
+      return {}
+    },
+  } as DOMRect
+
+  function renderTall() {
+    let confirmed = false
+    render(
+      <ConfirmationCard
+        effect={{ res: { name: 'coin', detail: 'x'.repeat(2000) }, env: { holder: 'addr' } }}
+        view={tallView}
+        onConfirm={() => {
+          confirmed = true
+        }}
+        onDecline={() => {}}
+      />,
+    )
+    const card = screen.getByTestId('confirmation-card')
+    const body = screen.getByTestId('confirmation-card-body')
+    const button = screen.getByRole('button', { name: 'Confirm' }) as HTMLButtonElement
+    card.getBoundingClientRect = () => fittedBox
+    hit = card
+    return { card, body, button, confirmed: () => confirmed }
+  }
+
+  function expectScrollSplit(body: HTMLElement, button: HTMLButtonElement) {
+    expect(body.className).toContain('overflow-y-auto')
+    expect(body.className).toContain('min-h-0')
+    expect(body.contains(button)).toBe(false)
+    expect(body).toHaveTextContent('Output 29')
+    expect(body).toHaveTextContent('50000 satoshis')
+    expect(body).toHaveTextContent('100 satoshis')
+    expect(screen.getByTestId('confirmation-card').className).toContain('flex-1')
+    expect(screen.getByTestId('confirmation-card').className).toContain('min-h-0')
+  }
+
+  it('arms Confirm when a card taller than the window fits in the drawer', async () => {
+    install(true)
+    window.innerWidth = 1280
+    window.innerHeight = 800
+    const { body, button, confirmed } = renderTall()
+    expectScrollSplit(body, button)
+    expect(fittedBox.height).toBeLessThan(window.innerHeight)
+    expect(fittedBox.bottom).toBeLessThanOrEqual(window.innerHeight)
+
+    emit({ isIntersecting: true, intersectionRatio: 1, isVisible: false })
+    await new Promise((resolve) => setTimeout(resolve, 180))
+    expect(button.disabled).toBe(true)
+    fireEvent.click(button)
+    expect(confirmed()).toBe(false)
+
+    emit({ isIntersecting: true, intersectionRatio: 1, isVisible: true })
+    await waitFor(() => expect(button.disabled).toBe(false))
+    hit = document.body
+    fireEvent.click(button)
+    expect(confirmed()).toBe(false)
+    expect(button.disabled).toBe(true)
+
+    hit = button
+    emit({ isIntersecting: true, intersectionRatio: 1, isVisible: true })
+    await waitFor(() => expect(button.disabled).toBe(false))
+    fireEvent.click(button)
+    expect(confirmed()).toBe(true)
+  })
+
+  it('does not confirm a fitted tall card when it is covered or hidden', async () => {
+    install(false)
+    window.innerWidth = 1280
+    window.innerHeight = 800
+    const { card, body, button, confirmed } = renderTall()
+    expectScrollSplit(body, button)
+    const observer = watching()
+    expect(observer.trackVisibility).toBe(false)
+
+    hit = document.body
+    emit({ isIntersecting: true, intersectionRatio: 1 })
+    await new Promise((resolve) => setTimeout(resolve, 180))
+    expect(button.disabled).toBe(true)
+    fireEvent.click(button)
+    expect(confirmed()).toBe(false)
+
+    hit = card
+    card.style.visibility = 'hidden'
+    emit({ isIntersecting: true, intersectionRatio: 1 })
+    await new Promise((resolve) => setTimeout(resolve, 180))
+    expect(button.disabled).toBe(true)
+    fireEvent.click(button)
+    expect(confirmed()).toBe(false)
+
+    card.style.visibility = 'visible'
+    card.style.opacity = '0'
+    emit({ isIntersecting: true, intersectionRatio: 1 })
+    await new Promise((resolve) => setTimeout(resolve, 180))
+    expect(button.disabled).toBe(true)
+
+    card.style.opacity = '1'
+    emit({ isIntersecting: true, intersectionRatio: 1 })
+    await waitFor(() => expect(button.disabled).toBe(false))
+    fireEvent.click(button)
+    expect(confirmed()).toBe(true)
+  })
+
+  it('keeps Confirm disabled when the card box is taller than the window', async () => {
+    install(false)
+    window.innerWidth = 1280
+    window.innerHeight = 800
+    const { card, button, confirmed } = renderTall()
+    card.getBoundingClientRect = () =>
+      ({
+        x: 16,
+        y: 72,
+        left: 16,
+        top: 72,
+        right: 432,
+        bottom: 1224,
+        width: 416,
+        height: 1152,
+        toJSON() {
+          return {}
+        },
+      }) as DOMRect
+    hit = card
+    emit({ isIntersecting: true, intersectionRatio: 1 })
+    await new Promise((resolve) => setTimeout(resolve, 180))
+    expect(button.disabled).toBe(true)
+    fireEvent.click(button)
+    expect(confirmed()).toBe(false)
+  })
 })
