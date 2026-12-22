@@ -2,7 +2,7 @@ import { StrictMode, useState } from 'react'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { PROVIDER_CHANNEL } from '@bitcoin-computer/components'
 import { DrawerApp } from './DrawerApp'
-import { VAULT_CHANNEL, type Keystore, type Session } from '../keystore'
+import { memoryStore, openKeystore, VAULT_CHANNEL, type Keystore, type Session } from '../keystore'
 import type { WalletConfig } from '../wallet-env'
 
 const ADDRESS = 'vault-address-should-stay'
@@ -265,6 +265,145 @@ describe('DrawerApp', () => {
       await settle()
       other.close()
       expect(locks.length).toBe(0)
+    } finally {
+      restore()
+    }
+  })
+
+  function ask(method: string, id: string, params?: unknown) {
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        origin: 'http://localhost:1032',
+        source: window.parent,
+        data: { channel: PROVIDER_CHANNEL, id, method, params },
+      }),
+    )
+  }
+
+  it('answers disconnect while locked and does not apply it after unlock', async () => {
+    const { replies, restore } = captureParent()
+    const locks: number[] = []
+    try {
+      const view = render(
+        <DrawerApp
+          config={config}
+          keystore={keystore}
+          locked
+          session={null}
+          onUnlocked={() => {}}
+          onLock={() => locks.push(1)}
+        />,
+      )
+      await settle()
+      act(() => ask('disconnect', 'bye'))
+      await settle()
+      expect(replies).toContainEqual({
+        channel: PROVIDER_CHANNEL,
+        id: 'bye',
+        result: { ok: true },
+      })
+      expect(locks).toEqual([])
+      view.rerender(
+        <DrawerApp
+          config={config}
+          keystore={keystore}
+          locked={false}
+          session={session}
+          onUnlocked={() => {}}
+          onLock={() => locks.push(1)}
+        />,
+      )
+      await settle()
+      act(() => ask('getAddresses', 'connect-1'))
+      await settle()
+      expect(replies).toContainEqual({
+        channel: PROVIDER_CHANNEL,
+        id: 'connect-1',
+        result: { address: ADDRESS, publicKey: PUBLIC_KEY },
+      })
+      expect(locks).toEqual([])
+    } finally {
+      restore()
+    }
+  })
+
+  it('locks on disconnect and answers connect and sign only after unlock', async () => {
+    const phrase =
+      'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about'
+    const password = 'correct horse'
+    const keystore = openKeystore(config, memoryStore())
+    const created = await keystore.createWithPassword(phrase, password, {
+      N: 16,
+      r: 1,
+      p: 1,
+      dkLen: 32,
+    })
+    const { replies, restore } = captureParent()
+    function Harness() {
+      const [live, setLive] = useState<Session | null>(created)
+      return (
+        <DrawerApp
+          config={config}
+          keystore={keystore}
+          locked={live === null}
+          session={live}
+          onUnlocked={setLive}
+          onLock={() => {
+            keystore.lock()
+            setLive(null)
+          }}
+        />
+      )
+    }
+    try {
+      render(<Harness />)
+      await settle()
+      expect(screen.queryByLabelText(/^Password$/)).toBeNull()
+      expect(keystore.current()).not.toBeNull()
+      act(() => ask('getAddresses', 'connect-1'))
+      await settle()
+      expect(replies).toContainEqual({
+        channel: PROVIDER_CHANNEL,
+        id: 'connect-1',
+        result: { address: created.address, publicKey: created.publicKey },
+      })
+
+      act(() => ask('disconnect', 'bye'))
+      await settle()
+      expect(replies).toContainEqual({
+        channel: PROVIDER_CHANNEL,
+        id: 'bye',
+        result: { ok: true },
+      })
+      expect(keystore.current()).toBeNull()
+      expect(screen.getByLabelText(/^Password$/)).toBeInTheDocument()
+      expect(document.body.textContent?.includes(phrase)).toBe(false)
+
+      const marked = replies.length
+      act(() => {
+        ask('getAddresses', 'connect-2')
+        ask('signPsbt', 'sign-1', { psbt: 'cHNidA==', signInputs: {} })
+      })
+      await settle()
+      const held = replies.slice(marked)
+      expect(held.some((body) => JSON.stringify(body).includes('connect-2'))).toBe(false)
+      expect(held.some((body) => JSON.stringify(body).includes('sign-1'))).toBe(false)
+
+      fireEvent.change(screen.getByLabelText(/^Password$/), { target: { value: password } })
+      fireEvent.click(screen.getByRole('button', { name: 'Unlock' }))
+      expect(await screen.findByRole('button', { name: 'Lock' })).toBeInTheDocument()
+      await settle()
+      expect(replies).toContainEqual({
+        channel: PROVIDER_CHANNEL,
+        id: 'connect-2',
+        result: { address: created.address, publicKey: created.publicKey },
+      })
+      expect(replies).toContainEqual({
+        channel: PROVIDER_CHANNEL,
+        id: 'sign-1',
+        error: { message: 'No inputs for this address.' },
+      })
+      expect(keystore.current()).not.toBeNull()
     } finally {
       restore()
     }
