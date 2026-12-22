@@ -1,5 +1,7 @@
 // Not part of CI. Needs Chrome, a wallet production build (`npm run build:prod`
 // in packages/wallet, not the repo-root build), and a node at 127.0.0.1:1031.
+// Production builds ask for the residency attestation. This test confirms it.
+// Do not set VITE_ATTESTATION=false.
 //
 //   node --experimental-strip-types --test test/drawer-sign.test.mjs
 
@@ -27,6 +29,25 @@ const PASSWORD = 'drawer-test-password'
 function listen(server) {
   return new Promise((resolve) => {
     server.listen(parentPort, '127.0.0.1', () => resolve())
+  })
+}
+
+// The wallet page and the drawer iframe do not share storage, so each one asks.
+async function confirmResidency(target) {
+  await target.waitForFunction(() => {
+    const text = document.body?.innerText || ''
+    return (
+      text.includes('I confirm') ||
+      text.includes('Restore a wallet') ||
+      text.includes('Create a wallet') ||
+      !!document.querySelector('input[type=password]')
+    )
+  })
+  await target.evaluate(() => {
+    const button = [...document.querySelectorAll('button')].find(
+      (el) => (el.textContent || '').trim() === 'I confirm',
+    )
+    if (button) button.click()
   })
 }
 
@@ -167,7 +188,12 @@ describe('drawer signPsbt', () => {
     const page = await browser.newPage()
     page.setDefaultTimeout(20000)
     await page.goto(walletOrigin, { waitUntil: 'networkidle0' })
-    await page.waitForSelector('button')
+    await confirmResidency(page)
+    await page.waitForFunction(() =>
+      [...document.querySelectorAll('button')].some((el) =>
+        (el.textContent || '').includes('Restore a wallet'),
+      ),
+    )
     const buttons = await page.$$('button')
     for (const button of buttons) {
       const text = await page.evaluate((el) => el.textContent, button)
@@ -187,6 +213,7 @@ describe('drawer signPsbt', () => {
 
     await page.goto(parentOrigin, { waitUntil: 'networkidle0' })
     const drawer = await waitForFrame(page, '/drawer')
+    await confirmResidency(drawer)
     await drawer.waitForSelector('input[type=password]')
     await drawer.type('input[type=password]', PASSWORD)
     await drawer.click('button[type=submit]')
