@@ -1,3 +1,5 @@
+import { explainNodeError } from '@bitcoin-computer/components'
+
 export const getFnParamNames = (fn: string) => {
   const match = fn.toString().match(/\(.*?\)/)
   return match ? match[0].replace(/[()]/gi, '').replace(/\s/gi, '').split(',') : []
@@ -118,6 +120,8 @@ export interface ErrorResponse {
 }
 
 export const getErrorMessage = (error: ErrorResponse): string => {
+  const down = explainNodeError(error)
+  if (down) return down
   if (
     error?.response?.data?.error ===
     'mandatory-script-verify-flag-failed (Operation not valid with the current stack size)'

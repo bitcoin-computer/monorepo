@@ -1,3 +1,4 @@
+export { explainNodeError, isNodeUnreachable, userFacingError } from './node-error';
 type Json = JBasic | JObject | JArray;
 type JBasic = undefined | null | boolean | number | string | symbol | bigint;
 type JArray = Json[];
@@ -27,4 +28,3 @@ export declare function validModuleStorageType(value: unknown): string | undefin
 export declare function compactUndefined<T extends Record<string, unknown>>(obj: T): Partial<T>;
 export declare function bigIntToStr(a: bigint): string;
 export declare function strToBigInt(a: string): bigint;
-export {};

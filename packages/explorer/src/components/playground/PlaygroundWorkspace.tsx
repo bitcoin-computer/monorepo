@@ -1,5 +1,5 @@
 import { Dispatch, KeyboardEvent, ReactNode, SetStateAction } from 'react'
-import { Auth } from '@bitcoin-computer/components'
+import { useWalletConnected } from '@bitcoin-computer/components'
 import { CodeEditor } from './CodeEditor'
 import { EffectPanel } from './EffectPreview'
 import { ModSpec } from './ModSpec'
@@ -60,13 +60,13 @@ export function PlaygroundWorkspace({
   reportResult: (result: PlaygroundResult) => void
   onPreviewDone?: () => void
   onBroadcastDone?: () => void
-  buildEncode?: (opts: { fund: boolean; sign: boolean }) => EncodePayload
+  buildEncode?: (opts: { fund: boolean; sign: boolean }) => EncodePayload | Promise<EncodePayload>
   onPreview?: () => void | Promise<void>
   onBroadcast?: () => void | Promise<void>
   previewLabel?: string
   finishBroadcast?: BroadcastFinish
 }) {
-  const loggedIn = Auth.isLoggedIn()
+  const loggedIn = useWalletConnected()
   const { effectPreview, setEffectPreview, handlePreview, handleBroadcast } = usePlaygroundEncode({
     exampleSource,
     disabled,

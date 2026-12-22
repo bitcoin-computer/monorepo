@@ -29,8 +29,11 @@ curl -X GET http://localhost:1031/v1/LTC/regtest/tx/e53c1440f547b51343d46a2acaaf
 ]
 ```
 
-> **Note on caching:** Successful responses are returned with  
-> `Cache-Control: public, max-age=31536000`, meaning they can be cached for up to **1 year**.
+If the transaction is not indexed yet, or has no on-chain objects, the response is an empty array.
+
+> **Note on caching:** Once the transaction and all of its ancestors are indexed, the response is returned with  
+> `Cache-Control: public, max-age=31536000, immutable`, meaning it can be cached for up to **1 year**. Until then
+> it is returned with `Cache-Control: no-store`, because the array can still grow.
 
 #### Invalid parameter (400)
 
@@ -42,12 +45,6 @@ curl -X GET http://localhost:1031/v1/LTC/regtest/tx/e53c1440f547b51343d46a2acaaf
 
 ```json
 { "error": "Missing input txIds." }
-```
-
-#### Not found (404)
-
-```json
-{ "error": "Not found" }
 ```
 
 #### Server error (500)

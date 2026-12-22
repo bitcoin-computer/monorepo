@@ -1,8 +1,8 @@
 import { configFrom, type WalletConfig } from './wallet-env'
 
-export const explorerURL = import.meta.env.VITE_EXPLORER_URL
-  ? import.meta.env.VITE_EXPLORER_URL
-  : ''
+/** The local explorer is the default in development, so `npm start` needs no .env. */
+export const explorerURL =
+  import.meta.env.VITE_EXPLORER_URL || (import.meta.env.DEV ? 'http://localhost:1032' : '')
 
 function liveEnv(): Record<string, string | undefined> {
   const fromVite: Record<string, string | undefined> = {}
@@ -18,6 +18,11 @@ function liveEnv(): Record<string, string | undefined> {
 }
 
 export function readConfig(): WalletConfig {
+  const runtime = (window as unknown as { __BC_WALLET_CONFIG__?: Record<string, string> })
+    .__BC_WALLET_CONFIG__
+  if (import.meta.env.PROD && !runtime) {
+    throw new Error('Missing /config.js. This build has no wallet or node origin.')
+  }
   return configFrom({
     env: liveEnv(),
     pageOrigin: window.location.origin,

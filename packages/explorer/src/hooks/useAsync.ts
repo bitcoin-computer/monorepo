@@ -1,7 +1,7 @@
 import { DependencyList, useCallback, useEffect, useState } from 'react'
+import { userFacingError } from '@bitcoin-computer/components'
 
-const defaultFormatError = (e: unknown) =>
-  e instanceof Error ? e.message : 'Error occurred'
+const defaultFormatError = (e: unknown) => userFacingError(e, 'Error occurred')
 
 /**
  * Run an async factory whenever `deps` change (or `reload()` is called).

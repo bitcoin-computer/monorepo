@@ -21,6 +21,8 @@ describe('getAncestors', () => {
     await counter.inc()
     await counter.inc()
 
+    // Wait until the node has indexed the last update
+    await computer.waitForIndexed(counter._rev)
     const ancestors = await computer.getAncestors(counter._rev)
     expect(ancestors).to.be.an('array').that.has.lengthOf(3)
     expect(ancestors).includes(counter._id.substring(0, 64))
