@@ -111,6 +111,16 @@ function DrawerHost({
   const [, setTick] = useState(0)
   const [busy, setBusy] = useState(false)
   const controllerRef = useRef<DrawerController | null>(null)
+  async function openBuilder(): Promise<Window> {
+    const ready = frameReady.current
+    if (!ready) throw new Error('The transaction builder is not ready.')
+    return Promise.race([
+      ready,
+      new Promise<Window>((_resolve, reject) => {
+        window.setTimeout(() => reject(new Error('The transaction builder is not ready.')), 30000)
+      }),
+    ])
+  }
   if (controllerRef.current === null) {
     controllerRef.current = new DrawerController({
       frameAncestors: config.frameAncestors,
@@ -126,17 +136,25 @@ function DrawerHost({
         const prevouts = await prevoutsForInputs(parsed.txInputs, (txid) => loadPrevout(config, txid))
         return describeTransaction(psbt, config.chain, config.network, prevouts)
       },
-      verifyBuild: async (build, psbt) => {
-        const ready = frameReady.current
-        if (!ready) throw new Error('The transaction builder is not ready.')
-        const frame = await Promise.race([
-          ready,
-          new Promise<Window>((_resolve, reject) => {
-            window.setTimeout(() => reject(new Error('The transaction builder is not ready.')), 30000)
-          }),
-        ])
-        return askFrame(frame, build, psbt, config, session.address)
-      },
+      verifyBuild: async (build, psbt) => askFrame(await openBuilder(), build, psbt, config, session.address),
+      previewTransition: async (build, psbt) =>
+        askFrame(
+          await openBuilder(),
+          {
+            exp: build.exp,
+            env: build.env,
+            mod: build.mod,
+            fund: false,
+            address: session.address,
+            publicKey: session.publicKey,
+            chain: config.chain,
+            network: config.network,
+            url: config.nodeUrl,
+          },
+          psbt,
+          config,
+          session.address,
+        ),
       sign: async (psbt, indexes, previous) => {
         const signer = signerFromMnemonic(
           session.computer.getMnemonic(),
@@ -219,6 +237,7 @@ function DrawerHost({
         <ConfirmationCard
           effect={controller.card.effect}
           view={controller.card}
+          note={controller.card.note}
           busy={busy}
           onDecline={() => controller.decline()}
           onConfirm={() => {
