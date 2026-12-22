@@ -7,10 +7,13 @@ import fs from 'node:fs'
 import path from 'path'
 import {
   DEFAULT_PORT,
+  REJECTED_PATH_POLICY,
+  canonicalPathname,
   configFrom,
   contentSecurityPolicy,
   frameContentSecurityPolicy,
-  isFramePath,
+  isDrawerPathname,
+  isFrameRequest,
   publicConfigScript,
 } from './src/wallet-env'
 
@@ -25,17 +28,40 @@ function walletConfig(mode: string, env: Record<string, string>) {
   return {
     port,
     config,
-    csp: contentSecurityPolicy(config),
+    pageCsp: contentSecurityPolicy(config),
+    drawerCsp: contentSecurityPolicy(config, 'drawer'),
     frameCsp: frameContentSecurityPolicy(config),
   }
 }
 
-/** CSP is per request. The frame page is the only document allowed to eval. */
-function cspPlugin(keyCsp: string, frameCsp: string): Plugin {
+/** CSP is per request. Only /drawer and /frame.html may be framed. The frame page is the only document allowed to eval. */
+function cspPlugin(pageCsp: string, drawerCsp: string, frameCsp: string): Plugin {
   const apply: Connect.NextHandleFunction = (req, res, next) => {
     const url = req.url || '/'
-    const frame = isFramePath(url)
-    res.setHeader('Content-Security-Policy', frame ? frameCsp : keyCsp)
+    let pathname: string
+    try {
+      pathname = canonicalPathname(url)
+    } catch (error) {
+      res.statusCode = 400
+      res.setHeader('Content-Security-Policy', REJECTED_PATH_POLICY)
+      res.setHeader('X-Content-Type-Options', 'nosniff')
+      res.end(error instanceof Error ? error.message : 'Bad request URL')
+      return
+    }
+    const frame = isFrameRequest(pathname)
+    // An extra segment names the frame file but is not that file. Do not serve the wallet there.
+    if (frame && pathname !== '/frame.html' && pathname !== '/frame' && pathname !== '/frame/') {
+      res.statusCode = 404
+      res.setHeader('Content-Security-Policy', frameCsp)
+      res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp')
+      res.setHeader('X-Content-Type-Options', 'nosniff')
+      res.end('Not found')
+      return
+    }
+    const query = url.includes('?') ? url.slice(url.indexOf('?')) : ''
+    if (pathname === '/frame.html') req.url = `/frame.html${query}`
+    const drawer = !frame && isDrawerPathname(pathname)
+    res.setHeader('Content-Security-Policy', frame ? frameCsp : drawer ? drawerCsp : pageCsp)
     res.setHeader('Access-Control-Allow-Origin', '*')
     res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin')
     // COOP on the frame document undoes the sandbox. COEP stays so the key page can embed it.
@@ -110,10 +136,10 @@ function sdnList(listFile: string) {
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
   const listFile = env.SDN_LIST_FILE || path.resolve(__dirname, '../node/sdn/sdn-list.json')
-  const { port, config, csp, frameCsp } = walletConfig(mode, env)
+  const { port, config, pageCsp, drawerCsp, frameCsp } = walletConfig(mode, env)
   return {
     plugins: [
-      cspPlugin(csp, frameCsp),
+      cspPlugin(pageCsp, drawerCsp, frameCsp),
       sdnList(listFile),
       react(),
       configScriptPlugin(publicConfigScript(config)),

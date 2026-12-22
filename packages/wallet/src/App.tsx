@@ -17,7 +17,16 @@ import { Gate } from './components/Gate'
 import { DrawerApp } from './components/DrawerApp'
 import { readConfig } from './config'
 import { openKeystore, type Keystore, type Session } from './keystore'
-import type { WalletConfig } from './wallet-env'
+import { canonicalPathname, isDrawerPathname, type WalletConfig } from './wallet-env'
+
+/** Same paths the server serves with the drawer policy. A bad % sequence is not the drawer. */
+function isDrawerLocation(pathname: string): boolean {
+  try {
+    return isDrawerPathname(canonicalPathname(pathname))
+  } catch {
+    return false
+  }
+}
 
 export default function App({
   config: configProp,
@@ -72,8 +81,7 @@ export default function App({
     )
   }
 
-  const drawer =
-    window.location.pathname === '/drawer' || window.location.pathname.startsWith('/drawer/')
+  const drawer = isDrawerLocation(window.location.pathname)
 
   if (phase === 'loading') {
     return (
