@@ -1,3 +1,7 @@
+import { explainNodeError } from './node-error'
+
+export { explainNodeError, isNodeUnreachable, userFacingError } from './node-error'
+
 type Json = JBasic | JObject | JArray
 type JBasic = undefined | null | boolean | number | string | symbol | bigint
 type JArray = Json[]
@@ -108,6 +112,8 @@ export function isMissingOrSpentError(error: unknown): boolean {
 }
 
 export const getErrorMessage = (error: any): string => {
+  const down = explainNodeError(error)
+  if (down) return down
   if (isMissingOrSpentError(error)) return OLD_REVISION_MESSAGE
   if (
     error?.response?.data?.error ===

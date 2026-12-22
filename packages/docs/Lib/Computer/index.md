@@ -21,7 +21,7 @@ You can build almost all smart contracts with these.
 
 ### Modules
 
-Deploy JavaScript modules (preferably via taproot) to avoid redundant on-chain storage for smart contracts, keep using expressions tiny, and minimize on-chain technical dust / hygiene dust costs. See [Fees](../../fees.md) for details and best practices.
+Deploy JavaScript modules (preferably via taproot) to avoid redundant on-chain storage for smart contracts, keep using expressions tiny, and minimize on-chain data and BCDB's fee. See [Fees](../../fees.md) for details and best practices.
 
 {.compact}
 

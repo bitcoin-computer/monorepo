@@ -7,8 +7,12 @@ export const DEFAULT_PORT = 1033
 export const DEV_FRAME_ANCESTORS = [
   'http://localhost:1032',
   'http://127.0.0.1:1032',
+  'http://localhost:1030',
+  'http://127.0.0.1:1030',
   'http://localhost:1033',
   'http://127.0.0.1:1033',
+  'http://localhost:1034',
+  'http://127.0.0.1:1034',
   'http://localhost:3000',
   'http://127.0.0.1:3000',
 ].join(' ')
@@ -53,6 +57,20 @@ export function originOf(url: string): string | undefined {
   }
 }
 
+/** Strips a path or trailing slash. A set but invalid value is an error. */
+export function requireHttpOrigin(value: string): string {
+  let url: URL
+  try {
+    url = new URL(value)
+  } catch {
+    throw new Error(`WALLET_ORIGIN is not a valid origin: ${value}`)
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    throw new Error(`WALLET_ORIGIN is not a valid origin: ${value}`)
+  }
+  return url.origin
+}
+
 function hostnameOf(value: string | undefined): string | undefined {
   if (!value) return undefined
   try {
@@ -93,8 +111,8 @@ export function configFrom(source: ConfigSource): WalletConfig {
   const chain = chainRaw ?? 'LTC'
   const network = networkRaw ?? (source.dev ? 'regtest' : 'mainnet')
   const nodeUrl = pick(source.env, ['NODE_URL', 'VITE_URL']) ?? DEFAULT_NODE_URL
-  const requestedOrigin = pick(source.env, ['WALLET_ORIGIN']) ?? source.pageOrigin
-  const walletOrigin = originOf(requestedOrigin) ?? source.pageOrigin
+  const requestedOrigin = pick(source.env, ['WALLET_ORIGIN'])
+  const walletOrigin = requestedOrigin ? requireHttpOrigin(requestedOrigin) : source.pageOrigin
   const userContentRaw = pick(source.env, ['USER_CONTENT_ORIGIN'])
   const userContentOrigin = userContentRaw ? originOf(userContentRaw) : undefined
   const frameAncestors = withoutUserContentAncestors(
@@ -127,13 +145,7 @@ function connectOrigins(value: string | undefined): string[] {
   return origins
 }
 
-export function contentSecurityPolicy(config: {
-  nodeUrl: string
-  frameAncestors: string
-  dev: boolean
-  connectSrc?: string
-  userContentOrigin?: string
-}): string {
+function connectSrcList(config: { nodeUrl: string; dev: boolean; connectSrc?: string }): string {
   const connect = new Set(["'self'"])
   const nodeOrigin = originOf(config.nodeUrl)
   if (nodeOrigin) {
@@ -147,23 +159,107 @@ export function contentSecurityPolicy(config: {
     connect.add('ws://localhost:1033')
     connect.add('ws://127.0.0.1:1033')
   }
+  return [...connect].join(' ')
+}
+
+/**
+ * Key-page policy. No unsafe-eval.
+ *
+ * Loading the library runs caught eval probes (SES lockdown tries to repair
+ * function constructors, then functionConstructorsRefuse tries four more; up
+ * to eight calls). This policy does not set report-uri or report-to, so those
+ * caught probes are not delivered to a report endpoint. A meta tag cannot add
+ * unsafe-eval or sandbox, so the frame page has its own response header.
+ *
+ * frame-ancestors also drops the user-content origin. The wallet does not embed it.
+ */
+export function contentSecurityPolicy(config: {
+  nodeUrl: string
+  frameAncestors: string
+  dev: boolean
+  connectSrc?: string
+  userContentOrigin?: string
+  walletOrigin?: string
+}): string {
   const ancestors = withoutUserContentAncestors(
     config.frameAncestors.trim() || (config.dev ? DEV_FRAME_ANCESTORS : "'none'"),
     config.userContentOrigin,
   )
   const scriptSrc = config.dev ? "script-src 'self' 'unsafe-inline'" : "script-src 'self'"
+  const frameSrc = config.walletOrigin ?? "'self'"
   return [
     "default-src 'none'",
     scriptSrc,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data:",
     "font-src 'self'",
-    `connect-src ${[...connect].join(' ')}`,
+    `connect-src ${connectSrcList(config)}`,
+    `frame-src ${frameSrc}`,
     `frame-ancestors ${ancestors}`,
     "base-uri 'none'",
     "form-action 'self'",
     "object-src 'none'",
   ].join('; ')
+}
+
+function framePageAncestors(config: {
+  walletOrigin?: string
+  frameAncestors?: string
+  userContentOrigin?: string
+  dev?: boolean
+}): string {
+  const base = withoutUserContentAncestors(
+    config.frameAncestors?.trim() || (config.dev ? DEV_FRAME_ANCESTORS : "'none'"),
+    config.userContentOrigin,
+  )
+  const parts: string[] = []
+  if (config.walletOrigin) parts.push(config.walletOrigin)
+  if (base && base !== "'none'") {
+    for (const part of base.split(/\s+/)) {
+      if (part && !parts.includes(part)) parts.push(part)
+    }
+  }
+  return parts.length > 0 ? parts.join(' ') : "'none'"
+}
+
+/**
+ * Frame-page policy. unsafe-eval is allowed only here, because the frame builds
+ * the unsigned transaction. `sandbox allow-scripts` is a response header: a meta
+ * tag cannot set sandbox, and an iframe attribute does not apply when this URL
+ * is opened directly.
+ */
+export function frameContentSecurityPolicy(config: {
+  nodeUrl: string
+  dev: boolean
+  connectSrc?: string
+  walletOrigin?: string
+  frameAncestors?: string
+  userContentOrigin?: string
+}): string {
+  // A sandboxed document has a null origin, so 'self' does not match this host.
+  // The wallet origin is listed so the frame can still load its own scripts.
+  const host = config.walletOrigin ? ` ${config.walletOrigin}` : ''
+  const scriptSrc = config.dev
+    ? `script-src 'self' 'unsafe-inline' 'unsafe-eval'${host}`
+    : `script-src 'self' 'unsafe-eval'${host}`
+  return [
+    "default-src 'none'",
+    scriptSrc,
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data:",
+    "font-src 'self'",
+    `connect-src ${connectSrcList(config)}`,
+    `frame-ancestors ${framePageAncestors(config)}`,
+    "base-uri 'none'",
+    "form-action 'none'",
+    "object-src 'none'",
+    'sandbox allow-scripts',
+  ].join('; ')
+}
+
+export function isFramePath(urlPath: string): boolean {
+  const path = urlPath.split('?')[0]
+  return path === '/frame' || path === '/frame/' || path === '/frame.html'
 }
 
 /** Runtime config for the page. Values here are public. */

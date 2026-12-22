@@ -6,7 +6,7 @@ CloudFront already resolves the viewer to a country and region, so the apps no l
 
 A viewer-request function can read `CloudFront-Viewer-Country` and `CloudFront-Viewer-Country-Region` when the origin request policy lists them. Put both headers on one origin request policy and keep the behavior's current cache policy, so the cache key stays the same. An origin request policy requires a cache policy on that same behavior. The policy this script creates forwards only those two headers. `prepare` sets it where a behavior has a cache policy and no origin request policy. `prepare` and `check` accept only the id passed as `ORIGIN_POLICY_ID`. They stop if a behavior already has a different origin request policy. Add the two headers to that behavior's own policy, then pass that policy's id as `ORIGIN_POLICY_ID`. Point the behavior at the policy this script creates only if it forwards nothing else you need. Moving a behavior onto that policy drops cookies, query strings, or CORS headers it still needs. `prepare` stops if a behavior has legacy cache settings and no cache policy. Give that behavior a cache policy, then run `prepare` again. `check` fails if a behavior has no origin request policy, a different one from the id you passed, or an origin request policy without a cache policy. `check` also fails when `BUCKET` is not the bucket behind the site origin `ORIGIN_ID`.
 
-CloudFront does not add `CloudFront-Viewer-Country-Region` for requests that originate from the AWS network. A US or UA request with no region header is allowed. Any missing header this decision needs lets the request through.
+CloudFront does not add `CloudFront-Viewer-Country-Region` for requests that originate from the AWS network. A missing country header, and for a US or UA viewer a missing region header, returns the block page. An unknown or unrecognised country or region value is blocked the same way.
 
 The distributions are not in this repo. Create the function, the origin request policy, and the origin access control once in the account that serves the three sites. Then run the per-distribution steps for each distribution id. Those steps look up the existing function, policy, and origin access control by name, so a re-run or a second distribution does not create them again. `E123EXAMPLE` is a placeholder. Run `distribution.sh`. Do not source it.
 
@@ -146,7 +146,7 @@ if [ "$policy_ready" = 1 ]; then
 fi
 ```
 
-Check the published function, then check each app. `test-function` shows that the code returns the block page. It does not show that the distribution is attached. After attachment, a request from a restricted country must return 403 and the title "This application is not available in your region". Do that for the DEX, the explorer, and the wallet. Sending `CloudFront-Viewer-Country` yourself is not that check: CloudFront sets the header. If the header is missing, the function lets the request through.
+Check the published function, then check each app. `test-function` shows that the code returns the block page. It does not show that the distribution is attached. After attachment, a request from a restricted country must return 403 and the title "This application is not available in your region". Do that for the DEX, the explorer, and the wallet. Sending `CloudFront-Viewer-Country` yourself is not that check: CloudFront sets the header. If the header is missing, the function returns the block page.
 
 ```bash
 cat > /tmp/bc-geoblock-event.json <<'EOF'

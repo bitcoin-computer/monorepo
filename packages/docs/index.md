@@ -32,7 +32,7 @@ _The Bitcoin Computer is a protocol for building applications that are as secure
 
 **Privacy** - Public by default, built-in support for encryption and off-chain storage enables CCPA- and GDPR-compliant applications.
 
-**Legal, Costs & Compliance** - On-chain value transfers (when using direct storage) are the technical dust for the chosen method plus UTXO hygiene service. The patented technology is free under open terms for now. Review the [Legal Notice](./legal.md) (Licensing + Regulatory sections) and [Fees](./fees.md) (User Choices for minimization, bare-multisig rationale, DFAL/securities responsibilities) before mainnet use. Users write directly to public blockchains; no custody or platform services are provided.
+**Legal, Costs & Compliance** - Transactions created with software published by BCDB Inc. include small data outputs that carry BCDB's fee. The patents are licensed under open terms, currently at no charge. Review the [Legal Notice](./legal.md) and [Fees](./fees.md) before mainnet use. Users write directly to public blockchains; no custody or platform services are provided.
 
 ---
 
