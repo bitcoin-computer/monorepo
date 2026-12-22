@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import App from './App'
 import { memoryStore, openKeystore } from './keystore'
 import type { WalletConfig } from './wallet-env'
@@ -22,6 +22,36 @@ describe('App', () => {
     expect(screen.getByText(/Bitcoin Computer Wallet/i)).toBeInTheDocument()
     expect(await screen.findByRole('button', { name: 'Create a wallet' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Restore a wallet' })).toBeInTheDocument()
+  })
+
+  it('offers create, restore, and a recovery phrase on the wallet page', async () => {
+    cleanup()
+    window.history.pushState({}, '', '/')
+    render(<App config={config} keystore={openKeystore(config, memoryStore())} />)
+    expect(await screen.findByRole('button', { name: 'Create a wallet' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Restore a wallet' }))
+    expect(screen.getByLabelText('Recovery phrase')).toBeInTheDocument()
+  })
+
+  it('does not offer create or restore in the drawer when no wallet is stored', async () => {
+    cleanup()
+    window.history.pushState({}, '', '/drawer')
+    const view = render(<App config={config} keystore={openKeystore(config, memoryStore())} />)
+    const link = await screen.findByRole('link', { name: 'Open the wallet' })
+    expect(link).toHaveAttribute('href', config.walletOrigin)
+    expect(link).toHaveAttribute('target', '_blank')
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+    expect(
+      screen.getByText(/open the wallet on its own page to create or restore a wallet/i),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Create a wallet' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Restore a wallet' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Restore wallet' })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Recovery phrase')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('recovery-phrase')).not.toBeInTheDocument()
+    expect(document.querySelector('textarea')).toBeNull()
+    view.unmount()
+    window.history.pushState({}, '', '/')
   })
 
   it('ignores a legacy plaintext BIP_39_KEY', async () => {

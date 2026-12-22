@@ -329,7 +329,17 @@ export function DrawerApp({
   }, [config.frameAncestors, keystore, session, onLock])
 
   if (!session) {
-    return <Gate config={config} keystore={keystore} locked={locked} onUnlocked={onUnlocked} />
+    // Partitioned iframe storage can be empty even when the top-level wallet has a vault.
+    // Do not collect a recovery phrase here.
+    return (
+      <Gate
+        config={config}
+        keystore={keystore}
+        locked={locked}
+        embedded
+        onUnlocked={onUnlocked}
+      />
+    )
   }
   return <DrawerHost config={config} session={session} onLock={onLock} inbox={inbox} />
 }
