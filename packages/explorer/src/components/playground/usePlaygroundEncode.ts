@@ -70,7 +70,8 @@ export function usePlaygroundEncode({
   const runEncode = useCallback(
     async (broadcast: boolean) => {
       if (!buildEncode) return
-      if (!applyMinerFee(computer)) {
+      // A preview encodes with fund: false, so it does not need a rate. Broadcasting funds.
+      if (broadcast && !applyMinerFee(computer)) {
         reportResult({ status: 'error', title: 'Error', data: MINER_FEE_REQUIRED })
         return
       }

@@ -3,13 +3,13 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { ComputerContext } from '../ComputerContext';
 // Same bound as the wallet Send form: 10000 sat/byte is already far above a normal rate.
 const MAX_SAT_PER_BYTE = 10000;
-/** A typed rate is a plain positive decimal of at most 10000 satoshis per byte. */
+/** A typed rate is a plain positive whole number of at most 10000 satoshis per byte. */
 export function readMinerFee(value) {
     const text = value.trim();
-    if (!/^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(text))
+    if (!/^[1-9]\d*$/.test(text))
         return null;
     const rate = Number(text);
-    if (!Number.isFinite(rate) || rate <= 0 || rate > MAX_SAT_PER_BYTE)
+    if (!Number.isSafeInteger(rate) || rate <= 0 || rate > MAX_SAT_PER_BYTE)
         return null;
     return rate;
 }
@@ -96,11 +96,11 @@ function sourceText(source, hasRate) {
         return 'No estimate available. Enter a miner fee.';
     return 'Entered by you';
 }
-/** Editable miner-fee field (satoshis per byte) with a note on where the value comes from. */
+/** Editable miner-fee field. The rate is a whole number of satoshis per byte. */
 export function MinerFeeField({ className = '' }) {
     const state = useContext(MinerFeeContext);
     if (!state)
         return null;
     const { value, source, rate, setValue } = state;
-    return (_jsxs("div", { className: `flex flex-wrap items-center gap-2 text-sm ${className}`, children: [_jsx("label", { htmlFor: "miner-fee", className: "font-medium text-gray-700 dark:text-gray-200", children: "Miner fee (sat/byte)" }), _jsx("input", { id: "miner-fee", type: "text", inputMode: "decimal", value: value, onChange: (e) => setValue(e.target.value), className: "w-24 rounded-md border border-gray-300 px-2 py-1 dark:border-gray-600 dark:bg-gray-800 dark:text-white" }), _jsx("span", { className: "text-xs text-gray-500 dark:text-gray-400", "data-testid": "miner-fee-source", children: sourceText(source, rate !== null) })] }));
+    return (_jsxs("div", { className: `flex flex-wrap items-center gap-2 text-sm ${className}`, children: [_jsx("label", { htmlFor: "miner-fee", className: "font-medium text-gray-700 dark:text-gray-200", children: "Miner fee (sat/byte)" }), _jsx("input", { id: "miner-fee", type: "text", inputMode: "numeric", value: value, onChange: (e) => setValue(e.target.value), className: "w-24 rounded-md border border-gray-300 px-2 py-1 dark:border-gray-600 dark:bg-gray-800 dark:text-white" }), _jsx("span", { className: "text-xs text-gray-500 dark:text-gray-400", children: "Whole number of satoshis per byte." }), _jsx("span", { className: "text-xs text-gray-500 dark:text-gray-400", "data-testid": "miner-fee-source", children: sourceText(source, rate !== null) })] }));
 }

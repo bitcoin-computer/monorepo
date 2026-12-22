@@ -10,12 +10,12 @@ export type MinerFeeComputer = {
 // Same bound as the wallet Send form: 10000 sat/byte is already far above a normal rate.
 const MAX_SAT_PER_BYTE = 10000
 
-/** A typed rate is a plain positive decimal of at most 10000 satoshis per byte. */
+/** A typed rate is a plain positive whole number of at most 10000 satoshis per byte. */
 export function readMinerFee(value: string): number | null {
   const text = value.trim()
-  if (!/^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(text)) return null
+  if (!/^[1-9]\d*$/.test(text)) return null
   const rate = Number(text)
-  if (!Number.isFinite(rate) || rate <= 0 || rate > MAX_SAT_PER_BYTE) return null
+  if (!Number.isSafeInteger(rate) || rate <= 0 || rate > MAX_SAT_PER_BYTE) return null
   return rate
 }
 
@@ -119,7 +119,7 @@ function sourceText(source: MinerFeeSource, hasRate: boolean): string {
   return 'Entered by you'
 }
 
-/** Editable miner-fee field (satoshis per byte) with a note on where the value comes from. */
+/** Editable miner-fee field. The rate is a whole number of satoshis per byte. */
 export function MinerFeeField({ className = '' }: { className?: string }) {
   const state = useContext(MinerFeeContext)
   if (!state) return null
@@ -132,11 +132,14 @@ export function MinerFeeField({ className = '' }: { className?: string }) {
       <input
         id="miner-fee"
         type="text"
-        inputMode="decimal"
+        inputMode="numeric"
         value={value}
         onChange={(e) => setValue(e.target.value)}
         className="w-24 rounded-md border border-gray-300 px-2 py-1 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
       />
+      <span className="text-xs text-gray-500 dark:text-gray-400">
+        Whole number of satoshis per byte.
+      </span>
       <span className="text-xs text-gray-500 dark:text-gray-400" data-testid="miner-fee-source">
         {sourceText(source, rate !== null)}
       </span>
