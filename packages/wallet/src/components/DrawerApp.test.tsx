@@ -5,6 +5,35 @@ import { DrawerApp } from './DrawerApp'
 import { VAULT_CHANNEL, type Keystore, type Session } from '../keystore'
 import type { WalletConfig } from '../wallet-env'
 
+// jsdom has more than one Buffer, so a real PSBT does not parse here.
+// The card still comes from the controller: decline and close do not sign.
+vi.mock('@bitcoin-computer/nakamotojs', async () => {
+  const actual = await vi.importActual<typeof import('@bitcoin-computer/nakamotojs')>(
+    '@bitcoin-computer/nakamotojs',
+  )
+  return {
+    ...actual,
+    Psbt: {
+      fromBase64: () => ({
+        txInputs: [{ hash: new Uint8Array(32), index: 0 }],
+      }),
+    },
+  }
+})
+
+vi.mock('../provider/decode', async () => {
+  const actual = await vi.importActual<typeof import('../provider/decode')>('../provider/decode')
+  return {
+    ...actual,
+    describeTransaction: () => ({
+      inputs: [{ txid: 'aa', vout: 0, value: 100000, label: 'from' }],
+      outputs: [{ value: 90000, label: 'to' }],
+      fee: 10000,
+      previous: { 0: '00' },
+    }),
+  }
+})
+
 const ADDRESS = 'vault-address-should-stay'
 const PUBLIC_KEY = 'vault-pubkey-should-stay'
 const CLOSED = 'The wallet was closed.'
@@ -61,6 +90,44 @@ function containsSecret(body: unknown): boolean {
 
 function isClosed(body: unknown): boolean {
   return JSON.stringify(body).includes(CLOSED)
+}
+
+async function showConfirmation(store: Keystore, onLock: () => void) {
+  const opened = captureParent()
+  try {
+    render(
+      <DrawerApp
+        config={config}
+        keystore={store}
+        locked={false}
+        session={session}
+        onUnlocked={() => {}}
+        onLock={onLock}
+      />,
+    )
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          origin: 'http://localhost:1032',
+          source: window.parent,
+          data: {
+            channel: PROVIDER_CHANNEL,
+            id: 'sign-1',
+            method: 'signPsbt',
+            params: { psbt: 'cHNidA==', signInputs: { [ADDRESS]: [0] } },
+          },
+        }),
+      )
+    })
+    await screen.findByTestId('confirmation-card')
+  } catch (error) {
+    opened.restore()
+    throw error
+  }
+  return opened
 }
 
 describe('DrawerApp', () => {
@@ -242,6 +309,47 @@ describe('DrawerApp', () => {
       expect(locks.length).toBeGreaterThan(0)
     } finally {
       restore()
+    }
+  })
+
+  it('closes an open confirmation when the drawer locks itself', async () => {
+    const locks: number[] = []
+    const replaced = {
+      ...keystore,
+      read: async () => ({ address: 'new-address', publicKey: 'new-key' }),
+    } as unknown as Keystore
+    const shown = await showConfirmation(replaced, () => locks.push(1))
+    try {
+      const other = new BroadcastChannel(VAULT_CHANNEL)
+      other.postMessage('changed')
+      await settle()
+      other.close()
+      expect(shown.replies).toContainEqual({
+        channel: PROVIDER_CHANNEL,
+        id: 'sign-1',
+        error: { message: CLOSED },
+      })
+      expect(screen.queryByTestId('confirmation-card')).toBeNull()
+      expect(locks.length).toBeGreaterThan(0)
+      expect(shown.replies.some((body) => JSON.stringify(body).includes('"result"'))).toBe(false)
+    } finally {
+      shown.restore()
+    }
+  })
+
+  it('keeps an open confirmation when the stored wallet is the same', async () => {
+    const locks: number[] = []
+    const shown = await showConfirmation(keystore, () => locks.push(1))
+    try {
+      const other = new BroadcastChannel(VAULT_CHANNEL)
+      other.postMessage('changed')
+      await settle()
+      other.close()
+      expect(screen.getByTestId('confirmation-card')).toBeTruthy()
+      expect(shown.replies.some(isClosed)).toBe(false)
+      expect(locks).toEqual([])
+    } finally {
+      shown.restore()
     }
   })
 

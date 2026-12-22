@@ -94,11 +94,13 @@ function DrawerHost({
   session,
   onLock,
   inbox,
+  closeRequest,
 }: {
   config: WalletConfig
   session: Session
   onLock: () => void
   inbox: ParentInbox
+  closeRequest: { current: (() => void) | null }
 }) {
   const frameRef = useRef<HTMLIFrameElement>(null)
   const resolveFrame = useRef<((frame: Window) => void) | null>(null)
@@ -168,6 +170,9 @@ function DrawerHost({
     })
   }
   const controller = controllerRef.current
+  // Assigned while this host is mounted. Unmount does not close: a StrictMode
+  // remount would cancel a request the parent sends again on the next ready.
+  closeRequest.current = () => controller.close()
 
   useLayoutEffect(() => {
     const onFrame = (event: MessageEvent) => {
@@ -262,6 +267,7 @@ export function DrawerApp({
   const inboxRef = useRef<ParentInbox | null>(null)
   if (inboxRef.current === null) inboxRef.current = createParentInbox()
   const inbox = inboxRef.current
+  const closeRequest = useRef<(() => void) | null>(null)
 
   useEffect(() => {
     // checkConnection is answered here, locked or not, from the vault record's public
@@ -309,6 +315,8 @@ export function DrawerApp({
 
   // The wallet page may forget, create, or restore the wallet while this drawer stays
   // mounted. Tell the app to check its stored pair, and lock a session of another wallet.
+  // Close an open request first so the app can drop the drawer. A same-wallet notice
+  // does not lock, or the password would be asked on every vault change.
   useEffect(() => {
     if (typeof BroadcastChannel === 'undefined') return
     const channel = new BroadcastChannel(VAULT_CHANNEL)
@@ -321,6 +329,7 @@ export function DrawerApp({
           record.address !== session.address ||
           record.publicKey !== session.publicKey
         ) {
+          closeRequest.current?.()
           onLock()
         }
       })
@@ -331,5 +340,13 @@ export function DrawerApp({
   if (!session) {
     return <Gate config={config} keystore={keystore} locked={locked} onUnlocked={onUnlocked} />
   }
-  return <DrawerHost config={config} session={session} onLock={onLock} inbox={inbox} />
+  return (
+    <DrawerHost
+      config={config}
+      session={session}
+      onLock={onLock}
+      inbox={inbox}
+      closeRequest={closeRequest}
+    />
+  )
 }
