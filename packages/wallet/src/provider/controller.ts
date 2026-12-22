@@ -10,9 +10,10 @@ import {
   type ProviderResponse,
 } from '@bitcoin-computer/components'
 import type { TxView } from './decode'
+import { confirmationNote, type TransitionBuild } from './bitcoin'
 import { sighashToSign } from './sign'
 
-export type CardModel = TxView & { effect?: EffectView }
+export type CardModel = TxView & { effect?: EffectView; note: string }
 
 type Pending = {
   origin: string
@@ -32,6 +33,11 @@ export type DrawerControllerOptions = {
   sign: (psbt: string, indexes: number[], previous: Record<number, string>) => Promise<string>
   describe: (psbt: string) => Promise<TxView>
   verifyBuild?: (build: EncodeBuild, psbt: string) => Promise<EffectView>
+  /**
+   * Replay a transition read from the PSBT. The frame encodes it and the result
+   * has to match the PSBT. A failure still leaves the decoded outputs on the card.
+   */
+  previewTransition?: (build: TransitionBuild, psbt: string) => Promise<EffectView>
   broadcast?: (signedPsbt: string) => Promise<string>
   onChange?: () => void
 }
@@ -101,19 +107,34 @@ export class DrawerController {
     }
     this.options.onChange?.()
     try {
-      let effect: EffectView | undefined
-      if (params.build) {
-        if (!this.options.verifyBuild) throw new Error('This wallet cannot build the transaction.')
-        effect = await this.options.verifyBuild(params.build, params.psbt)
-      }
       const described = await this.options.describe(params.psbt)
       if (this.pending?.id !== request.id) return
       const signing = indexes.filter((index) => described.inputs[index]?.placeholder !== true)
       if (signing.length === 0) throw new Error('No inputs for this address.')
       for (const index of signing)
         sighashToSign(described.inputs[index]?.sighashType, index, described.outputs.length)
+      let effect: EffectView | undefined
+      let verified = false
+      if (params.build) {
+        if (!this.options.verifyBuild) throw new Error('This wallet cannot build the transaction.')
+        effect = await this.options.verifyBuild(params.build, params.psbt)
+        verified = true
+      } else if (described.bitcoin?.build && this.options.previewTransition) {
+        try {
+          effect = await this.options.previewTransition(described.bitcoin.build, params.psbt)
+          verified = true
+        } catch {
+          // The outputs still say who owns each object. Signing stays available.
+          verified = false
+        }
+      }
+      if (this.pending?.id !== request.id) return
       this.pending = { ...this.pending, indexes: signing, previous: described.previous }
-      this.card = { ...described, effect }
+      this.card = {
+        ...described,
+        effect,
+        note: confirmationNote(described.bitcoin, verified),
+      }
       this.options.onChange?.()
     } catch (error) {
       if (this.pending?.id === request.id) {
