@@ -10,16 +10,21 @@ vi.mock('@bitcoin-computer/lib', () => ({
   },
 }))
 
-vi.mock('@bitcoin-computer/nakamotojs', () => ({
-  initEccLib() {},
-  networks: { getNetwork: () => ({}) },
-  Psbt: class {
-    static fromBase64() {
-      return { txInputs: [] }
-    }
-  },
-  Transaction: { fromHex: () => ({ ins: [], outs: [], version: 2, locktime: 0 }) },
-}))
+vi.mock('@bitcoin-computer/nakamotojs', async () => {
+  const actual = await vi.importActual<typeof import('@bitcoin-computer/nakamotojs')>(
+    '@bitcoin-computer/nakamotojs',
+  )
+  return {
+    ...actual,
+    initEccLib() {},
+    Psbt: class {
+      static fromBase64() {
+        return { txInputs: [] }
+      }
+    },
+    Transaction: { fromHex: () => ({ ins: [], outs: [], version: 2, locktime: 0 }) },
+  }
+})
 
 vi.mock('@bitcoin-computer/secp256k1', () => ({}))
 
@@ -39,6 +44,10 @@ const config = {
   CHAIN: 'LTC',
   NETWORK: 'regtest',
 } as AppConfig
+
+/** A public key and the LTC regtest address it pays. A mismatched pair is not a connection. */
+const storedPublicKey = '020a6ece486f4e8ccbba59b689bbfb99a8dd6b49db498c6991d6845e002b5ddf8f'
+const storedAddress = 'mnqmpFwAkU8FB558pzBeEnEv7U9gBAsqni'
 
 function Status() {
   const session = useWalletSession()
@@ -92,7 +101,7 @@ function armDrawer(frame: HTMLIFrameElement) {
       reply({
         channel: PROVIDER_CHANNEL,
         id: body.id,
-        result: { address: 'ltc1q', publicKey: '02ab' },
+        result: { address: storedAddress, publicKey: storedPublicKey },
       }),
     )
   }
@@ -117,12 +126,12 @@ describe('WalletSession connection', () => {
   it('restores the connection and disconnect clears it', () => {
     localStorage.setItem(
       CONNECTION_KEY,
-      JSON.stringify({ address: 'ltc1q', publicKey: '02ab', mnemonic: 'secret words' }),
+      JSON.stringify({ address: storedAddress, publicKey: storedPublicKey, mnemonic: 'secret words' }),
     )
     const view = renderSession()
     expect(screen.getByText('connected').textContent).toBe('connected')
     expect(localStorage.getItem(CONNECTION_KEY)).toBe(
-      JSON.stringify({ address: 'ltc1q', publicKey: '02ab' }),
+      JSON.stringify({ address: storedAddress, publicKey: storedPublicKey }),
     )
     expect(sessionStorage.length).toBe(0)
     const frame = document.querySelector('iframe')
@@ -138,7 +147,7 @@ describe('WalletSession connection', () => {
   })
 
   it('clears a stored connection when signPsbt finds no inputs for this address', async () => {
-    localStorage.setItem(CONNECTION_KEY, JSON.stringify({ address: 'ltc1q', publicKey: '02ab' }))
+    localStorage.setItem(CONNECTION_KEY, JSON.stringify({ address: storedAddress, publicKey: storedPublicKey }))
     render(
       <WalletSessionProvider config={config}>
         <SignStatus />
@@ -182,7 +191,7 @@ describe('WalletSession connection', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Connect' }))
     await waitFor(() => expect(screen.getByText('connected')).toBeTruthy())
     expect(localStorage.getItem(CONNECTION_KEY)).toBe(
-      JSON.stringify({ address: 'ltc1q', publicKey: '02ab' }),
+      JSON.stringify({ address: storedAddress, publicKey: storedPublicKey }),
     )
   })
 
@@ -206,7 +215,7 @@ describe('WalletSession connection', () => {
           data: {
             channel: PROVIDER_CHANNEL,
             id: request?.id,
-            result: { address: 'ltc1q', publicKey: '02ab' },
+            result: { address: storedAddress, publicKey: storedPublicKey },
           },
         }),
       )
@@ -244,14 +253,14 @@ describe('WalletSession connection', () => {
       reply({
         channel: PROVIDER_CHANNEL,
         id: last?.id,
-        result: { address: 'ltc1q', publicKey: '02ab' },
+        result: { address: storedAddress, publicKey: storedPublicKey },
       })
     })
     await waitFor(() => expect(screen.getByText('connected')).toBeTruthy())
   })
 
   it('drops a stored connection the wallet no longer has when the page loads', async () => {
-    localStorage.setItem(CONNECTION_KEY, JSON.stringify({ address: 'ltc1q', publicKey: '02ab' }))
+    localStorage.setItem(CONNECTION_KEY, JSON.stringify({ address: storedAddress, publicKey: storedPublicKey }))
     renderSession()
     expect(screen.getByText('connected').textContent).toBe('connected')
     const frame = document.querySelector('iframe') as HTMLIFrameElement
@@ -273,7 +282,7 @@ describe('WalletSession connection', () => {
     })
     await waitFor(() => expect(sent.some((body) => body.method === 'checkConnection')).toBe(true))
     const checks = sent.filter((body) => body.method === 'checkConnection')
-    expect(checks[0].params).toEqual({ address: 'ltc1q', publicKey: '02ab' })
+    expect(checks[0].params).toEqual({ address: storedAddress, publicKey: storedPublicKey })
     // The drawer stays hidden.
     expect(frame.className).toContain('opacity-0')
     act(() => {
@@ -290,7 +299,7 @@ describe('WalletSession connection', () => {
   })
 
   it('keeps a stored connection the wallet still has, and rechecks when the wallet changes', async () => {
-    localStorage.setItem(CONNECTION_KEY, JSON.stringify({ address: 'ltc1q', publicKey: '02ab' }))
+    localStorage.setItem(CONNECTION_KEY, JSON.stringify({ address: storedAddress, publicKey: storedPublicKey }))
     renderSession()
     const frame = document.querySelector('iframe') as HTMLIFrameElement
     const source = frame.contentWindow
