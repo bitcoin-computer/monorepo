@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import App from './App'
 import { memoryStore, openKeystore } from './keystore'
 import type { WalletConfig } from './wallet-env'
@@ -52,6 +52,49 @@ describe('App', () => {
     expect(document.querySelector('textarea')).toBeNull()
     view.unmount()
     window.history.pushState({}, '', '/')
+  })
+
+  it('shows the password form after a vault appears, and the own-page link after it is forgotten', async () => {
+    window.history.pushState({}, '', '/drawer')
+    const store = memoryStore()
+    const page = openKeystore(config, store)
+    const view = render(<App config={config} keystore={openKeystore(config, store)} />)
+    try {
+      expect(await screen.findByRole('link', { name: 'Open the wallet' })).toBeInTheDocument()
+      await act(async () => {
+        await page.createWithPassword(PHRASE, 'secret-password')
+        await new Promise((resolve) => setTimeout(resolve, 20))
+      })
+      expect(await screen.findByLabelText(/^Password$/)).toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: 'Open the wallet' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Create a wallet' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Restore a wallet' })).not.toBeInTheDocument()
+      expect(screen.queryByLabelText('Recovery phrase')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('recovery-phrase')).not.toBeInTheDocument()
+      expect(document.querySelector('textarea')).toBeNull()
+      expect(document.body.textContent?.includes(PHRASE)).toBe(false)
+
+      await act(async () => {
+        await page.forget()
+        await new Promise((resolve) => setTimeout(resolve, 20))
+      })
+      const link = await screen.findByRole('link', { name: 'Open the wallet' })
+      expect(link).toHaveAttribute('href', config.walletOrigin)
+      expect(link).toHaveAttribute('target', '_blank')
+      expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+      expect(
+        screen.getByText(/open the wallet on its own page to create or restore a wallet/i),
+      ).toBeInTheDocument()
+      expect(screen.queryByLabelText(/^Password$/)).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Create a wallet' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Restore a wallet' })).not.toBeInTheDocument()
+      expect(screen.queryByLabelText('Recovery phrase')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('recovery-phrase')).not.toBeInTheDocument()
+      expect(document.querySelector('textarea')).toBeNull()
+    } finally {
+      view.unmount()
+      window.history.pushState({}, '', '/')
+    }
   })
 
   it('ignores a legacy plaintext BIP_39_KEY', async () => {
