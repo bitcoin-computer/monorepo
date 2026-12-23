@@ -8,6 +8,7 @@ import { FieldError } from './InlineAlert'
 import { PreSignView } from './provider/PreSignView'
 import { canSignLocally } from './provider/computer'
 import { useWalletSession } from './provider/WalletSession'
+import { MINER_FEE_REQUIRED, useApplyMinerFee } from './common/minerFee'
 
 export { getErrorMessage }
 
@@ -287,6 +288,8 @@ export const SmartObjectFunction = ({
     }))
   }
 
+  const applyMinerFee = useApplyMinerFee()
+
   const handlePreview = async () => {
     setFormError(null)
     showLoader(true)
@@ -316,6 +319,19 @@ export const SmartObjectFunction = ({
     setCallResult(null)
     showLoader(true)
     try {
+      // A getter has nothing to fund. Encode without a fee first, show the value when
+      // there is no transaction, and ask for a fee only when a transaction comes back.
+      if (!applyMinerFee(computer)) {
+        const encoded = await encodeMethod(smartObj, fnName, params, { fund: false, sign: false })
+        if (!encoded.tx) {
+          setCallResult(formatReturnValue(encoded.effect?.res))
+          setEffectPreview(null)
+          return
+        }
+        setFormError(MINER_FEE_REQUIRED)
+        return
+      }
+
       const watchOnly = !canSignLocally(computer)
       const { tx, effect, exp, env } = await encodeMethod(
         smartObj,

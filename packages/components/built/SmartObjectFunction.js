@@ -9,6 +9,7 @@ import { FieldError } from './InlineAlert';
 import { PreSignView } from './provider/PreSignView';
 import { canSignLocally } from './provider/computer';
 import { useWalletSession } from './provider/WalletSession';
+import { MINER_FEE_REQUIRED, useApplyMinerFee } from './common/minerFee';
 export { getErrorMessage };
 const PREVIEW_NOTE = 'Encoded without funding or signing. Nothing was broadcast.';
 const previewBtnClassName = 'text-sm font-medium text-blue-700 border border-blue-600 rounded-lg px-3 py-1.5 hover:bg-blue-50 dark:text-blue-400 dark:border-blue-500 dark:hover:bg-blue-950/40 disabled:opacity-40 disabled:cursor-not-allowed';
@@ -164,6 +165,7 @@ export const SmartObjectFunction = ({ smartObject, functionsExist, options, func
             env,
         }));
     };
+    const applyMinerFee = useApplyMinerFee();
     const handlePreview = async () => {
         setFormError(null);
         showLoader(true);
@@ -194,6 +196,18 @@ export const SmartObjectFunction = ({ smartObject, functionsExist, options, func
         setCallResult(null);
         showLoader(true);
         try {
+            // A getter has nothing to fund. Encode without a fee first, show the value when
+            // there is no transaction, and ask for a fee only when a transaction comes back.
+            if (!applyMinerFee(computer)) {
+                const encoded = await encodeMethod(smartObj, fnName, params, { fund: false, sign: false });
+                if (!encoded.tx) {
+                    setCallResult(formatReturnValue(encoded.effect?.res));
+                    setEffectPreview(null);
+                    return;
+                }
+                setFormError(MINER_FEE_REQUIRED);
+                return;
+            }
             const watchOnly = !canSignLocally(computer);
             const { tx, effect, exp, env } = await encodeMethod(smartObj, fnName, params, watchOnly ? { fund: true, sign: false } : {});
             // Getters / pure methods do not create an on-chain update, so encode returns tx: null.

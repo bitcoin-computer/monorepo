@@ -4,6 +4,8 @@ import {
   UtilsContext,
   canSignLocally,
   getErrorMessage,
+  MINER_FEE_REQUIRED,
+  useApplyMinerFee,
   useWalletSession,
 } from '@bitcoin-computer/components'
 import { EffectPreviewData } from './EffectPreview'
@@ -59,6 +61,7 @@ export function usePlaygroundEncode({
   const session = useWalletSession()
   const { showLoader } = UtilsContext.useUtilsComponents()
   const [effectPreview, setEffectPreview] = useState<EffectPreviewData | null>(null)
+  const applyMinerFee = useApplyMinerFee()
 
   useEffect(() => {
     setEffectPreview(null)
@@ -67,6 +70,11 @@ export function usePlaygroundEncode({
   const runEncode = useCallback(
     async (broadcast: boolean) => {
       if (!buildEncode) return
+      // A preview encodes with fund: false, so it does not need a rate. Broadcasting funds.
+      if (broadcast && !applyMinerFee(computer)) {
+        reportResult({ status: 'error', title: 'Error', data: MINER_FEE_REQUIRED })
+        return
+      }
       try {
         showLoader(true)
         const watchOnly = !canSignLocally(computer)
@@ -181,6 +189,7 @@ export function usePlaygroundEncode({
       onPreviewDone,
       reportResult,
       showLoader,
+      applyMinerFee,
     ],
   )
 

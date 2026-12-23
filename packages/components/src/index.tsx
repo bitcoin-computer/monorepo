@@ -57,6 +57,14 @@ export {
   isValidAddressForComputer,
 } from './common/spendUtxos'
 export type { SignAndBroadcastSpendUtxosOptions } from './common/spendUtxos'
+export {
+  MinerFeeProvider,
+  MinerFeeField,
+  useApplyMinerFee,
+  useMinerFeeReady,
+  estimateMinerFee,
+  MINER_FEE_REQUIRED,
+} from './common/minerFee'
 export { PrimaryActionButton, SecondaryActionButton } from './ActionButtons'
 export {
   PROVIDER_CHANNEL,
