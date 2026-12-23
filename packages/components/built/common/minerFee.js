@@ -20,8 +20,8 @@ export function readMinerFee(value) {
  */
 export async function estimateMinerFee(computer) {
     try {
-        // The node's RPC parameter spec lists estimatesmartfee as "int str", so pass the mode too.
-        const result = (await computer.rpc('estimatesmartfee', '6 economical'));
+        // One confirmation target. The mode is omitted so chains that accept only that argument still answer.
+        const result = (await computer.rpc('estimatesmartfee', '6'));
         const feerate = result?.feerate;
         if (typeof feerate !== 'number' || !Number.isFinite(feerate) || feerate <= 0)
             return null;

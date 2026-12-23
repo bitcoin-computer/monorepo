@@ -48,7 +48,7 @@ describe('estimateMinerFee', () => {
   it('converts the node feerate (coins per 1000 bytes) to satoshis per byte', async () => {
     const computer = fakeComputer(async () => ({ feerate: 0.00002123, blocks: 6 }))
     expect(await estimateMinerFee(computer)).toBe(3)
-    expect(computer.rpc).toHaveBeenCalledWith('estimatesmartfee', '6 economical')
+    expect(computer.rpc).toHaveBeenCalledWith('estimatesmartfee', '6')
   })
 
   it('returns null when the node has no estimate or the call fails', async () => {
