@@ -27,6 +27,24 @@ function Shell({ config, children }: { config: WalletConfig; children: ReactNode
   )
 }
 
+function OpenOwnPage({ config }: { config: WalletConfig }) {
+  return (
+    <Shell config={config}>
+      <p className="text-sm text-gray-700 dark:text-gray-300 mb-4">
+        Open the wallet on its own page to create or restore a wallet.
+      </p>
+      <a
+        className={`${button} block text-center`}
+        href={config.walletOrigin}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        Open the wallet
+      </a>
+    </Shell>
+  )
+}
+
 function Phrase({ phrase }: { phrase: string }) {
   return (
     <ol
@@ -47,11 +65,14 @@ export function Gate({
   keystore,
   locked,
   onUnlocked,
+  embedded = false,
 }: {
   config: WalletConfig
   keystore: Keystore
   locked: boolean
   onUnlocked: (session: Session) => void
+  /** Drawer iframe. Create and restore stay on the top-level wallet page. */
+  embedded?: boolean
 }) {
   const [step, setStep] = useState<'choose' | 'create' | 'restore'>('choose')
   const [phrase, setPhrase] = useState('')
@@ -70,6 +91,8 @@ export function Gate({
       .then(setPasskeyAvailable)
       .catch(() => setPasskeyAvailable(false))
     if (locked) {
+      // Forget in this drawer sets removed. A later lock means a vault is stored again.
+      setRemoved(false)
       keystore
         .read()
         .then((record) => setHasPasskey(Boolean(record?.credentialId)))
@@ -245,6 +268,10 @@ export function Gate({
     } finally {
       setBusy(false)
     }
+  }
+
+  if (embedded && !(locked && !removed)) {
+    return <OpenOwnPage config={config} />
   }
 
   if (locked && !removed) {

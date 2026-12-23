@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { Gate } from './Gate'
 import { memoryStore, openKeystore } from '../keystore'
 import type { WalletConfig } from '../wallet-env'
@@ -76,6 +76,50 @@ describe('Gate', () => {
     expect(onUnlocked).not.toHaveBeenCalled()
     expect(keystore.current()).toBeNull()
     expect(document.body.textContent?.includes(PHRASE)).toBe(false)
+  })
+
+  it('does not offer create, restore, or a recovery phrase when embedded', async () => {
+    cleanup()
+    const store = memoryStore()
+    const keystore = openKeystore(config, store)
+    await keystore.createWithPassword(PHRASE, 'right-password')
+    keystore.lock()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const view = render(
+      <Gate config={config} keystore={keystore} locked embedded onUnlocked={vi.fn()} />,
+    )
+    expect(screen.getByLabelText(/^Password$/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Create a wallet' })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Recovery phrase')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Forget this wallet on this device' }))
+    const link = await screen.findByRole('link', { name: 'Open the wallet' })
+    expect(link).toHaveAttribute('href', config.walletOrigin)
+    expect(link).toHaveAttribute('target', '_blank')
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+    expect(screen.queryByRole('button', { name: 'Create a wallet' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Restore a wallet' })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Recovery phrase')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('recovery-phrase')).not.toBeInTheDocument()
+    expect(await keystore.read()).toBeUndefined()
+    confirm.mockRestore()
+    view.unmount()
+
+    render(
+      <Gate
+        config={config}
+        keystore={openKeystore(config, memoryStore())}
+        locked={false}
+        embedded
+        onUnlocked={vi.fn()}
+      />,
+    )
+    expect(screen.getByRole('link', { name: 'Open the wallet' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Create a wallet' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Restore a wallet' })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Recovery phrase')).not.toBeInTheDocument()
+    expect(document.querySelector('textarea')).toBeNull()
+    cleanup()
   })
 
   it('forgets the wallet on this device and shows create', async () => {

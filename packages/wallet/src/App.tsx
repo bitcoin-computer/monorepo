@@ -64,6 +64,10 @@ export default function App({
     setPhase('locked')
   }
 
+  function showVault(hasVault: boolean) {
+    setPhase(hasVault ? 'locked' : 'empty')
+  }
+
   if (!config || !keystore) {
     return (
       <p className="p-8 text-sm text-red-600" role="alert">
@@ -109,6 +113,7 @@ export default function App({
             setPhase('unlocked')
           }}
           onLock={lock}
+          onHasVault={showVault}
         />
       </UtilsContext.UtilsProvider>
     )
