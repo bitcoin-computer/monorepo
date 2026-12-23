@@ -19,7 +19,7 @@ export function ResultPanel({
 }: {
   result: PlaygroundResult | null
   onDismiss: () => void
-  panelRef?: RefObject<HTMLDivElement>
+  panelRef?: RefObject<HTMLDivElement | null>
 }) {
   if (!result) return null
 
