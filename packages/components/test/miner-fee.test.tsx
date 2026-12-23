@@ -48,7 +48,7 @@ describe('estimateMinerFee', () => {
   it('converts the node feerate (coins per 1000 bytes) to satoshis per byte', async () => {
     const computer = fakeComputer(async () => ({ feerate: 0.00002123, blocks: 6 }))
     expect(await estimateMinerFee(computer)).toBe(3)
-    expect(computer.rpc).toHaveBeenCalledWith('estimatesmartfee', '6 economical')
+    expect(computer.rpc).toHaveBeenCalledWith('estimatesmartfee', '6')
   })
 
   it('returns null when the node has no estimate or the call fails', async () => {
@@ -66,9 +66,13 @@ describe('estimateMinerFee', () => {
 })
 
 describe('readMinerFee', () => {
-  it('accepts plain positive decimals and rejects the rest', () => {
+  it('accepts plain positive whole numbers and rejects the rest', () => {
     expect(readMinerFee('2')).toBe(2)
-    expect(readMinerFee('1.5')).toBe(1.5)
+    expect(readMinerFee('10000')).toBe(10000)
+    expect(readMinerFee('1.5')).toBeNull()
+    expect(readMinerFee('0.5')).toBeNull()
+    expect(readMinerFee('12.25')).toBeNull()
+    expect(readMinerFee('1.0')).toBeNull()
     expect(readMinerFee('')).toBeNull()
     expect(readMinerFee('0')).toBeNull()
     expect(readMinerFee('1e3')).toBeNull()
@@ -87,6 +91,7 @@ describe('miner-fee field', () => {
     expect(screen.getByTestId('miner-fee-source').textContent).toContain(
       'Estimate from the connected node',
     )
+    expect(screen.getByText('Whole number of satoshis per byte.')).toBeTruthy()
     fireEvent.click(screen.getByText('build'))
     expect(results).toEqual([true])
     expect(computer.setFee).toHaveBeenCalledWith(2)
@@ -118,5 +123,18 @@ describe('miner-fee field', () => {
     fireEvent.click(screen.getByText('build'))
     expect(results).toEqual([false, true])
     expect(computer.setFee).toHaveBeenCalledWith(4)
+  })
+
+  it('does not apply a decimal rate', async () => {
+    const computer = fakeComputer(async () => ({ errors: ['Insufficient data'] }))
+    const results: boolean[] = []
+    renderApp(computer, (ok) => results.push(ok))
+    await waitFor(() =>
+      expect(screen.getByTestId('miner-fee-source').textContent).toContain('No estimate available'),
+    )
+    fireEvent.change(screen.getByLabelText('Miner fee (sat/byte)'), { target: { value: '1.5' } })
+    fireEvent.click(screen.getByText('build'))
+    expect(results).toEqual([false])
+    expect(computer.setFee).not.toHaveBeenCalled()
   })
 })

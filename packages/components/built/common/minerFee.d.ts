@@ -4,7 +4,7 @@ export type MinerFeeComputer = {
     rpc(method: string, params: string): Promise<unknown>;
     setFee(fee: number): void;
 };
-/** A typed rate is a plain positive decimal of at most 10000 satoshis per byte. */
+/** A typed rate is a plain positive whole number of at most 10000 satoshis per byte. */
 export declare function readMinerFee(value: string): number | null;
 /**
  * Asks the connected node for its fee estimate (estimatesmartfee, 6 blocks) and returns it in
@@ -26,7 +26,7 @@ export declare function useApplyMinerFee(): (computer: Pick<MinerFeeComputer, 's
 /** True when a transaction may be built: always outside a MinerFeeProvider. */
 export declare function useMinerFeeReady(): boolean;
 export declare const MINER_FEE_REQUIRED = "Enter a miner fee before building the transaction.";
-/** Editable miner-fee field (satoshis per byte) with a note on where the value comes from. */
+/** Editable miner-fee field. The rate is a whole number of satoshis per byte. */
 export declare function MinerFeeField({ className }: {
     className?: string;
 }): import("react").JSX.Element | null;

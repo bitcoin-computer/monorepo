@@ -168,10 +168,6 @@ export const SmartObjectFunction = ({ smartObject, functionsExist, options, func
     const applyMinerFee = useApplyMinerFee();
     const handlePreview = async () => {
         setFormError(null);
-        if (!applyMinerFee(computer)) {
-            setFormError(MINER_FEE_REQUIRED);
-            return;
-        }
         showLoader(true);
         try {
             const { tx, effect } = await encodeMethod(smartObject, funcName, parameterList, {
@@ -198,12 +194,20 @@ export const SmartObjectFunction = ({ smartObject, functionsExist, options, func
         event.preventDefault();
         setFormError(null);
         setCallResult(null);
-        if (!applyMinerFee(computer)) {
-            setFormError(MINER_FEE_REQUIRED);
-            return;
-        }
         showLoader(true);
         try {
+            // A getter has nothing to fund. Encode without a fee first, show the value when
+            // there is no transaction, and ask for a fee only when a transaction comes back.
+            if (!applyMinerFee(computer)) {
+                const encoded = await encodeMethod(smartObj, fnName, params, { fund: false, sign: false });
+                if (!encoded.tx) {
+                    setCallResult(formatReturnValue(encoded.effect?.res));
+                    setEffectPreview(null);
+                    return;
+                }
+                setFormError(MINER_FEE_REQUIRED);
+                return;
+            }
             const watchOnly = !canSignLocally(computer);
             const { tx, effect, exp, env } = await encodeMethod(smartObj, fnName, params, watchOnly ? { fund: true, sign: false } : {});
             // Getters / pure methods do not create an on-chain update, so encode returns tx: null.
