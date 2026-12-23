@@ -91,6 +91,8 @@ export function Gate({
       .then(setPasskeyAvailable)
       .catch(() => setPasskeyAvailable(false))
     if (locked) {
+      // Forget in this drawer sets removed. A later lock means a vault is stored again.
+      setRemoved(false)
       keystore
         .read()
         .then((record) => setHasPasskey(Boolean(record?.credentialId)))

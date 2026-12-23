@@ -97,6 +97,47 @@ describe('App', () => {
     }
   })
 
+  it('shows the password form again after the drawer forgets the wallet and its own page restores it', async () => {
+    window.history.pushState({}, '', '/drawer')
+    const store = memoryStore()
+    const page = openKeystore(config, store)
+    await page.createWithPassword(PHRASE, 'secret-password')
+    page.lock()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const view = render(<App config={config} keystore={openKeystore(config, store)} />)
+    try {
+      expect(await screen.findByLabelText(/^Password$/)).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Forget this wallet on this device' }))
+      const link = await screen.findByRole('link', { name: 'Open the wallet' })
+      expect(link).toHaveAttribute('href', config.walletOrigin)
+      expect(link).toHaveAttribute('target', '_blank')
+      expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+      expect(screen.queryByLabelText(/^Password$/)).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Create a wallet' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Restore a wallet' })).not.toBeInTheDocument()
+      expect(screen.queryByLabelText('Recovery phrase')).not.toBeInTheDocument()
+
+      await act(async () => {
+        await page.createWithPassword(PHRASE, 'secret-password')
+        await new Promise((resolve) => setTimeout(resolve, 20))
+      })
+
+      expect(await screen.findByLabelText(/^Password$/)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Unlock' })).toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: 'Open the wallet' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Create a wallet' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Restore a wallet' })).not.toBeInTheDocument()
+      expect(screen.queryByLabelText('Recovery phrase')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('recovery-phrase')).not.toBeInTheDocument()
+      expect(document.querySelector('textarea')).toBeNull()
+      expect(document.body.textContent?.includes(PHRASE)).toBe(false)
+    } finally {
+      confirm.mockRestore()
+      view.unmount()
+      window.history.pushState({}, '', '/')
+    }
+  })
+
   it('ignores a legacy plaintext BIP_39_KEY', async () => {
     const phrase =
       'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about'
