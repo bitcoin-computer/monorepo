@@ -32,6 +32,8 @@ export declare class WalletClient {
      * Send one unanswered request. A frame that is not listening yet keeps it pending.
      * A closed window still has a contentWindow, and postMessage throws. That is the
      * same case: the request stays pending for the next ready, or for cancel.
+     * Parameters that cannot be cloned are a different failure: reject that request
+     * and drop it, so a later ready does not send it again.
      */
     private post;
     private resend;

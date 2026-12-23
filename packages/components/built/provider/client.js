@@ -1,5 +1,12 @@
 import { CLOSED, PROVIDER_CHANNEL } from './protocol';
 import { isRecord } from './protocol';
+/** postMessage throws this when the parameters cannot be cloned. */
+function isDataCloneError(error) {
+    return (typeof error === 'object' &&
+        error !== null &&
+        'name' in error &&
+        error.name === 'DataCloneError');
+}
 /**
  * App-side provider. The iframe stays on the wallet origin for the life of the page.
  * A request is sent as soon as the frame exists, and sent again whenever the drawer
@@ -82,6 +89,8 @@ export class WalletClient {
      * Send one unanswered request. A frame that is not listening yet keeps it pending.
      * A closed window still has a contentWindow, and postMessage throws. That is the
      * same case: the request stays pending for the next ready, or for cancel.
+     * Parameters that cannot be cloned are a different failure: reject that request
+     * and drop it, so a later ready does not send it again.
      */
     post(id) {
         const item = this.pending.get(id);
@@ -91,9 +100,14 @@ export class WalletClient {
         try {
             target.postMessage({ channel: PROVIDER_CHANNEL, id, method: item.method, params: item.params }, this.walletOrigin);
         }
-        catch {
-            // The request stays in pending. Rejecting it here would be unhandled:
-            // the throw happens before request() can return the promise.
+        catch (error) {
+            if (!isDataCloneError(error))
+                return;
+            this.pending.delete(id);
+            const failure = error instanceof Error ? error : new Error('DataCloneError');
+            // The first send runs before request() returns the promise. Reject on a
+            // microtask so the caller can attach a handler.
+            queueMicrotask(() => item.reject(failure));
         }
     }
     resend() {

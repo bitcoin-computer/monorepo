@@ -43,8 +43,8 @@ export function WalletSessionProvider({ config, children, }) {
     const client = clientRef.current;
     const iframeRef = useRef(null);
     const [open, setOpen] = useState(false);
-    const [address, setAddress] = useState(() => readStoredConnection()?.address);
-    const [publicKey, setPublicKey] = useState(() => readStoredConnection()?.publicKey);
+    const [address, setAddress] = useState(() => readStoredConnection(config.CHAIN, config.NETWORK)?.address);
+    const [publicKey, setPublicKey] = useState(() => readStoredConnection(config.CHAIN, config.NETWORK)?.publicKey);
     const ready = useRef(null);
     const generation = useRef(0);
     const closeDrawer = useCallback(() => {
@@ -66,14 +66,14 @@ export function WalletSessionProvider({ config, children, }) {
     // The stored pair is only dropped when the drawer says it no longer belongs to the wallet.
     // The app sends its pair, and the drawer answers only whether it matches.
     const checkStored = useCallback(async () => {
-        const stored = readStoredConnection();
+        const stored = readStoredConnection(config.CHAIN, config.NETWORK);
         if (!stored)
             return;
         try {
             const result = (await client.request('checkConnection', stored));
             if (result?.matches !== false)
                 return;
-            const now = readStoredConnection();
+            const now = readStoredConnection(config.CHAIN, config.NETWORK);
             if (!now || now.address !== stored.address || now.publicKey !== stored.publicKey)
                 return;
             clearStoredConnection();
@@ -83,7 +83,7 @@ export function WalletSessionProvider({ config, children, }) {
         catch {
             // The drawer closed or did not answer. The stored pair stays as it is.
         }
-    }, [client]);
+    }, [client, config.CHAIN, config.NETWORK]);
     useEffect(() => {
         void checkStored();
     }, [checkStored]);
@@ -115,13 +115,13 @@ export function WalletSessionProvider({ config, children, }) {
         }));
     }, [client]);
     const remember = useCallback((next) => {
-        const connection = connectionFrom(next);
+        const connection = connectionFrom(next, config.CHAIN, config.NETWORK);
         if (!connection)
             throw new Error('The wallet returned no address.');
-        writeStoredConnection(connection);
+        writeStoredConnection(connection, config.CHAIN, config.NETWORK);
         setAddress(connection.address);
         setPublicKey(connection.publicKey);
-    }, []);
+    }, [config.CHAIN, config.NETWORK]);
     const connect = useCallback(async () => {
         try {
             await ensureOpen();

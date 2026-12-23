@@ -161,4 +161,24 @@ describe('WalletClient', () => {
     client.close()
     await expect(pending).rejects.toThrow(CLOSED)
   })
+
+  it('rejects a request that cannot be cloned and does not send it again', async () => {
+    const client = new WalletClient({ walletOrigin: 'https://wallet.example' })
+    let calls = 0
+    const source = {
+      postMessage(body: unknown) {
+        calls += 1
+        structuredClone(body)
+      },
+    }
+    client.attach({ contentWindow: source } as unknown as HTMLIFrameElement)
+    const pending = client.request('signPsbt', { nope: () => 0 })
+    await expect(pending).rejects.toMatchObject({ name: 'DataCloneError' })
+    client.handleMessage({
+      origin: 'https://wallet.example',
+      source,
+      data: { channel: PROVIDER_CHANNEL, ready: true },
+    } as MessageEvent)
+    expect(calls).toBe(1)
+  })
 })
