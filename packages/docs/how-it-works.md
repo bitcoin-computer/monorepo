@@ -62,7 +62,7 @@ If the value returned from _sync_ contains an object, it has extra properties _\
 
 The root is decided by the code that runs when the object is created:
 
-- If a method or getter of an object `x` is running, the new object gets the root of `x`. This also holds in a nested call: if `pool.pay(token)` calls `token.transfer`, the new object gets the root of `token`.
+- If a method or getter of an object `x` is running, the new object gets the root of `x`. This also holds in a nested call: if `pool.pay(token)` calls `token.transfer`, the new object gets the root of `token`. It makes no difference whether `token` was passed by name or passed itself as `this`.
 - An object created earlier in the same expression has no `_root` until the transaction is built, but the objects its methods create still join its family. A `new` written in the expression is still its own root. Objects created by its methods get that root, and a further call stays in that same root. If a method of `x` created it, its methods pass on the root of `x` instead.
 - In every other case the new object is its own root: `obj._root === obj._id`. This covers a `new` written in the expression, a `new` in an argument (`x.f(new T())`), `new x.constructor(...)`, and a `new` inside a constructor that runs outside any method.
 - Only the synchronous part of a method counts. An object created after the first `await` in an async method is its own root.
