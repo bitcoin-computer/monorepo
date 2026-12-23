@@ -28,6 +28,8 @@ vi.mock('@bitcoin-computer/nakamotojs', async () => {
 
 vi.mock('@bitcoin-computer/secp256k1', () => ({}))
 
+import { Buffer } from 'buffer'
+import { address as bAddress, networks } from '@bitcoin-computer/nakamotojs'
 import { useWalletSession, WalletSessionProvider } from '../src/provider/WalletSession'
 import { CONNECTION_KEY } from '../src/provider/connection'
 import { PROVIDER_CHANNEL } from '../src/provider/protocol'
@@ -144,6 +146,16 @@ describe('WalletSession connection', () => {
 
     renderSession()
     expect(screen.getByText('Connect wallet').textContent).toBe('Connect wallet')
+  })
+
+  it('loads disconnected when the stored pair is from another network', () => {
+    const mainnet = networks.getNetwork(config.CHAIN, 'mainnet')
+    const address = bAddress.fromPublicKey(Buffer.from(storedPublicKey, 'hex'), 'p2pkh', mainnet)
+    if (!address) throw new Error('no mainnet address')
+    localStorage.setItem(CONNECTION_KEY, JSON.stringify({ address, publicKey: storedPublicKey }))
+    renderSession()
+    expect(screen.getByText('Connect wallet').textContent).toBe('Connect wallet')
+    expect(localStorage.getItem(CONNECTION_KEY)).toBeNull()
   })
 
   it('clears a stored connection when signPsbt finds no inputs for this address', async () => {

@@ -4,7 +4,9 @@ import { initPsbtEcc } from './psbt';
 import { isRecord } from './protocol';
 /** Public connection for this app origin. The key and the mnemonic are not stored. */
 export const CONNECTION_KEY = 'bc-wallet-connection';
-export function readStoredConnection(storage = localStorage) {
+export function readStoredConnection(chain, network, storage = localStorage) {
+    // A bad chain is a config error. Do not treat it as a bad stored pair.
+    const net = networks.getNetwork(chain, network);
     let raw;
     try {
         raw = storage.getItem(CONNECTION_KEY);
@@ -16,7 +18,7 @@ export function readStoredConnection(storage = localStorage) {
         return undefined;
     try {
         const parsed = JSON.parse(raw);
-        const connection = connectionFrom(parsed);
+        const connection = connectionOn(parsed, net);
         if (!connection) {
             storage.removeItem(CONNECTION_KEY);
             return undefined;
@@ -37,8 +39,8 @@ export function readStoredConnection(storage = localStorage) {
         return undefined;
     }
 }
-export function writeStoredConnection(connection, storage = localStorage) {
-    const clean = connectionFrom(connection);
+export function writeStoredConnection(connection, chain, network, storage = localStorage) {
+    const clean = connectionFrom(connection, chain, network);
     if (!clean)
         return;
     storage.setItem(CONNECTION_KEY, JSON.stringify(clean));
@@ -55,10 +57,12 @@ export function connectionsMatch(current, account) {
     return current.address === account.address && current.publicKey === account.publicKey;
 }
 /**
- * Computer throws "publicKey does not match address" for a pair that does not
- * belong together. Storage does not record the chain, so try each network.
+ * The computer is built for this app's chain and network. A public key that
+ * does not match the address throws, and an address from another network
+ * throws "Invalid address" and leaves the page blank. Storage does not record
+ * the network, so the pair has to match the network the app is using.
  */
-function publicKeyMatchesAddress(publicKey, address) {
+function publicKeyMatchesAddress(publicKey, address, network) {
     if (!/^(02|03)[0-9a-fA-F]{64}$/.test(publicKey) && !/^04[0-9a-fA-F]{128}$/.test(publicKey)) {
         return false;
     }
@@ -66,11 +70,7 @@ function publicKeyMatchesAddress(publicKey, address) {
     const type = addressTypeOf(address);
     if (!type)
         return false;
-    for (const network of Object.values(networks.NETWORKS)) {
-        if (derivedAddress(key, type, network) === address)
-            return true;
-    }
-    return false;
+    return derivedAddress(key, type, network) === address;
 }
 function addressTypeOf(address) {
     try {
@@ -102,14 +102,17 @@ function derivedAddress(publicKey, type, network) {
         return undefined;
     }
 }
-export function connectionFrom(value) {
+function connectionOn(value, network) {
     if (!isRecord(value))
         return undefined;
     if (typeof value.address !== 'string' || typeof value.publicKey !== 'string')
         return undefined;
     if (!value.address || !value.publicKey)
         return undefined;
-    if (!publicKeyMatchesAddress(value.publicKey, value.address))
+    if (!publicKeyMatchesAddress(value.publicKey, value.address, network))
         return undefined;
     return { address: value.address, publicKey: value.publicKey };
+}
+export function connectionFrom(value, chain, network) {
+    return connectionOn(value, networks.getNetwork(chain, network));
 }
