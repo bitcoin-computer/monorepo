@@ -23,6 +23,7 @@ vi.mock('@bitcoin-computer/nakamotojs', () => ({
 
 vi.mock('@bitcoin-computer/secp256k1', () => ({}))
 
+import { ToastHost } from '../src/SnackBar'
 import { useWalletSession, WalletSessionProvider } from '../src/provider/WalletSession'
 import { CONNECTION_KEY } from '../src/provider/connection'
 import { PROVIDER_CHANNEL } from '../src/provider/protocol'
@@ -107,11 +108,47 @@ function renderSession() {
   )
 }
 
+function stackingOrder(className: string): number {
+  const arbitrary = className.match(/z-\[(\d+)\]/)
+  if (arbitrary) return Number(arbitrary[1])
+  const scale = className.match(/(?:^|\s)z-(\d+)(?:\s|$)/)
+  if (scale) return Number(scale[1])
+  return 0
+}
+
 describe('WalletSession connection', () => {
   afterEach(() => {
     cleanup()
     localStorage.clear()
     sessionStorage.clear()
+  })
+
+  it('stacks the open wallet drawer above snackbars without remounting it', () => {
+    render(
+      <WalletSessionProvider config={config}>
+        <ToastHost
+          items={[{ id: 'saved', message: 'Saved', variant: 'success', durationMs: 0 }]}
+          onDismiss={() => {}}
+        />
+        <Status />
+      </WalletSessionProvider>,
+    )
+    const frame = document.querySelector('iframe')
+    const toast = screen.getByLabelText('Notifications')
+    if (!frame) throw new Error('wallet iframe missing')
+    expect(stackingOrder(frame.className)).toBeLessThan(stackingOrder(toast.className))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }))
+    const scrim = screen.getByRole('button', { name: 'Close wallet' }).parentElement
+    if (!scrim) throw new Error('wallet scrim missing')
+    expect(stackingOrder(frame.className)).toBeGreaterThan(stackingOrder(toast.className))
+    expect(stackingOrder(scrim.className)).toBeGreaterThan(stackingOrder(toast.className))
+    expect(document.querySelector('iframe')).toBe(frame)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close wallet' }))
+    expect(document.querySelector('iframe')).toBe(frame)
+    expect(stackingOrder(frame.className)).toBeLessThan(stackingOrder(toast.className))
+    expect(frame.getAttribute('src')).toBe('http://localhost:1033/drawer')
   })
 
   it('restores the connection and disconnect clears it', () => {
@@ -166,7 +203,9 @@ describe('WalletSession connection', () => {
       })
     }
     fireEvent.click(screen.getByRole('button', { name: 'Sign' }))
-    await waitFor(() => expect(screen.getByText('Connect wallet').textContent).toBe('Connect wallet'))
+    await waitFor(() =>
+      expect(screen.getByText('Connect wallet').textContent).toBe('Connect wallet'),
+    )
     expect(localStorage.getItem(CONNECTION_KEY)).toBeNull()
   })
 
@@ -281,11 +320,17 @@ describe('WalletSession connection', () => {
         new MessageEvent('message', {
           origin: config.WALLET_ORIGIN,
           source,
-          data: { channel: PROVIDER_CHANNEL, id: checks[checks.length - 1].id, result: { matches: false } },
+          data: {
+            channel: PROVIDER_CHANNEL,
+            id: checks[checks.length - 1].id,
+            result: { matches: false },
+          },
         }),
       )
     })
-    await waitFor(() => expect(screen.getByText('Connect wallet').textContent).toBe('Connect wallet'))
+    await waitFor(() =>
+      expect(screen.getByText('Connect wallet').textContent).toBe('Connect wallet'),
+    )
     expect(localStorage.getItem(CONNECTION_KEY)).toBeNull()
   })
 
@@ -321,7 +366,9 @@ describe('WalletSession connection', () => {
     )
     const last = [...sent].reverse().find((body) => body.method === 'checkConnection')
     act(() => reply({ channel: PROVIDER_CHANNEL, id: last?.id, result: { matches: false } }))
-    await waitFor(() => expect(screen.getByText('Connect wallet').textContent).toBe('Connect wallet'))
+    await waitFor(() =>
+      expect(screen.getByText('Connect wallet').textContent).toBe('Connect wallet'),
+    )
     expect(localStorage.getItem(CONNECTION_KEY)).toBeNull()
   })
 

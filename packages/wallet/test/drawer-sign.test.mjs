@@ -123,9 +123,12 @@ describe('drawer signPsbt', () => {
       const address = ${JSON.stringify(address)}
       const build = ${JSON.stringify(build)}
       const signInputs = ${JSON.stringify(signInputs)}
+      document.body.style.margin = '0'
       const iframe = document.createElement('iframe')
       iframe.title = 'Wallet'
       iframe.src = wallet + '/drawer'
+      // A default iframe is 150px tall. The card's minimum height does not fit there, so Confirm stays off.
+      iframe.style.cssText = 'display:block;width:100vw;height:100vh;border:0'
       document.body.appendChild(iframe)
       window.result = new Promise((resolve) => {
         window.addEventListener('message', (event) => {
@@ -165,6 +168,7 @@ describe('drawer signPsbt', () => {
       return
     }
     const page = await browser.newPage()
+    await page.setViewport({ width: 1280, height: 800 })
     page.setDefaultTimeout(20000)
     await page.goto(walletOrigin, { waitUntil: 'networkidle0' })
     await page.waitForSelector('button')
@@ -195,15 +199,21 @@ describe('drawer signPsbt', () => {
     await drawer.waitForSelector('[data-testid=confirmation-card]')
     const effectText = await drawer.$eval('[data-testid=pre-sign-effect]', (el) => el.textContent || '')
     assert.match(effectText, /Effect from the transaction builder/)
-    const confirm = await drawer.waitForSelector('button')
+    await drawer.waitForFunction(() => {
+      const button = [...document.querySelectorAll('button')].find(
+        (el) => el.textContent === 'Confirm',
+      )
+      return button instanceof HTMLButtonElement && !button.disabled
+    })
     const clicked = await drawer.evaluate(() => {
-      const button = [...document.querySelectorAll('button')].find((el) => el.textContent === 'Confirm')
-      if (!button) return false
+      const button = [...document.querySelectorAll('button')].find(
+        (el) => el.textContent === 'Confirm',
+      )
+      if (!(button instanceof HTMLButtonElement) || button.disabled) return false
       button.click()
       return true
     })
     assert.equal(clicked, true)
-    void confirm
     const result = await page.evaluate(() => window.result)
     assert.equal(typeof result.result?.psbt, 'string')
     assert.equal(result.error, undefined)
