@@ -123,9 +123,12 @@ describe('drawer signPsbt', () => {
       const address = ${JSON.stringify(address)}
       const build = ${JSON.stringify(build)}
       const signInputs = ${JSON.stringify(signInputs)}
+      document.body.style.margin = '0'
       const iframe = document.createElement('iframe')
       iframe.title = 'Wallet'
       iframe.src = wallet + '/drawer'
+      // A default iframe is 150px tall. The card's minimum height does not fit there, so Confirm stays off.
+      iframe.style.cssText = 'display:block;width:100vw;height:100vh;border:0'
       document.body.appendChild(iframe)
       window.result = new Promise((resolve) => {
         window.addEventListener('message', (event) => {
@@ -165,6 +168,7 @@ describe('drawer signPsbt', () => {
       return
     }
     const page = await browser.newPage()
+    await page.setViewport({ width: 1280, height: 800 })
     page.setDefaultTimeout(20000)
     await page.goto(walletOrigin, { waitUntil: 'networkidle0' })
     await page.waitForSelector('button')

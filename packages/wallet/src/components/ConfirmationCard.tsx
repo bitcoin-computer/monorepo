@@ -205,7 +205,7 @@ export function ConfirmationCard({
     <section
       ref={cardRef}
       data-testid="confirmation-card"
-      className="flex min-h-0 flex-1 flex-col overflow-hidden"
+      className="flex min-h-[16rem] flex-1 flex-col overflow-hidden"
       aria-label="Confirm transaction"
     >
       <div data-testid="confirmation-card-body" className="min-h-0 flex-1 space-y-4 overflow-y-auto">

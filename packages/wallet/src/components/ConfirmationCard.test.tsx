@@ -373,7 +373,8 @@ describe('confirmation card visibility', () => {
     expect(body).toHaveTextContent('50000 satoshis')
     expect(body).toHaveTextContent('100 satoshis')
     expect(screen.getByTestId('confirmation-card').className).toContain('flex-1')
-    expect(screen.getByTestId('confirmation-card').className).toContain('min-h-0')
+    expect(screen.getByTestId('confirmation-card').className).toContain('min-h-[16rem]')
+    expect(screen.getByTestId('confirmation-card').className).not.toContain('min-h-0')
   }
 
   it('arms Confirm when a card taller than the window fits in the drawer', async () => {
