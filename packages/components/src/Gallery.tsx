@@ -1,7 +1,6 @@
 import { Computer, TXORecord } from '@bitcoin-computer/lib'
 import { useContext, useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { initFlowbite } from 'flowbite'
 import { ComputerContext } from './ComputerContext'
 import { ObjectCard, ObjectCardSkeleton } from './ObjectCard'
 import { InlineAlert } from './InlineAlert'
@@ -316,10 +315,6 @@ export function GalleryWithPagination<T extends Class>(q: GalleryProps<T> = {}) 
 
   const fromUrl = useMemo(() => queryFromSearchParams(location.search), [location.search])
   const hasFilters = Boolean(fromUrl.publicKey || fromUrl.mod || fromUrl.address || q.publicKey || q.mod || q.address)
-
-  useEffect(() => {
-    initFlowbite()
-  }, [])
 
   // Bare txId query is not supported by getOUTXOs — send users to the transaction page
   useEffect(() => {

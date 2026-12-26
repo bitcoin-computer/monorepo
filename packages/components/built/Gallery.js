@@ -1,7 +1,6 @@
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
 import { useContext, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { initFlowbite } from 'flowbite';
 import { ComputerContext } from './ComputerContext';
 import { ObjectCard, ObjectCardSkeleton } from './ObjectCard';
 import { InlineAlert } from './InlineAlert';
@@ -116,9 +115,6 @@ export function GalleryWithPagination(q = {}) {
     const location = useLocation();
     const fromUrl = useMemo(() => queryFromSearchParams(location.search), [location.search]);
     const hasFilters = Boolean(fromUrl.publicKey || fromUrl.mod || fromUrl.address || q.publicKey || q.mod || q.address);
-    useEffect(() => {
-        initFlowbite();
-    }, []);
     // Bare txId query is not supported by getOUTXOs — send users to the transaction page
     useEffect(() => {
         const txId = fromUrl.txId;
