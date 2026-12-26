@@ -36,7 +36,8 @@ describe('Playground example link', () => {
       screen.getAllByRole('button', { name: 'Create object' }).every((button) => button.hasAttribute('disabled')),
     ).toBe(true)
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Execute' }))
+    // Radix tabs select on mouseDown. A full browser click includes that event.
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Execute' }))
     await waitFor(() => expect(editor('expression-textarea').value).toContain('new Counter()'))
   })
 

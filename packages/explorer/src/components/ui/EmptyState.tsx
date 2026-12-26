@@ -4,7 +4,7 @@ export function EmptyState({
   title,
   children,
   className = 'p-6',
-  titleClassName = 'text-sm font-semibold text-gray-900 dark:text-white mb-1',
+  titleClassName = 'mb-1 text-sm font-semibold text-foreground',
 }: {
   title: ReactNode
   children?: ReactNode
@@ -12,9 +12,7 @@ export function EmptyState({
   titleClassName?: string
 }) {
   return (
-    <div
-      className={`rounded-lg border border-dashed border-gray-300 dark:border-gray-600 text-center ${className}`}
-    >
+    <div className={`rounded-lg border border-dashed border-input text-center ${className}`}>
       <p className={titleClassName}>{title}</p>
       {children}
     </div>

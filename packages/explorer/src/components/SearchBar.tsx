@@ -2,8 +2,18 @@ import { FormEvent, useContext, useRef, useState } from 'react'
 import { NavigateFunction, useNavigate } from 'react-router-dom'
 import { Computer } from '@bitcoin-computer/lib'
 import { ComputerContext, isValidRevString } from '@bitcoin-computer/components'
+import { Search } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { isPossibleCryptoAddress, isTxId, isValidHexadecimalPublicKey } from '../utils'
-import { ChevronDownIcon, SearchIcon } from './ui/icons'
 
 type SearchFilter = 'all' | 'tx' | 'object' | 'address' | 'pubkey' | 'module'
 
@@ -117,18 +127,16 @@ export function ExplorerSearch({ variant }: { variant: 'home' | 'nav' }) {
 
   if (variant === 'nav') {
     return (
-      <form onSubmit={onSubmit} className="relative w-full min-w-0 flex-1">
-        <div className="absolute inset-y-0 start-0 flex items-center ps-2.5 pointer-events-none">
-          <SearchIcon className="w-3.5 h-3.5 text-gray-400" />
-        </div>
-        <input
+      <form onSubmit={onSubmit} className="relative min-w-0 w-full flex-1">
+        <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+        <Input
           ref={inputRef}
           type="search"
           name="q"
           autoComplete="off"
           spellCheck={false}
           disabled={busy}
-          className="block w-full h-9 ps-8 pe-3 text-xs sm:text-sm text-gray-900 border border-gray-200 rounded-lg bg-gray-100 focus:bg-white focus:ring-1 focus:ring-blue-500 focus:border-blue-500 disabled:opacity-60 dark:bg-gray-800 dark:border-gray-600 dark:placeholder-gray-500 dark:text-white dark:focus:bg-gray-900"
+          className="h-9 ps-8 text-xs sm:text-sm"
           placeholder="TxID / rev / address / pubkey / module"
           aria-label="Search"
         />
@@ -137,42 +145,34 @@ export function ExplorerSearch({ variant }: { variant: 'home' | 'nav' }) {
   }
 
   return (
-    <div className="w-full border-b border-gray-200 dark:border-gray-700 bg-slate-100 dark:bg-gray-800/80">
-      <div className="max-w-screen-xl mx-auto px-4 sm:px-6 py-5 sm:py-6">
+    <div className="w-full border-b border-border bg-muted/70">
+      <div className="mx-auto max-w-screen-xl px-4 py-5 sm:px-6 sm:py-6">
         <form onSubmit={onSubmit} className="w-full">
           <div
-            className={`flex flex-col sm:flex-row w-full rounded-lg border bg-white dark:bg-gray-900 shadow-sm overflow-hidden ${
-              focused
-                ? 'border-blue-500 ring-2 ring-blue-500/20 dark:border-blue-400'
-                : 'border-gray-300 dark:border-gray-600'
+            className={`flex w-full flex-col overflow-hidden rounded-lg border bg-card shadow-sm sm:flex-row ${
+              focused ? 'border-ring ring-2 ring-ring/20' : 'border-input'
             }`}
           >
-            <div className="relative shrink-0 border-b sm:border-b-0 sm:border-r border-gray-200 dark:border-gray-600">
-              <label htmlFor="search-filter" className="sr-only">
-                Search filter
-              </label>
-              <select
+            <Select value={filter} onValueChange={(value) => setFilter(value as SearchFilter)}>
+              <SelectTrigger
                 id="search-filter"
-                value={filter}
-                onChange={(e) => setFilter(e.target.value as SearchFilter)}
-                className="w-full sm:w-[9.5rem] h-11 appearance-none bg-gray-50 dark:bg-gray-800 text-xs font-medium text-gray-700 dark:text-gray-200 pl-3 pr-8 border-0 focus:ring-0 cursor-pointer"
+                aria-label="Search filter"
+                className="h-11 w-full rounded-none border-0 border-b border-input bg-muted shadow-none sm:w-[9.5rem] sm:border-r sm:border-b-0"
               >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
                 {(Object.keys(FILTER_LABELS) as SearchFilter[]).map((key) => (
-                  <option key={key} value={key}>
+                  <SelectItem key={key} value={key}>
                     {FILTER_LABELS[key]}
-                  </option>
+                  </SelectItem>
                 ))}
-              </select>
-              <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2.5">
-                <ChevronDownIcon className="w-3 h-3 text-gray-500" />
-              </div>
-            </div>
+              </SelectContent>
+            </Select>
 
-            <div className="relative flex-1 min-w-0 flex items-center">
-              <div className="absolute inset-y-0 start-0 flex items-center ps-3 pointer-events-none">
-                <SearchIcon className="w-4 h-4 text-gray-400 dark:text-gray-500" />
-              </div>
-              <input
+            <div className="relative flex min-w-0 flex-1 items-center">
+              <Search className="pointer-events-none absolute left-3 size-4 text-muted-foreground" />
+              <Input
                 ref={inputRef}
                 type="search"
                 name="q"
@@ -181,34 +181,28 @@ export function ExplorerSearch({ variant }: { variant: 'home' | 'nav' }) {
                 disabled={busy}
                 onFocus={() => setFocused(true)}
                 onBlur={() => setFocused(false)}
-                className="block w-full h-11 ps-9 pe-3 text-sm text-gray-900 bg-transparent border-0 focus:ring-0 placeholder:text-gray-400 dark:placeholder:text-gray-500 dark:text-white disabled:opacity-60"
+                className="h-11 rounded-none border-0 bg-transparent ps-9 shadow-none focus-visible:ring-0"
                 placeholder={PLACEHOLDER_BY_FILTER[filter]}
                 aria-label={PLACEHOLDER_BY_FILTER[filter]}
               />
             </div>
 
-            <button
-              type="submit"
-              disabled={busy}
-              className="shrink-0 h-11 px-5 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 focus:outline-none disabled:opacity-60 dark:bg-blue-600 dark:hover:bg-blue-500"
-            >
+            <Button type="submit" disabled={busy} className="h-11 rounded-none px-5">
               {busy ? '…' : 'Search'}
-            </button>
+            </Button>
           </div>
         </form>
 
-        <div className="mt-2.5 flex flex-wrap items-center gap-x-1 gap-y-1.5 text-xs text-gray-600 dark:text-gray-400">
-          <span className="font-medium text-gray-700 dark:text-gray-300 mr-1">You can search:</span>
+        <div className="mt-2.5 flex flex-wrap items-center gap-x-1 gap-y-1.5 text-xs text-muted-foreground">
+          <span className="mr-1 font-medium text-foreground">You can search:</span>
           {SEARCH_HINTS.map((hint, i) => (
             <span key={hint.label} className="inline-flex items-center gap-1">
-              {i > 0 ? <span className="text-gray-400 dark:text-gray-600 mx-0.5">·</span> : null}
-              <span className="inline-flex items-center rounded-md bg-white/80 dark:bg-gray-900/80 border border-gray-200 dark:border-gray-600 px-2 py-0.5">
-                <span className="font-semibold text-gray-700 dark:text-gray-200">{hint.label}</span>
-                <span className="mx-1 text-gray-300 dark:text-gray-600">·</span>
-                <span className="font-mono text-[11px] text-gray-500 dark:text-gray-400">
-                  {hint.example}
-                </span>
-              </span>
+              {i > 0 ? <span className="mx-0.5 text-muted-foreground">·</span> : null}
+              <Badge variant="outline" className="h-auto gap-1 rounded-md px-2 py-0.5 font-normal">
+                <span className="font-semibold text-foreground">{hint.label}</span>
+                <span className="text-muted-foreground">·</span>
+                <span className="font-mono text-[11px]">{hint.example}</span>
+              </Badge>
             </span>
           ))}
         </div>

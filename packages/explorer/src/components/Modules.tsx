@@ -3,10 +3,19 @@ import { ModuleRecord } from '@bitcoin-computer/lib'
 import { ComputerContext, InlineAlert } from '@bitcoin-computer/components'
 import { formatTime } from '../utils/rpc'
 import { useAsync } from '../hooks/useAsync'
+import { Badge } from '@/components/ui/badge'
+import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { EmptyState } from './ui/EmptyState'
 import { RevLink } from './ui/HexLink'
 import { PageHeader } from './ui/PageHeader'
-import { DataTable, Pager, TableRow, TableSkeleton, tdClass } from './ui/Table'
+import { DataTable, Pager, TableRow, TableSkeleton, tdClass } from './ui/data-list'
 
 type StorageFilter = '' | 'multisig' | 'taproot'
 type ConfirmedFilter = '' | 'true' | 'false'
@@ -17,19 +26,46 @@ const MODULES_PER_PAGE = 20
 function StatusCell({ row }: { row: ModuleRecord }) {
   if (row.blockHash) {
     return (
-      <span className="text-green-700 dark:text-green-400">
+      <span className="text-[var(--bc-status-success-text)]">
         Confirmed
         {row.blockHeight != null ? (
-          <span className="text-gray-500 dark:text-gray-400"> #{row.blockHeight}</span>
+          <span className="text-muted-foreground"> #{row.blockHeight}</span>
         ) : null}
       </span>
     )
   }
-  return <span className="text-amber-700 dark:text-amber-400">Mempool</span>
+  return <span className="text-[var(--bc-status-warning-text)]">Mempool</span>
 }
 
-const SELECT_CLASS =
-  'bg-gray-50 border border-gray-300 text-gray-900 text-xs rounded-md focus:ring-blue-500 focus:border-blue-500 block py-1.5 px-2 dark:bg-gray-700 dark:border-gray-600 dark:text-white'
+function FilterSelect({
+  label,
+  value,
+  onChange,
+  options,
+}: {
+  label: string
+  value: string
+  onChange: (value: string) => void
+  options: { value: string; label: string }[]
+}) {
+  return (
+    <Label className="flex flex-col items-start gap-0.5 text-[11px] font-medium text-muted-foreground">
+      {label}
+      <Select value={value} onValueChange={onChange}>
+        <SelectTrigger className="h-8 w-[8.5rem] text-xs">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((option) => (
+            <SelectItem key={option.value} value={option.value}>
+              {option.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </Label>
+  )
+}
 
 export function Modules() {
   const computer = useContext(ComputerContext)
@@ -87,45 +123,42 @@ export function Modules() {
         subtitle="Deployed on-chain module sources"
         actions={
           <div className="flex flex-wrap items-end gap-2">
-            <label className="flex flex-col gap-0.5 text-[11px] font-medium text-gray-600 dark:text-gray-300">
-              Storage
-              <select
-                className={SELECT_CLASS}
-                value={storageType}
-                onChange={(e) =>
-                  handleFilterChange(setStorageType, e.target.value as StorageFilter)
-                }
-              >
-                <option value="">All</option>
-                <option value="multisig">multisig</option>
-                <option value="taproot">taproot</option>
-              </select>
-            </label>
-            <label className="flex flex-col gap-0.5 text-[11px] font-medium text-gray-600 dark:text-gray-300">
-              Status
-              <select
-                className={SELECT_CLASS}
-                value={isConfirmed}
-                onChange={(e) =>
-                  handleFilterChange(setIsConfirmed, e.target.value as ConfirmedFilter)
-                }
-              >
-                <option value="">All</option>
-                <option value="true">Confirmed</option>
-                <option value="false">Unconfirmed</option>
-              </select>
-            </label>
-            <label className="flex flex-col gap-0.5 text-[11px] font-medium text-gray-600 dark:text-gray-300">
-              Order
-              <select
-                className={SELECT_CLASS}
-                value={order}
-                onChange={(e) => handleFilterChange(setOrder, e.target.value as OrderFilter)}
-              >
-                <option value="DESC">Newest first</option>
-                <option value="ASC">Oldest first</option>
-              </select>
-            </label>
+            <FilterSelect
+              label="Storage"
+              value={storageType || 'all'}
+              onChange={(value) =>
+                handleFilterChange(setStorageType, value === 'all' ? '' : (value as StorageFilter))
+              }
+              options={[
+                { value: 'all', label: 'All' },
+                { value: 'multisig', label: 'multisig' },
+                { value: 'taproot', label: 'taproot' },
+              ]}
+            />
+            <FilterSelect
+              label="Status"
+              value={isConfirmed || 'all'}
+              onChange={(value) =>
+                handleFilterChange(
+                  setIsConfirmed,
+                  value === 'all' ? '' : (value as ConfirmedFilter),
+                )
+              }
+              options={[
+                { value: 'all', label: 'All' },
+                { value: 'true', label: 'Confirmed' },
+                { value: 'false', label: 'Unconfirmed' },
+              ]}
+            />
+            <FilterSelect
+              label="Order"
+              value={order}
+              onChange={(value) => handleFilterChange(setOrder, value as OrderFilter)}
+              options={[
+                { value: 'DESC', label: 'Newest first' },
+                { value: 'ASC', label: 'Oldest first' },
+              ]}
+            />
           </div>
         }
       />
@@ -138,7 +171,7 @@ export function Modules() {
         <EmptyState
           title="No modules indexed"
           className="py-8"
-          titleClassName="text-base font-semibold text-gray-900 dark:text-white"
+          titleClassName="text-base font-semibold text-foreground"
         />
       ) : null}
 
@@ -157,14 +190,14 @@ export function Modules() {
               <TableRow key={row.mod}>
                 <th
                   scope="row"
-                  className={`${tdClass} font-medium text-gray-900 whitespace-nowrap dark:text-white`}
+                  className={`${tdClass} font-medium whitespace-nowrap text-foreground`}
                 >
                   <RevLink to={`/modules/${row.mod}`} rev={row.mod} />
                 </th>
                 <td className={tdClass}>
-                  <span className="inline-flex items-center rounded px-1.5 py-0.5 text-[11px] font-medium bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200">
+                  <Badge variant="secondary" className="h-auto px-1.5 py-0.5 text-[11px]">
                     {row.storageType}
-                  </span>
+                  </Badge>
                 </td>
                 <td className={`${tdClass} text-xs`}>
                   <StatusCell row={row} />
@@ -174,7 +207,7 @@ export function Modules() {
                 </td>
                 <td className={`${tdClass} max-w-xs`}>
                   <span
-                    className="block truncate font-mono text-xs text-gray-600 dark:text-gray-300"
+                    className="block truncate font-mono text-xs text-muted-foreground"
                     title={row.ept}
                   >
                     {row.ept.replace(/\s+/g, ' ').slice(0, 80)}

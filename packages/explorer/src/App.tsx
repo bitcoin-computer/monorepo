@@ -10,6 +10,7 @@ import {
   DecodeTransactionComponent,
 } from '@bitcoin-computer/components'
 import { Navbar } from './components/Navbar'
+import { ThemeProvider } from './components/theme-provider'
 import { ExplorerSearch } from './components/SearchBar'
 import { Block } from './components/Block'
 import { Blocks } from './components/Blocks'
@@ -57,12 +58,14 @@ function AppRoutes() {
 export default function App() {
   return (
     <BrowserRouter>
-      <UtilsContext.UtilsProvider>
-        <AppProviders>
-          <Navbar />
-          <AppRoutes />
-        </AppProviders>
-      </UtilsContext.UtilsProvider>
+      <ThemeProvider>
+        <UtilsContext.UtilsProvider>
+          <AppProviders>
+            <Navbar />
+            <AppRoutes />
+          </AppProviders>
+        </UtilsContext.UtilsProvider>
+      </ThemeProvider>
     </BrowserRouter>
   )
 }

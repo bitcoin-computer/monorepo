@@ -1,11 +1,12 @@
 import { useContext } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ComputerContext, bigIntToStr, InlineAlert } from '@bitcoin-computer/components'
+import { Button } from '@/components/ui/button'
 import { CopyButton } from './ui/CopyButton'
 import { EmptyState } from './ui/EmptyState'
 import { HexLink } from './ui/HexLink'
 import { PageHeader, SectionTitle, StatCard } from './ui/PageHeader'
-import { DataTable, TableRow, TableSkeleton, tdClass } from './ui/Table'
+import { DataTable, TableRow, TableSkeleton, tdClass } from './ui/data-list'
 import { useAsync } from '../hooks/useAsync'
 
 export function Utxos() {
@@ -42,17 +43,17 @@ export function Utxos() {
       <section className="grid grid-cols-3 gap-2 sm:gap-3">
         <StatCard label="Balance">
           {loading ? (
-            <div className="h-5 w-20 bg-gray-200 dark:bg-gray-700 rounded animate-pulse" />
+            <div className="h-5 w-20 bg-muted rounded animate-pulse" />
           ) : (
             <>
               {bigIntToStr(totalAmount)}{' '}
-              <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{chain}</span>
+              <span className="text-xs font-medium text-muted-foreground">{chain}</span>
             </>
           )}
         </StatCard>
         <StatCard label="UTXOs">
           {loading ? (
-            <div className="h-5 w-8 bg-gray-200 dark:bg-gray-700 rounded animate-pulse" />
+            <div className="h-5 w-8 bg-muted rounded animate-pulse" />
           ) : (
             utxos.length
           )}
@@ -65,14 +66,9 @@ export function Utxos() {
       <section>
         <div className="flex items-center justify-between mb-2">
           <SectionTitle>Unspent outputs</SectionTitle>
-          <button
-            type="button"
-            onClick={() => reload()}
-            disabled={loading}
-            className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline disabled:opacity-50"
-          >
+          <Button type="button" variant="link" size="sm" onClick={() => reload()} disabled={loading}>
             Refresh
-          </button>
+          </Button>
         </div>
 
         {loading ? <TableSkeleton rows={3} /> : null}
@@ -81,9 +77,9 @@ export function Utxos() {
 
         {!loading && !error && utxos.length === 0 ? (
           <EmptyState title="No UTXOs">
-            <p className="text-xs text-gray-500 dark:text-gray-400">
+            <p className="text-xs text-muted-foreground">
               No unspent payment outputs. Smart objects are listed under{' '}
-              <Link to="/" className="text-blue-600 dark:text-blue-400 hover:underline">
+              <Link to="/" className="font-medium text-primary hover:underline">
                 Objects
               </Link>
               .
@@ -108,7 +104,7 @@ export function Utxos() {
                     <HexLink
                       to={`/transactions/${txId}`}
                       value={txId}
-                      className="font-medium text-blue-600 dark:text-blue-400 hover:underline"
+                      className="font-medium text-primary hover:underline"
                     />
                   </td>
                   <td className={tdClass}>{vout}</td>

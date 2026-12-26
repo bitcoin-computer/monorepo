@@ -4,7 +4,7 @@ import { formatTime, fetchBlockByHeight, getTipHeight } from '../utils/rpc'
 import { useAsync } from '../hooks/useAsync'
 import { HexLink } from './ui/HexLink'
 import { PageHeader } from './ui/PageHeader'
-import { DataTable, Pager, TableRow, TableSkeleton, tdClass } from './ui/Table'
+import { DataTable, Pager, TableRow, TableSkeleton, tdClass } from './ui/data-list'
 
 type BlockRow = {
   height: number
@@ -84,8 +84,8 @@ export function Blocks() {
           empty={rows.length === 0 && !error ? 'No blocks found' : undefined}
         >
           {rows.map((row) => (
-            <TableRow key={row.height} className="hover:bg-gray-50 dark:hover:bg-gray-800/50">
-              <td className={`${tdClass} tabular-nums font-medium text-gray-900 dark:text-white`}>
+            <TableRow key={row.height} className="hover:bg-muted/50">
+              <td className={`${tdClass} tabular-nums font-medium text-foreground`}>
                 {row.hash ? (
                   <HexLink to={`/block/${row.hash}`} value={row.hash}>
                     {row.height}

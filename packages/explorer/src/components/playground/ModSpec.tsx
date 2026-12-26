@@ -10,8 +10,8 @@ export function ModSpec({
 }) {
   return (
     <div>
-      <label className="block mb-1 text-xs font-medium text-gray-600 dark:text-gray-400">
-        Module specifier <span className="font-normal text-gray-400">(optional)</span>
+      <label className="block mb-1 text-xs font-medium text-muted-foreground">
+        Module specifier <span className="font-normal text-muted-foreground">(optional)</span>
       </label>
       <input
         type="text"
