@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react"
+import { toast } from "sonner"
 
 import logoBlue from "../assets/logo/svg/BitcoinComputer-Logo.svg"
 import logoWhite from "../assets/logo/svg/BitcoinComputer-Logo-White.svg"
@@ -22,7 +23,34 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { Separator } from "@/components/ui/separator"
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet"
+import { Toaster } from "@/components/ui/sonner"
 
 const swatches = [
   ["Page", "var(--bc-surface-page)"],
@@ -55,9 +83,11 @@ function useResolvedDark(theme: "light" | "dark" | "system") {
 export function App() {
   const { theme, setTheme } = useTheme()
   const dark = useResolvedDark(theme)
+  const [network, setNetwork] = useState("regtest")
 
   return (
     <div className="min-h-svh">
+      <Toaster />
       <header className="border-b border-border bg-card">
         <div className="mx-auto flex w-full max-w-[1200px] flex-wrap items-center gap-4 px-6 py-4">
           <img
@@ -231,6 +261,103 @@ export function App() {
               </Dialog>
             </CardContent>
           </Card>
+        </section>
+
+        <Separator />
+
+        <section className="flex flex-col gap-3">
+          <h2 className="text-[20px] leading-7 font-bold text-[var(--bc-text-heading)]">
+            Menus
+          </h2>
+          <div className="grid gap-6 md:grid-cols-2">
+            <div className="flex flex-col gap-3">
+              <Label htmlFor="network">Network</Label>
+              <Select value={network} onValueChange={setNetwork}>
+                <SelectTrigger id="network" className="w-full max-w-xs">
+                  <SelectValue placeholder="Choose a network" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="mainnet">Mainnet</SelectItem>
+                  <SelectItem value="testnet">Testnet</SelectItem>
+                  <SelectItem value="regtest">Regtest</SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-sm text-[var(--bc-text-secondary)]">
+                Selected network: {network}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-start gap-2">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline">Wallet actions</Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent>
+                  <DropdownMenuLabel>Wallet</DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem>Copy address</DropdownMenuItem>
+                  <DropdownMenuItem>View transaction</DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem variant="destructive">
+                    Disconnect
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+              <Sheet>
+                <SheetTrigger asChild>
+                  <Button variant="outline">Open sheet</Button>
+                </SheetTrigger>
+                <SheetContent>
+                  <SheetHeader>
+                    <SheetTitle className="text-[var(--bc-text-heading)]">
+                      Wallet
+                    </SheetTitle>
+                    <SheetDescription>
+                      A right-hand sheet for balance, address, and send.
+                    </SheetDescription>
+                  </SheetHeader>
+                  <div className="flex flex-col gap-3 px-4">
+                    <Label htmlFor="sheet-amount">Amount</Label>
+                    <Input id="sheet-amount" defaultValue="0.01000000" />
+                    <p className="font-mono text-[13px] leading-5 text-[var(--bc-text-secondary)]">
+                      bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh
+                    </p>
+                  </div>
+                  <SheetFooter>
+                    <Button>Send</Button>
+                  </SheetFooter>
+                </SheetContent>
+              </Sheet>
+            </div>
+          </div>
+        </section>
+
+        <section className="flex flex-col gap-3">
+          <h2 className="text-[20px] leading-7 font-bold text-[var(--bc-text-heading)]">
+            Toast
+          </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button onClick={() => toast.success("Transaction confirmed")}>
+              Success
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => toast.info("Broadcast submitted")}
+            >
+              Info
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => toast.warning("The fee is high")}
+            >
+              Warning
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => toast.error("Broadcast failed")}
+            >
+              Error
+            </Button>
+          </div>
         </section>
       </main>
     </div>

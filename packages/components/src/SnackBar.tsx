@@ -1,10 +1,9 @@
-import { useEffect } from 'react'
+import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { Toaster, toast as sonnerToast } from 'sonner'
 import type { ToastItem, ToastVariant } from './toastTypes'
+import { MAX_VISIBLE_TOASTS } from './toastTypes'
 
-const variantStyles: Record<
-  ToastVariant,
-  { box: string; icon: string; close: string }
-> = {
+const variantStyles: Record<ToastVariant, { box: string; icon: string; close: string }> = {
   success: {
     box: 'border-green-200 bg-green-50 text-green-800 dark:border-green-900 dark:bg-green-950/40 dark:text-green-300',
     icon: 'text-green-600 dark:text-green-400',
@@ -74,11 +73,7 @@ function VariantIcon({ variant }: { variant: ToastVariant }) {
 }
 
 /** @deprecated Prefer Toast from UtilsContext.toast — kept for direct imports */
-export function SnackBar(props: {
-  message: string
-  success: boolean
-  hideSnackBar: () => void
-}) {
+export function SnackBar(props: { message: string; success: boolean; hideSnackBar: () => void }) {
   const { message, success, hideSnackBar } = props
   return (
     <Toast
@@ -93,28 +88,38 @@ export function SnackBar(props: {
   )
 }
 
-export function Toast({ item, onDismiss }: { item: ToastItem; onDismiss: (id: string) => void }) {
+export function Toast({
+  item,
+  onDismiss,
+  autoDismiss = true,
+}: {
+  item: ToastItem
+  onDismiss: (id: string) => void
+  /** Sonner owns the timer when a toast is shown through ToastHost. */
+  autoDismiss?: boolean
+}) {
   const { id, message, title, variant, durationMs = 3000, action } = item
   const styles = variantStyles[variant]
   const isAssertive = variant === 'error' || variant === 'warning'
 
   useEffect(() => {
-    if (durationMs <= 0) return undefined
+    if (!autoDismiss || durationMs <= 0) return undefined
     const timer = setTimeout(() => onDismiss(id), durationMs)
     return () => clearTimeout(timer)
-  }, [id, durationMs, onDismiss])
+  }, [autoDismiss, id, durationMs, onDismiss])
 
   return (
     <div
-      className={`pointer-events-auto w-full max-w-sm rounded-lg border shadow-sm px-3 py-2.5 ${styles.box}`}
+      className={`pointer-events-auto w-full max-w-sm rounded-lg border px-3 py-2.5 shadow-sm ${styles.box}`}
       role={isAssertive ? 'alert' : 'status'}
       aria-live={isAssertive ? 'assertive' : 'polite'}
       data-toast={variant}
+      data-slot="toast"
     >
       <div className="flex items-start gap-2.5">
         <VariantIcon variant={variant} />
         <div className="min-w-0 flex-1 pt-0.5">
-          {title ? <p className="text-sm font-semibold mb-0.5">{title}</p> : null}
+          {title ? <p className="mb-0.5 text-sm font-semibold">{title}</p> : null}
           <p className="text-sm font-medium break-words">{message}</p>
           {action ? (
             action.href ? (
@@ -141,7 +146,7 @@ export function Toast({ item, onDismiss }: { item: ToastItem; onDismiss: (id: st
         <button
           type="button"
           onClick={() => onDismiss(id)}
-          className={`shrink-0 p-1.5 -m-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-current/30 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:p-1 flex items-center justify-center ${styles.close}`}
+          className={`-m-1 flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-md p-1.5 hover:bg-black/5 focus:ring-2 focus:ring-current/30 focus:outline-none sm:min-h-0 sm:min-w-0 sm:p-1 dark:hover:bg-white/10 ${styles.close}`}
           aria-label="Dismiss notification"
         >
           <svg className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden>
@@ -153,6 +158,27 @@ export function Toast({ item, onDismiss }: { item: ToastItem; onDismiss: (id: st
   )
 }
 
+const DESKTOP_TOAST = '(min-width: 640px)'
+
+function subscribeToastPosition(onChange: () => void) {
+  const media = window.matchMedia(DESKTOP_TOAST)
+  media.addEventListener('change', onChange)
+  return () => media.removeEventListener('change', onChange)
+}
+
+function useToastPosition(): 'top-center' | 'bottom-right' {
+  const desktop = useSyncExternalStore(
+    subscribeToastPosition,
+    () => window.matchMedia(DESKTOP_TOAST).matches,
+    () => true,
+  )
+  return desktop ? 'bottom-right' : 'top-center'
+}
+
+function toastSignature(item: ToastItem) {
+  return `${item.variant}|${item.durationMs}|${item.title ?? ''}|${item.message}|${item.action?.label ?? ''}|${item.action?.href ?? ''}`
+}
+
 export function ToastHost({
   items,
   onDismiss,
@@ -160,18 +186,57 @@ export function ToastHost({
   items: ToastItem[]
   onDismiss: (id: string) => void
 }) {
-  if (items.length === 0) return null
+  const onDismissRef = useRef(onDismiss)
+  onDismissRef.current = onDismiss
+  const shown = useRef(new Map<string, string>())
+  const position = useToastPosition()
+
+  useEffect(() => {
+    const live = new Set(items.map((item) => item.id))
+    for (const id of shown.current.keys()) {
+      if (live.has(id)) continue
+      shown.current.delete(id)
+      sonnerToast.dismiss(id)
+    }
+
+    for (const item of items) {
+      const signature = toastSignature(item)
+      if (shown.current.get(item.id) === signature) continue
+      shown.current.set(item.id, signature)
+      const dismiss = (id: string) => {
+        if (!shown.current.has(id)) return
+        shown.current.delete(id)
+        sonnerToast.dismiss(id)
+        onDismissRef.current(id)
+      }
+      sonnerToast.custom(() => <Toast item={item} autoDismiss={false} onDismiss={dismiss} />, {
+        id: item.id,
+        duration: item.durationMs > 0 ? item.durationMs : Infinity,
+        unstyled: true,
+        onDismiss: () => dismiss(item.id),
+        onAutoClose: () => dismiss(item.id),
+      })
+    }
+  }, [items])
 
   return (
-    <div
-      className="pointer-events-none fixed z-[60] flex flex-col gap-2 p-3
-        top-[max(0.75rem,env(safe-area-inset-top))] inset-x-0 items-center
-        sm:top-auto sm:inset-x-auto sm:bottom-[max(0.75rem,env(safe-area-inset-bottom))] sm:right-[max(0.75rem,env(safe-area-inset-right))] sm:items-end sm:max-w-sm sm:w-full"
-      aria-label="Notifications"
-    >
-      {items.map((item) => (
-        <Toast key={item.id} item={item} onDismiss={onDismiss} />
-      ))}
-    </div>
+    <Toaster
+      position={position}
+      theme="system"
+      visibleToasts={MAX_VISIBLE_TOASTS}
+      gap={8}
+      offset={{
+        top: 'max(0.75rem, env(safe-area-inset-top))',
+        right: 'max(0.75rem, env(safe-area-inset-right))',
+        bottom: 'max(0.75rem, env(safe-area-inset-bottom))',
+        left: 'max(0.75rem, env(safe-area-inset-left))',
+      }}
+      mobileOffset={{
+        top: 'max(0.75rem, env(safe-area-inset-top))',
+        right: '0.75rem',
+        bottom: 'max(0.75rem, env(safe-area-inset-bottom))',
+        left: '0.75rem',
+      }}
+    />
   )
 }

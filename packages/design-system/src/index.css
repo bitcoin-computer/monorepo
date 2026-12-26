@@ -275,6 +275,25 @@
   border-color: var(--bc-border-strong);
 }
 
-[data-slot="dialog-content"] {
+[data-slot="dialog-content"],
+[data-slot="sheet-content"],
+[data-slot="dropdown-menu-content"],
+[data-slot="dropdown-menu-sub-content"],
+[data-slot="select-content"] {
   box-shadow: var(--bc-shadow-overlay);
+}
+
+[data-slot="label"] {
+  font-weight: 700;
+}
+
+[data-slot="select-trigger"] {
+  height: 36px;
+  background-color: var(--bc-surface-alt);
+  border-color: var(--bc-border-strong);
+}
+
+[data-slot="sheet-title"],
+[data-slot="dialog-title"] {
+  font-weight: 700;
 }

@@ -36,7 +36,7 @@ Then open [http://127.0.0.1:4174](http://127.0.0.1:4174).
 
 ## Component preview
 
-shadcn/ui components live in `src/` and are themed from the tokens in `script#bc-design-system`. The brand book file is unchanged.
+shadcn/ui components live in `src/` and are themed from the tokens in `script#bc-design-system`. The preview includes button, badge, card, dialog, input, label, select, dropdown menu, separator, sheet, and toast. The brand book file is unchanged.
 
 ```sh
 npm install

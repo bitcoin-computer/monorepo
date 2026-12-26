@@ -5,11 +5,13 @@ export declare function SnackBar(props: {
     success: boolean;
     hideSnackBar: () => void;
 }): import("react").JSX.Element;
-export declare function Toast({ item, onDismiss }: {
+export declare function Toast({ item, onDismiss, autoDismiss, }: {
     item: ToastItem;
     onDismiss: (id: string) => void;
+    /** Sonner owns the timer when a toast is shown through ToastHost. */
+    autoDismiss?: boolean;
 }): import("react").JSX.Element;
 export declare function ToastHost({ items, onDismiss, }: {
     items: ToastItem[];
     onDismiss: (id: string) => void;
-}): import("react").JSX.Element | null;
+}): import("react").JSX.Element;
