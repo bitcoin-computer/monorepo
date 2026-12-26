@@ -4,31 +4,31 @@ import { Link } from 'react-router-dom'
 import { VITE_CHAT_MOD_SPEC } from '../constants/modSpecs'
 import { SmartContract } from '@bitcoin-computer/lib'
 import { ChatSc } from '../contracts/chat'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 
 function SuccessContent(rev: string) {
   return (
     <>
       <div className="p-4 md:p-5">
-        <div>
+        <p>
           You created a{' '}
           <Link
             to={`/chats/${rev}`}
-            className="font-medium text-blue-600 dark:text-blue-500 hover:underline"
+            className="font-medium text-primary hover:underline"
             onClick={() => {
               Modal.hideModal('success-modal')
             }}
           >
             chat
           </Link>
-        </div>
+        </p>
       </div>
-      <div className="flex items-center p-4 md:p-5 border-t border-gray-200 rounded-b dark:border-gray-600">
-        <button
-          onClick={() => Modal.hideModal('success-modal')}
-          className="text-white bg-blue-700 hover:bg-blue-800 focus:ring-4 focus:outline-none focus:ring-blue-300 font-medium rounded-lg text-sm px-5 py-2.5 text-center dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800"
-        >
+      <div className="flex items-center border-t border-border p-4 md:p-5">
+        <Button type="button" onClick={() => Modal.hideModal('success-modal')}>
           Close
-        </button>
+        </Button>
       </div>
     </>
   )
@@ -38,22 +38,22 @@ function ErrorContent(msg: string) {
   return (
     <>
       <div className="p-4 md:p-5">
-        <div>
+        <p>
           Something went wrong.
           <br />
           <br />
           {msg}
-        </div>
+        </p>
       </div>
-      <div className="flex items-center p-4 md:p-5 border-t border-gray-200 rounded-b dark:border-gray-600">
-        <button
+      <div className="flex items-center border-t border-border p-4 md:p-5">
+        <Button
+          type="button"
           onClick={() => {
             Modal.hideModal('error-modal')
           }}
-          className="text-white bg-blue-700 hover:bg-blue-800 focus:ring-4 focus:outline-none focus:ring-blue-300 font-medium rounded-lg text-sm px-5 py-2.5 text-center dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800"
         >
           Close
-        </button>
+        </Button>
       </div>
     </>
   )
@@ -90,26 +90,20 @@ export default function Mint() {
 
   return (
     <>
-      <form onSubmit={onSubmit}>
-        <h2 className="text-2xl font-bold dark:text-white">Create a new Chat</h2>
-        <div>
-          <label className="block mb-2 text-sm font-medium text-gray-900 dark:text-white">
-            Channel Name
-          </label>
-          <input
+      <form onSubmit={onSubmit} className="grid max-w-sm gap-4 py-4">
+        <h2 className="text-2xl font-bold text-foreground">Create a new Chat</h2>
+        <div className="grid gap-2">
+          <Label htmlFor="name">Channel Name</Label>
+          <Input
             type="text"
             id="name"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            className="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500"
           />
         </div>
-        <button
-          type="submit"
-          className="mt-1 text-white bg-blue-700 hover:bg-blue-800 focus:ring-4 focus:outline-none focus:ring-blue-300 font-medium rounded-lg text-sm w-full sm:w-auto px-5 py-2.5 text-center dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800"
-        >
+        <Button type="submit" className="w-fit">
           New Chat
-        </button>
+        </Button>
       </form>
       <Modal.Component
         title={'Success'}

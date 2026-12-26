@@ -1,11 +1,36 @@
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { Modal, Auth, UtilsContext, Drawer } from '@bitcoin-computer/components'
+import { ChevronDown, Menu, Monitor, Moon, Sun } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { initFlowbite } from 'flowbite'
+import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Chain, Network } from '../types/common'
+import { useOptionalTheme } from './theme-provider'
 
 const modalTitle = 'Connect to Node'
 const modalId = 'unsupported-config-modal'
+
+const navLinkClass =
+  'block whitespace-nowrap rounded-md px-2 py-1.5 text-sm font-medium text-foreground hover:bg-muted hover:text-primary md:px-0 md:py-0 md:hover:bg-transparent'
+
+const chainOptions: { chain: Chain; network: Network }[] = [
+  { chain: 'LTC', network: 'mainnet' },
+  { chain: 'LTC', network: 'testnet' },
+  { chain: 'LTC', network: 'regtest' },
+  { chain: 'BTC', network: 'mainnet' },
+  { chain: 'BTC', network: 'testnet' },
+  { chain: 'BTC', network: 'regtest' },
+]
 
 function formatChainAndNetwork(chain: Chain, network: Network) {
   const map = {
@@ -30,74 +55,72 @@ function ModalContent() {
 
   return (
     <form onSubmit={setNetwork}>
-      <div className="p-4 md:p-5">
-        <div>
-          <label
-            htmlFor="url"
-            className="block mb-2 text-sm font-medium text-gray-900 dark:text-white"
+      <div className="grid gap-2 p-4 md:p-5">
+        <Label htmlFor="url">Please insert the URL of a node for your desired configuration</Label>
+        <Input
+          onChange={(e) => setUrl(e.target.value)}
+          value={url}
+          type="text"
+          name="url"
+          id="url"
+          placeholder="http://127.0.0.1:1031"
+          required
+        />
+        <p className="mt-2 text-sm text-foreground">
+          Want to run your own node? Click{' '}
+          <Link
+            to="https://github.com/bitcoin-computer/monorepo/tree/main/packages/node#readme"
+            target="_blank"
+            className="font-medium text-primary hover:underline"
           >
-            Please insert the URL of a node for your desired configuration
-          </label>
-
-          <input
-            onChange={(e) => setUrl(e.target.value)}
-            value={url}
-            type="text"
-            name="url"
-            id="url"
-            className="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-600 dark:border-gray-500 dark:placeholder-gray-400 dark:text-white"
-            placeholder="http://127.0.0.1:1031"
-            required
-          />
-
-          <label className="block mt-4 text-sm font-medium text-gray-900 dark:text-white">
-            Want to run your own node? Click&nbsp;
-            <Link
-              to="https://github.com/bitcoin-computer/monorepo/tree/main/packages/node#readme"
-              target="_blank"
-              className="font-medium text-blue-600 dark:text-blue-500 hover:underline"
-            >
-              here
-            </Link>
-          </label>
-        </div>
+            here
+          </Link>
+        </p>
       </div>
 
-      <div className="flex items-center p-4 md:p-5 border-t border-gray-200 rounded-b dark:border-gray-600">
-        <button
-          type="submit"
-          className="text-white bg-blue-700 hover:bg-blue-800 focus:ring-4 focus:outline-none focus:ring-blue-300 font-medium rounded-lg text-sm px-5 py-2.5 text-center dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800"
-        >
-          Connect
-        </button>
-        <button
-          onClick={closeModal}
-          className="ms-3 text-gray-500 bg-white hover:bg-gray-100 focus:ring-4 focus:outline-none focus:ring-gray-200 rounded-lg border border-gray-200 text-sm font-medium px-5 py-2.5 hover:text-gray-900 focus:z-10 dark:bg-gray-700 dark:text-gray-300 dark:border-gray-500 dark:hover:text-white dark:hover:bg-gray-600 dark:focus:ring-gray-600"
-        >
+      <div className="flex items-center gap-3 border-t border-border p-4 md:p-5">
+        <Button type="submit">Connect</Button>
+        <Button type="button" variant="outline" onClick={closeModal}>
           Cancel
-        </button>
+        </Button>
       </div>
     </form>
   )
 }
 
-function SignInItem() {
+function SignInItem({ onNavigate }: { onNavigate?: () => void }) {
   return (
-    <li className="py-2">
-      <label className="block py-2 px-3 text-gray-900 rounded hover:bg-gray-100 md:hover:bg-transparent md:hover:text-blue-700 md:p-0 md:dark:hover:text-blue-500 dark:text-white dark:hover:bg-gray-700 dark:hover:text-white md:dark:hover:bg-transparent dark:border-gray-700">
-        <Modal.ShowButton text="Sign in" id="sign-in-modal" />
-      </label>
+    <li>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={() => {
+          onNavigate?.()
+          // The shared sign-in dialog stays mounted, so Radix treats the trusted
+          // click that opens it as an outside press and closes it on the same turn.
+          window.setTimeout(() => Modal.showModal('sign-in-modal'), 0)
+        }}
+      >
+        Sign in
+      </Button>
     </li>
   )
 }
 
-export function NotLoggedMenu() {
+function WalletItem({ onNavigate }: { onNavigate?: () => void }) {
+  return (
+    <li className={navLinkClass} onClickCapture={onNavigate}>
+      <Drawer.ShowDrawer text="Wallet" id="wallet-drawer" />
+    </li>
+  )
+}
+
+function ChainMenu() {
   const [dropDownLabel, setDropDownLabel] = useState<string>('LTC')
   const { toast } = UtilsContext.useUtilsComponents()
 
   useEffect(() => {
-    initFlowbite()
-
     const { chain, network } = Auth.defaultConfiguration()
     setDropDownLabel(formatChainAndNetwork(chain ?? 'LTC', network ?? 'regtest'))
   }, [])
@@ -114,127 +137,84 @@ export function NotLoggedMenu() {
     }
   }
 
-  function CoinSelectionItem({ chain, network }: { chain: Chain; network: Network }) {
-    return (
-      <li>
-        <div
-          onClick={() => setChainAndNetwork(chain, network)}
-          className="block px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-600 dark:hover:text-white"
-        >
-          {chain} {network}
-        </div>
-      </li>
-    )
-  }
+  const group = (chain: Chain) => chainOptions.filter((option) => option.chain === chain)
 
   return (
-    <>
-      <Modal.Component title={modalTitle} content={ModalContent} id={modalId} />
-      <ul className="flex flex-col p-4 md:p-0 mt-4 font-medium border border-gray-100 rounded-lg bg-gray-50 md:space-x-8 rtl:space-x-reverse md:flex-row md:mt-0 md:border-0 md:bg-white dark:bg-gray-800 md:dark:bg-gray-900 dark:border-gray-700">
-        <li className="py-2">
-          <button
-            id="dropdownNavbarLink"
-            data-dropdown-toggle="dropdownNavbar"
-            className="flex items-center justify-between w-full py-2 px-3 text-gray-900 rounded hover:bg-gray-100 md:hover:bg-transparent md:border-0 md:hover:text-blue-700 md:p-0 md:w-auto dark:text-white md:dark:hover:text-blue-500 dark:focus:text-white dark:border-gray-700 dark:hover:bg-gray-700 md:dark:hover:bg-transparent"
-          >
+    <li>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button type="button" variant="ghost" size="sm" aria-label="Chain and network">
             {dropDownLabel}
-            <svg
-              className="w-2.5 h-2.5 ms-2.5"
-              aria-hidden="true"
-              xmlns="http://www.w3.org/2000/svg"
-              fill="none"
-              viewBox="0 0 10 6"
+            <ChevronDown />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="min-w-44">
+          <DropdownMenuLabel>Litecoin</DropdownMenuLabel>
+          {group('LTC').map((option) => (
+            <DropdownMenuItem
+              key={`${option.chain}-${option.network}`}
+              onSelect={() => setChainAndNetwork(option.chain, option.network)}
             >
-              <path
-                stroke="currentColor"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                d="m1 1 4 4 4-4"
-              />
-            </svg>
-          </button>
-          <div
-            id="dropdownNavbar"
-            className="z-10 hidden font-normal bg-white divide-y divide-gray-100 rounded-lg shadow w-44 dark:bg-gray-700 dark:divide-gray-600"
-          >
-            <ul
-              className="py-2 text-sm text-gray-700 dark:text-gray-400 cursor-pointer"
-              aria-labelledby="dropdownLargeButton"
+              {option.chain} {option.network}
+            </DropdownMenuItem>
+          ))}
+          <DropdownMenuSeparator />
+          <DropdownMenuLabel>Bitcoin</DropdownMenuLabel>
+          {group('BTC').map((option) => (
+            <DropdownMenuItem
+              key={`${option.chain}-${option.network}`}
+              onSelect={() => setChainAndNetwork(option.chain, option.network)}
             >
-              <CoinSelectionItem chain={'LTC'} network={'mainnet'} />
-              <CoinSelectionItem chain={'LTC'} network={'testnet'} />
-              <CoinSelectionItem chain={'LTC'} network={'regtest'} />
-            </ul>
-            <ul
-              className="py-2 text-sm text-gray-700 dark:text-gray-400 cursor-pointer"
-              aria-labelledby="dropdownLargeButton"
-            >
-              <CoinSelectionItem chain={'BTC'} network={'mainnet'} />
-              <CoinSelectionItem chain={'BTC'} network={'testnet'} />
-              <CoinSelectionItem chain={'BTC'} network={'regtest'} />
-            </ul>
-          </div>
-        </li>
-
-        <SignInItem />
-      </ul>
-    </>
-  )
-}
-
-function WalletItem() {
-  return (
-    <li className="py-2">
-      <label className="block py-2 px-3 text-gray-900 rounded hover:bg-gray-100 md:hover:bg-transparent md:hover:text-blue-700 md:p-0 md:dark:hover:text-blue-500 dark:text-white dark:hover:bg-gray-700 dark:hover:text-white md:dark:hover:bg-transparent dark:border-gray-700">
-        <Drawer.ShowDrawer text="Wallet" id="wallet-drawer" />
-      </label>
+              {option.chain} {option.network}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
     </li>
   )
 }
 
-export function LoggedInMenu() {
+function ThemeMenu() {
+  const theme = useOptionalTheme()
+  if (!theme) return null
   return (
-    <ul className="flex flex-col p-4 md:p-0 mt-4 font-medium border border-gray-100 rounded-lg bg-gray-50 md:space-x-8 rtl:space-x-reverse md:flex-row md:mt-0 md:border-0 md:bg-white dark:bg-gray-800 md:dark:bg-gray-900 dark:border-gray-700">
-      <WalletItem />
-    </ul>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button type="button" variant="ghost" size="icon" aria-label="Theme">
+          <Sun className="size-4 dark:hidden" />
+          <Moon className="hidden size-4 dark:block" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onSelect={() => theme.setTheme('light')}>
+          <Sun /> Light
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => theme.setTheme('dark')}>
+          <Moon /> Dark
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => theme.setTheme('system')}>
+          <Monitor /> System
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }
 
-function NavbarDropdownButton() {
+function MenuLinks({ onNavigate }: { onNavigate?: () => void }) {
+  if (Auth.isLoggedIn()) return <WalletItem onNavigate={onNavigate} />
   return (
-    <button
-      data-collapse-toggle="navbar-dropdown"
-      type="button"
-      className="inline-flex items-center p-2 w-10 h-10 justify-center text-sm text-gray-500 rounded-lg md:hidden hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-gray-200 dark:text-gray-400 dark:hover:bg-gray-700 dark:focus:ring-gray-600"
-      aria-controls="navbar-dropdown"
-      aria-expanded="false"
-    >
-      <span className="sr-only">Open main menu</span>
-      <svg
-        className="w-5 h-5"
-        aria-hidden="true"
-        xmlns="http://www.w3.org/2000/svg"
-        fill="none"
-        viewBox="0 0 17 14"
-      >
-        <path
-          stroke="currentColor"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth="2"
-          d="M1 1h15M1 7h15M1 13h15"
-        />
-      </svg>
-    </button>
+    <>
+      <ChainMenu />
+      <SignInItem onNavigate={onNavigate} />
+    </>
   )
 }
 
 export function Logo({ name = 'Bitcoin Computer Chat' }) {
   return (
-    <Link to={`/`} className="flex items-center space-x-3 rtl:space-x-reverse">
-      <img src="/logo.png" className="h-10" alt="Bitcoin Computer Logo" />
-      <span className="self-center text-2xl font-semibold whitespace-nowrap dark:text-white">
+    <Link to="/" className="flex min-w-0 items-center gap-3">
+      <img src="/logo.png" className="h-8 shrink-0 sm:h-10" alt="Bitcoin Computer Logo" />
+      <span className="truncate text-xl font-semibold whitespace-nowrap text-foreground sm:text-2xl">
         {name}
       </span>
     </Link>
@@ -242,21 +222,58 @@ export function Logo({ name = 'Bitcoin Computer Chat' }) {
 }
 
 export function Navbar() {
+  const { pathname } = useLocation()
+  const [menuOpen, setMenuOpen] = useState(false)
+
   useEffect(() => {
-    initFlowbite()
-  }, [])
+    setMenuOpen(false)
+  }, [pathname])
 
   return (
     <>
-      <nav className="bg-white border-gray-200 dark:bg-gray-900 dark:border-gray-700">
-        <div className="max-w-screen-xl flex flex-wrap items-center justify-between mx-auto p-4">
+      {Auth.isLoggedIn() ? null : (
+        <Modal.Component title={modalTitle} content={ModalContent} id={modalId} />
+      )}
+      <nav className="sticky top-0 z-40 border-b border-border bg-background">
+        <div className="mx-auto flex max-w-screen-xl flex-wrap items-center justify-between gap-3 p-4">
           <Logo />
-          <NavbarDropdownButton />
-          <div className="hidden w-full md:block md:w-auto" id="navbar-dropdown">
-            {Auth.isLoggedIn() ? <LoggedInMenu /> : <NotLoggedMenu />}
+
+          <div className="ml-auto flex items-center gap-1 md:hidden">
+            <ThemeMenu />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-expanded={menuOpen}
+              aria-controls="navbar-menu"
+              onClick={() => setMenuOpen(true)}
+            >
+              <Menu />
+              <span className="sr-only">Open main menu</span>
+            </Button>
+          </div>
+
+          <div className="hidden items-center md:flex">
+            <ul className="flex flex-row items-center gap-4">
+              <MenuLinks />
+              <li>
+                <ThemeMenu />
+              </li>
+            </ul>
           </div>
         </div>
       </nav>
+
+      <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+        <SheetContent side="right" className="md:hidden" id="navbar-menu">
+          <SheetHeader>
+            <SheetTitle>Menu</SheetTitle>
+          </SheetHeader>
+          <ul className="flex flex-col gap-1 px-4">
+            <MenuLinks onNavigate={() => setMenuOpen(false)} />
+          </ul>
+        </SheetContent>
+      </Sheet>
     </>
   )
 }
