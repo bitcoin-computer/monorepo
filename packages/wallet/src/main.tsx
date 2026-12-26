@@ -2,6 +2,8 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ResidencyGate, envFlag } from '@bitcoin-computer/components/compliance'
 import App from './App'
+import { ThemeProvider } from './components/theme-provider'
+import { Toaster } from './components/ui/sonner'
 import './index.css'
 
 const root = document.getElementById('root')
@@ -16,8 +18,11 @@ if (import.meta.env.PROD && !walletConfig) {
 
 createRoot(root!).render(
   <StrictMode>
-    <ResidencyGate attestation={envFlag(import.meta.env.VITE_ATTESTATION, import.meta.env.PROD)}>
-      <App />
-    </ResidencyGate>
+    <ThemeProvider>
+      <ResidencyGate attestation={envFlag(import.meta.env.VITE_ATTESTATION, import.meta.env.PROD)}>
+        <App />
+      </ResidencyGate>
+      <Toaster />
+    </ThemeProvider>
   </StrictMode>,
 )

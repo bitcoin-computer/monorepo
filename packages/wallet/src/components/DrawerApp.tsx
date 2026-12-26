@@ -21,6 +21,7 @@ import { describeTransaction } from '../provider/decode'
 import { loadPrevout, prevoutAt, prevoutsForInputs } from '../provider/prevout'
 import { signerFromMnemonic, signListedInputs } from '../provider/sign'
 import { FRAME_CHANNEL, type FrameResponse } from '../frame/protocol'
+import { Button } from '@/components/ui/button'
 
 async function askFrame(
   frame: Window,
@@ -194,19 +195,19 @@ function DrawerHost({
   }, [controller, config.frameAncestors, inbox])
 
   return (
-    <div className="p-4 mx-auto max-w-lg min-h-screen dark:bg-gray-800">
+    <div className="mx-auto min-h-screen max-w-lg bg-background p-4 text-foreground">
       <div className="mb-4 flex items-center justify-between gap-3">
-        <h2 className="text-2xl font-bold dark:text-white">Wallet</h2>
-        <button
+        <h2 className="text-2xl font-bold">Wallet</h2>
+        <Button
           type="button"
+          variant="outline"
           onClick={() => {
             controller.close()
             onLock()
           }}
-          className="text-gray-900 bg-white border border-gray-300 font-medium rounded-lg text-sm px-5 py-2.5 dark:bg-gray-800 dark:text-white dark:border-gray-600"
         >
           Lock
-        </button>
+        </Button>
       </div>
       <iframe
         ref={frameRef}
@@ -228,17 +229,13 @@ function DrawerHost({
         />
       ) : controller.hasRequest ? (
         <div className="space-y-3">
-          <p className="text-sm text-gray-500 dark:text-gray-400">A request is being prepared.</p>
-          <button
-            type="button"
-            className="text-gray-900 bg-white border border-gray-300 font-medium rounded-lg text-sm px-5 py-2.5"
-            onClick={() => controller.decline()}
-          >
+          <p className="text-sm text-muted-foreground">A request is being prepared.</p>
+          <Button type="button" variant="outline" onClick={() => controller.decline()}>
             Cancel
-          </button>
+          </Button>
         </div>
       ) : (
-        <p className="text-sm text-gray-500 dark:text-gray-400">Waiting for a request.</p>
+        <p className="text-sm text-muted-foreground">Waiting for a request.</p>
       )}
     </div>
   )

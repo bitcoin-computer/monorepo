@@ -66,7 +66,7 @@ export default function App({
 
   if (!config || !keystore) {
     return (
-      <p className="p-8 text-sm text-red-600" role="alert">
+      <p className="bg-background p-8 text-sm text-destructive" role="alert">
         {loaded.error || 'Invalid wallet configuration.'}
       </p>
     )
@@ -77,19 +77,17 @@ export default function App({
 
   if (phase === 'loading') {
     return (
-      <div className="p-8 mx-auto max-w-lg dark:bg-gray-800 min-h-screen">
-        <h2 className="text-4xl text-center font-bold dark:text-white">Bitcoin Computer Wallet</h2>
+      <div className="mx-auto min-h-screen max-w-lg bg-background p-8 text-foreground">
+        <h2 className="text-center text-4xl font-bold">Bitcoin Computer Wallet</h2>
       </div>
     )
   }
 
   if (phase === 'error') {
     return (
-      <div className="p-8 mx-auto max-w-lg dark:bg-gray-800 min-h-screen">
-        <h2 className="text-4xl mb-4 text-center font-bold dark:text-white">
-          Bitcoin Computer Wallet
-        </h2>
-        <p className="text-sm text-red-600" role="alert">
+      <div className="mx-auto min-h-screen max-w-lg bg-background p-8 text-foreground">
+        <h2 className="mb-4 text-center text-4xl font-bold">Bitcoin Computer Wallet</h2>
+        <p className="text-sm text-destructive" role="alert">
           This browser cannot store the wallet.
         </p>
       </div>
@@ -139,8 +137,8 @@ export default function App({
           <ComputerContext.Provider value={computer}>
             <WalletGate computer={computer}>
               <SideBar onLock={lock} />
-              <div className="p-4 sm:ml-64 dark:bg-gray-800">
-                <div className="p-8 max-w-screen-xl min-h-screen">
+              <div className="bg-background p-4 text-foreground sm:ml-64">
+                <div className="min-h-screen max-w-7xl p-8">
                   <Routes>
                     <Route path="/" element={<Send />} />
                     <Route path="/send" element={<Send />} />
