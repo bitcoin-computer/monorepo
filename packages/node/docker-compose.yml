@@ -90,10 +90,12 @@ services:
       - ${BCN_LOG_DIR:-./logs}:/dist/packages/node/logs
       - ${SDN_LIST_DIR:-./sdn}:/var/lib/bcn
   sync:
-    command: npm run start:sync
+    init: true
+    command: ["node", "dist/bcn.supervise.mjs"]
+    stop_grace_period: 15s
     image: bcdb/bcn
     env_file: ${BCN_ENV_FILE:-.env}
-    restart: always
+    restart: "no"
     environment:
       - BCN_CHAIN=${BCN_CHAIN}
       - BCN_NETWORK=${BCN_NETWORK}
