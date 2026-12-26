@@ -1,0 +1,280 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "./formular.css";
+
+/* Dark styles apply under .dark (shadcn) and data-theme="dark" (brand book). */
+@custom-variant dark (&:is(.dark *, [data-theme="dark"] *));
+
+/*
+  Brand breakpoints from tokens.layout.breakpoints.
+  The default Tailwind spacing scale already matches tokens.space (4px steps).
+*/
+@theme {
+  --breakpoint-sm: 640px;
+  --breakpoint-md: 960px;
+  --breakpoint-lg: 1200px;
+}
+
+@theme inline {
+  --font-heading: var(--font-sans);
+  --font-sans: "Formular", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "Formular Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  /* Brand radius is 4px small and 8px everywhere else. Pills use rounded-full. */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 8px;
+  --radius-xl: 8px;
+  --radius-2xl: 8px;
+  --radius-3xl: 8px;
+  --radius-4xl: 8px;
+  --shadow-overlay: var(--bc-shadow-overlay);
+}
+
+/*
+  Semantic shadcn variables, mapped from script#bc-design-system.
+  Hex values are the role colors. Primitives stay on --bc-* for reference.
+*/
+:root {
+  --bc-blue-50: #ebf0ff;
+  --bc-blue-100: #a7bfff;
+  --bc-blue-300: #6b93ff;
+  --bc-blue-500: #0046ff;
+  --bc-blue-700: #002a99;
+  --bc-blue-900: #000f38;
+  --bc-neutral-0: #ffffff;
+  --bc-neutral-50: #f7f7f7;
+  --bc-neutral-100: #f1f1f1;
+  --bc-neutral-200: #dfdfdf;
+  --bc-neutral-300: #d5d5d5;
+  --bc-neutral-400: #999999;
+  --bc-neutral-600: #787878;
+  --bc-neutral-700: #5c5c5c;
+  --bc-neutral-900: #393939;
+  --bc-success-50: #e8f8ee;
+  --bc-success-100: #bef0d2;
+  --bc-success-500: #0cbf50;
+  --bc-success-900: #005f24;
+  --bc-warning-50: #fff7db;
+  --bc-warning-100: #ffeb9b;
+  --bc-warning-500: #ffa500;
+  --bc-warning-900: #7a3e00;
+  --bc-danger-50: #ffefea;
+  --bc-danger-100: #ffbeaf;
+  --bc-danger-500: #ff4b00;
+  --bc-danger-900: #a00e00;
+  --bc-dark-surface-page: #111827;
+  --bc-dark-surface-raised: #1f2937;
+  --bc-dark-border: #374151;
+  --bc-dark-border-strong: #4b5563;
+  --bc-dark-text-disabled: #6b7280;
+  --bc-dark-text-secondary: #9ca3af;
+  --bc-dark-action-hover: #1f5bff;
+  --bc-shadow-overlay: 0 4px 16px rgba(0, 15, 56, 0.12);
+
+  --bc-surface-page: var(--bc-neutral-0);
+  --bc-surface-alt: var(--bc-neutral-50);
+  --bc-surface-raised: var(--bc-neutral-0);
+  --bc-surface-inset: var(--bc-neutral-100);
+  --bc-border-default: var(--bc-neutral-200);
+  --bc-border-strong: var(--bc-neutral-300);
+  --bc-border-focus: var(--bc-blue-500);
+  --bc-text-heading: var(--bc-blue-900);
+  --bc-text-primary: var(--bc-neutral-900);
+  --bc-text-secondary: var(--bc-neutral-700);
+  --bc-text-tertiary: var(--bc-neutral-600);
+  --bc-text-disabled: var(--bc-neutral-400);
+  --bc-text-link: var(--bc-blue-500);
+  --bc-text-on-action: var(--bc-neutral-0);
+  --bc-action-primary: var(--bc-blue-500);
+  --bc-action-primary-hover: var(--bc-blue-700);
+  --bc-action-outline: var(--bc-blue-500);
+  --bc-status-success-bg: var(--bc-success-100);
+  --bc-status-success-text: var(--bc-success-900);
+  --bc-status-warning-bg: var(--bc-warning-100);
+  --bc-status-warning-text: var(--bc-warning-900);
+  --bc-status-danger-bg: var(--bc-danger-100);
+  --bc-status-danger-text: var(--bc-danger-900);
+  --bc-status-info-bg: var(--bc-blue-50);
+  --bc-status-info-text: var(--bc-blue-700);
+
+  /* surface.page / text.primary */
+  --background: var(--bc-surface-page);
+  --foreground: var(--bc-text-primary);
+  /* surface.raised */
+  --card: var(--bc-surface-raised);
+  --card-foreground: var(--bc-text-primary);
+  --popover: var(--bc-surface-raised);
+  --popover-foreground: var(--bc-text-primary);
+  /* action.primary / text.onAction */
+  --primary: var(--bc-action-primary);
+  --primary-foreground: var(--bc-text-on-action);
+  --primary-hover: var(--bc-action-primary-hover);
+  /* surface.alt */
+  --secondary: var(--bc-surface-alt);
+  --secondary-foreground: var(--bc-text-primary);
+  /* surface.inset / text.secondary */
+  --muted: var(--bc-surface-inset);
+  --muted-foreground: var(--bc-text-secondary);
+  --accent: var(--bc-surface-alt);
+  --accent-foreground: var(--bc-text-primary);
+  /* Status text is the 900 step. Nova paints destructive as text on a tint. */
+  --destructive: var(--bc-danger-900);
+  /* border.default / border.strong / border.focus */
+  --border: var(--bc-border-default);
+  --input: var(--bc-border-strong);
+  --ring: var(--bc-border-focus);
+  --chart-1: var(--bc-blue-500);
+  --chart-2: var(--bc-success-500);
+  --chart-3: var(--bc-warning-500);
+  --chart-4: var(--bc-danger-500);
+  --chart-5: var(--bc-blue-900);
+  --radius: 8px;
+  --sidebar: var(--bc-surface-raised);
+  --sidebar-foreground: var(--bc-text-primary);
+  --sidebar-primary: var(--bc-action-primary);
+  --sidebar-primary-foreground: var(--bc-text-on-action);
+  --sidebar-accent: var(--bc-surface-alt);
+  --sidebar-accent-foreground: var(--bc-text-primary);
+  --sidebar-border: var(--bc-border-default);
+  --sidebar-ring: var(--bc-border-focus);
+  color-scheme: light;
+}
+
+.dark,
+[data-theme="dark"] {
+  --bc-surface-page: var(--bc-dark-surface-page);
+  --bc-surface-alt: var(--bc-dark-surface-raised);
+  --bc-surface-raised: var(--bc-dark-surface-raised);
+  --bc-surface-inset: var(--bc-dark-surface-raised);
+  --bc-border-default: var(--bc-dark-border);
+  --bc-border-strong: var(--bc-dark-border-strong);
+  --bc-border-focus: var(--bc-blue-300);
+  --bc-text-heading: var(--bc-neutral-0);
+  --bc-text-primary: var(--bc-neutral-100);
+  --bc-text-secondary: var(--bc-dark-text-secondary);
+  --bc-text-tertiary: var(--bc-neutral-400);
+  --bc-text-disabled: var(--bc-dark-text-disabled);
+  --bc-text-link: var(--bc-blue-300);
+  --bc-text-on-action: var(--bc-neutral-0);
+  --bc-action-primary: var(--bc-blue-500);
+  --bc-action-primary-hover: var(--bc-dark-action-hover);
+  --bc-action-outline: var(--bc-blue-300);
+  --bc-status-success-bg: var(--bc-success-900);
+  --bc-status-success-text: var(--bc-success-100);
+  --bc-status-warning-bg: var(--bc-warning-900);
+  --bc-status-warning-text: var(--bc-warning-100);
+  --bc-status-danger-bg: var(--bc-danger-900);
+  --bc-status-danger-text: var(--bc-danger-100);
+  --bc-status-info-bg: var(--bc-blue-700);
+  --bc-status-info-text: var(--bc-blue-100);
+
+  --background: var(--bc-surface-page);
+  --foreground: var(--bc-text-primary);
+  --card: var(--bc-surface-raised);
+  --card-foreground: var(--bc-text-primary);
+  --popover: var(--bc-surface-raised);
+  --popover-foreground: var(--bc-text-primary);
+  --primary: var(--bc-action-primary);
+  --primary-foreground: var(--bc-text-on-action);
+  --primary-hover: var(--bc-action-primary-hover);
+  --secondary: var(--bc-dark-border);
+  --secondary-foreground: var(--bc-text-primary);
+  --muted: var(--bc-dark-border);
+  --muted-foreground: var(--bc-text-secondary);
+  --accent: var(--bc-dark-border);
+  --accent-foreground: var(--bc-text-primary);
+  --destructive: var(--bc-danger-100);
+  --border: var(--bc-border-default);
+  --input: var(--bc-border-strong);
+  --ring: var(--bc-border-focus);
+  --chart-1: var(--bc-blue-300);
+  --chart-2: var(--bc-success-100);
+  --chart-3: var(--bc-warning-100);
+  --chart-4: var(--bc-danger-100);
+  --chart-5: var(--bc-neutral-0);
+  --sidebar: var(--bc-surface-raised);
+  --sidebar-foreground: var(--bc-text-primary);
+  --sidebar-primary: var(--bc-action-primary);
+  --sidebar-primary-foreground: var(--bc-text-on-action);
+  --sidebar-accent: var(--bc-dark-border);
+  --sidebar-accent-foreground: var(--bc-text-primary);
+  --sidebar-border: var(--bc-border-default);
+  --sidebar-ring: var(--bc-border-focus);
+  color-scheme: dark;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
+}
+
+/* Brand corrections the component classes do not express on their own. */
+[data-slot="button"] {
+  font-weight: 700;
+}
+
+[data-slot="button"][data-size="default"] {
+  height: 36px;
+}
+
+[data-slot="button"][data-variant="default"]:hover {
+  background-color: var(--primary-hover);
+}
+
+.dark [data-slot="button"][data-variant="link"],
+[data-theme="dark"] [data-slot="button"][data-variant="link"] {
+  color: var(--bc-text-link);
+}
+
+[data-slot="badge"] {
+  border-radius: 4px;
+}
+
+[data-slot="input"] {
+  height: 36px;
+  background-color: var(--bc-surface-alt);
+  border-color: var(--bc-border-strong);
+}
+
+[data-slot="dialog-content"] {
+  box-shadow: var(--bc-shadow-overlay);
+}
