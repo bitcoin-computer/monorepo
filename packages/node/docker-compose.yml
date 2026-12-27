@@ -56,7 +56,8 @@ services:
       timeout: 10s
       retries: 3
       start_period: 30s
-    command: npm run start:bcn
+    init: true
+    command: ["node", "dist/bcn.es.mjs"]
     working_dir: /dist/packages/node
     ports:
       # BCN_PORT is the port the process listens on. BCN_HOST_PORT is the host
