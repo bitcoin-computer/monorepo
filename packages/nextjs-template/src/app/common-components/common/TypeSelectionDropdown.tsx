@@ -1,62 +1,62 @@
-import { useEffect, useState } from "react";
-import {
-  Dropdown,
-  DropdownInterface,
-  DropdownOptions,
-  InstanceOptions,
-  initFlowbite,
-} from "flowbite";
+"use client";
+
+import { useEffect, useRef, useState } from "react";
 
 export const TypeSelectionDropdown = ({
   id,
   onSelectMethod,
   dropdownList,
   selectedType,
-   
-}: any) => {
-  const [dropDown, setDropdown] = useState<DropdownInterface>();
+}: {
+  id: string;
+  onSelectMethod: (value: string) => void;
+  dropdownList: string[];
+  selectedType?: string;
+}) => {
   const [type, setType] = useState(selectedType || "Type");
-  const [dropdownSelectionList] = useState(dropdownList);
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    initFlowbite();
-    const $targetEl: HTMLElement = document.getElementById(
-      `dropdownMenu${id}`
-    ) as HTMLElement;
-    const $triggerEl: HTMLElement = document.getElementById(
-      `dropdownButton${id}`
-    ) as HTMLElement;
-    const options: DropdownOptions = {
-      placement: "bottom",
-      triggerType: "click",
-      offsetSkidding: 0,
-      offsetDistance: 10,
-      delay: 300,
+    if (selectedType) setType(selectedType);
+  }, [selectedType]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onPointerDown = (event: MouseEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
     };
-    const instanceOptions: InstanceOptions = {
-      id: `dropdownMenu${id}`,
-      override: true,
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
     };
-    setDropdown(new Dropdown($targetEl, $triggerEl, options, instanceOptions));
-  }, [id]);
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
 
   const handleClick = (clickType: string) => {
     setType(clickType);
     onSelectMethod(clickType);
-    if (dropDown) dropDown.hide();
+    setOpen(false);
   };
 
   return (
-    <>
+    <div ref={rootRef} className="relative inline-block text-left">
       <button
         id={`dropdownButton${id}`}
-        data-dropdown-toggle={`dropdownMenu${id}`}
-        className="flex justify-between w-32 text-gray-900 bg-white border border-gray-300 focus:outline-none hover:bg-gray-100 focus:ring-4 focus:ring-gray-200 font-medium rounded-lg text-sm px-5 py-2.5 text-center inline-flex items-center dark:bg-gray-800 dark:text-white dark:border-gray-600 dark:hover:bg-gray-700 dark:hover:border-gray-600 dark:focus:ring-gray-700"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={`dropdownMenu${id}`}
+        className="inline-flex w-32 items-center justify-between rounded-lg border border-border bg-background px-3 py-2 text-center text-sm font-medium text-foreground hover:bg-muted"
         type="button"
+        onClick={() => setOpen((value) => !value)}
       >
         {type}
         <svg
-          className="w-2.5 h-2.5"
+          className="h-2.5 w-2.5"
           aria-hidden="true"
           xmlns="http://www.w3.org/2000/svg"
           fill="none"
@@ -68,25 +68,23 @@ export const TypeSelectionDropdown = ({
             strokeLinejoin="round"
             strokeWidth="2"
             d="m1 1 4 4 4-4"
-          ></path>
+          />
         </svg>
       </button>
 
       <div
         id={`dropdownMenu${id}`}
-        className="z-10 hidden bg-white divide-y divide-gray-100 rounded-lg shadow w-44 dark:bg-gray-700"
+        role="listbox"
+        className={`absolute left-0 z-50 mt-1 w-44 rounded-lg bg-popover text-popover-foreground shadow-xl ${open ? "" : "hidden"}`}
       >
-        <ul
-          className="py-2 text-sm text-gray-700 dark:text-gray-200"
-          aria-labelledby={`dropdownButton${id}`}
-        >
-          {dropdownSelectionList.map((option: string, index: number) => (
+        <ul className="py-2 text-sm" aria-labelledby={`dropdownButton${id}`}>
+          {(dropdownList ?? []).map((option: string, index: number) => (
             <li key={index}>
               <span
                 onClick={() => {
                   handleClick(option);
                 }}
-                className="block px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-600 dark:hover:text-white"
+                className="block cursor-pointer px-4 py-2 hover:bg-muted"
               >
                 {option}
               </span>
@@ -94,6 +92,6 @@ export const TypeSelectionDropdown = ({
           ))}
         </ul>
       </div>
-    </>
+    </div>
   );
 };

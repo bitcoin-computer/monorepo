@@ -1,5 +1,5 @@
 import React, { createContext, ReactNode, useContext, useMemo, useState } from "react";
-import { SnackBar } from "./SnackBar";
+import { toast as sonnerToast } from "sonner";
 import { Loader } from "./Loader";
 
 interface ToastApi {
@@ -29,40 +29,25 @@ interface UtilsProviderProps {
 }
 
 export const UtilsProvider: React.FC<UtilsProviderProps> = ({ children }) => {
-  const [snackBar, setSnackBar] = useState<{
-    message: string;
-    success: boolean;
-  } | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
 
   const toast = useMemo<ToastApi>(
     () => ({
-      success: (message) => setSnackBar({ message, success: true }),
-      error: (message) => setSnackBar({ message, success: false }),
-      info: (message) => setSnackBar({ message, success: true }),
-      warning: (message) => setSnackBar({ message, success: false }),
+      success: (message) => sonnerToast.success(message),
+      error: (message) => sonnerToast.error(message),
+      info: (message) => sonnerToast.info(message),
+      warning: (message) => sonnerToast.warning(message),
     }),
-    []
+    [],
   );
 
   const showLoader = (show: boolean) => {
     setIsLoading(show);
   };
 
-  const hideSnackBar = () => {
-    setSnackBar(null);
-  };
-
   return (
     <utilsContext.Provider value={{ toast, showLoader }}>
       {children}
-      {snackBar && (
-        <SnackBar
-          message={snackBar.message}
-          success={snackBar.success}
-          hideSnackBar={hideSnackBar}
-        />
-      )}
       {isLoading && <Loader />}
     </utilsContext.Provider>
   );

@@ -1,45 +1,50 @@
-import { Modal as ModalClass } from "flowbite";
-import type { ModalOptions, InstanceOptions } from "flowbite";
+"use client";
 
-const get = (id: string) => {
-  const $modalElement = document.querySelector(`#${id}`) as HTMLElement;
-  const modalOptions: ModalOptions = {};
-  const instanceOptions: InstanceOptions = { id, override: true };
-  return new ModalClass($modalElement, modalOptions, instanceOptions);
+import { useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
+import { Dialog as DialogPrimitive } from "@/lib/radix";
+import { createOpenStore } from "./openStore";
+
+const modals = createOpenStore();
+
+export type ModalHandle = {
+  show: () => void;
+  hide: () => void;
+  toggle: () => void;
 };
 
+const get = (id: string): ModalHandle => ({
+  show: () => showModal(id),
+  hide: () => hideModal(id),
+  toggle: () => toggleModal(id),
+});
+
 const showModal = (id: string) => {
-  get(id).show();
+  modals.setOpen(id, true);
 };
 
 const hideModal = (id: string, onClickClose?: () => void) => {
-  get(id).hide();
-  if (onClickClose) {
-    onClickClose();
-  }
+  modals.setOpen(id, false);
+  onClickClose?.();
 };
 
 const toggleModal = (id: string) => {
-  get(id).toggle();
+  modals.toggle(id);
 };
 
- 
-const ShowButton = ({ id, text }: any) => (
-  <button data-modal-target={id} data-modal-show={id} type="button">
+const ShowButton = ({ id, text }: { id: string; text: ReactNode }) => (
+  <button type="button" onClick={() => showModal(id)}>
     {text}
   </button>
 );
 
- 
-const HideButton = ({ id, text }: any) => (
-  <button data-modal-target={id} data-modal-hide={id} type="button">
+const HideButton = ({ id, text }: { id: string; text: ReactNode }) => (
+  <button type="button" onClick={() => hideModal(id)}>
     {text}
   </button>
 );
 
- 
-const ToggleButton = ({ id, text }: any) => (
-  <button data-modal-target={id} data-modal-toggle={id} type="button">
+const ToggleButton = ({ id, text }: { id: string; text: ReactNode }) => (
+  <button type="button" onClick={() => toggleModal(id)}>
     {text}
   </button>
 );
@@ -52,54 +57,83 @@ const Component = ({
   onClickClose,
 }: {
   title: string;
-  content: any;  
+  content: any;
   id: string;
-  contentData?: any;  
+  contentData?: any;
   onClickClose?: () => void;
-}) => (
-  <div
-    id={id}
-    tabIndex={-1}
-    aria-hidden="true"
-    style={{ zIndex: 45 }}
-    className="hidden overflow-y-auto overflow-x-hidden fixed top-0 right-0 left-0 justify-center items-center w-full md:inset-0 h-[calc(100%-1rem)] max-h-full"
-  >
-    <div className="relative p-4 w-full max-w-sm max-h-full">
-      <div className="relative bg-white rounded-lg shadow dark:bg-gray-700">
-        <div className="flex items-center justify-between p-4 md:p-5 border-b rounded-t dark:border-gray-600">
-          <h3 className="text-xl font-semibold text-gray-900 dark:text-white">
-            {title}
-          </h3>
-          <button
-            type="button"
-            className="text-gray-400 bg-transparent hover:bg-gray-200 hover:text-gray-900 rounded-lg text-sm w-8 h-8 ms-auto inline-flex justify-center items-center dark:hover:bg-gray-600 dark:hover:text-white"
-            data-modal-hide={id}
-            data-modal-target={id}
-            onClick={() => hideModal(id, onClickClose)}
-          >
-            <svg
-              className="w-3 h-3"
-              aria-hidden="true"
-              xmlns="http://www.w3.org/2000/svg"
-              fill="none"
-              viewBox="0 0 14 14"
+}) => {
+  const open = useSyncExternalStore(
+    (listener) => modals.subscribe(id, listener),
+    () => modals.isOpen(id),
+    () => false,
+  );
+
+  return (
+    <DialogPrimitive.Root
+      open={open}
+      onOpenChange={(next: boolean) => {
+        if (next) showModal(id);
+        else hideModal(id, onClickClose);
+      }}
+    >
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay
+          data-slot="dialog-overlay"
+          className="fixed inset-0 z-[45] bg-black/50"
+        />
+      </DialogPrimitive.Portal>
+      <DialogPrimitive.Content
+        forceMount
+        id={id}
+        aria-describedby={undefined}
+        aria-hidden={!open}
+        data-slot="dialog-content"
+        className={
+          open
+            ? "fixed inset-0 z-[46] flex items-center justify-center bg-transparent p-2 outline-none sm:p-4"
+            : "hidden"
+        }
+        onClick={(event: MouseEvent<HTMLDivElement>) => {
+          if (event.target === event.currentTarget) hideModal(id, onClickClose);
+        }}
+      >
+        <div className="relative w-full max-w-sm rounded-lg bg-popover text-popover-foreground shadow-xl">
+          <div className="flex items-center justify-between rounded-t border-b border-border p-4 md:p-5">
+            <DialogPrimitive.Title
+              data-slot="dialog-title"
+              className="text-lg font-semibold text-foreground sm:text-xl"
             >
-              <path
-                stroke="currentColor"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                d="m1 1 6 6m0 0 6 6M7 7l6-6M7 7l-6 6"
-              />
-            </svg>
-            <span className="sr-only">Close modal</span>
-          </button>
+              {title}
+            </DialogPrimitive.Title>
+            <button
+              type="button"
+              className="ms-auto inline-flex h-8 w-8 items-center justify-center rounded-lg bg-transparent text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
+              onClick={() => hideModal(id, onClickClose)}
+            >
+              <svg
+                className="h-3 w-3"
+                aria-hidden="true"
+                xmlns="http://www.w3.org/2000/svg"
+                fill="none"
+                viewBox="0 0 14 14"
+              >
+                <path
+                  stroke="currentColor"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth="2"
+                  d="m1 1 6 6m0 0 6 6M7 7l6-6M7 7l-6 6"
+                />
+              </svg>
+              <span className="sr-only">Close modal</span>
+            </button>
+          </div>
+          {content(contentData)}
         </div>
-        {content(contentData)}
-      </div>
-    </div>
-  </div>
-);
+      </DialogPrimitive.Content>
+    </DialogPrimitive.Root>
+  );
+};
 
 export const Modal = {
   get,

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Counter } from "../contracts/counter";
 import { NEXT_PUBLIC_COUNTER_MOD_SPEC } from "../contracts/modSpecs";
 import { SmartContract } from "@bitcoin-computer/lib";
+import { Button } from "@/components/ui/button";
 
 function SuccessContent(rev: string) {
   return (
@@ -15,7 +16,7 @@ function SuccessContent(rev: string) {
           <Link
             id="counter-link"
             href={`/objects/${rev}`}
-            className="font-medium text-blue-600 dark:text-blue-500 hover:underline"
+            className="font-medium text-primary hover:underline"
             onClick={() => {
               Modal.hideModal("success-modal");
             }}
@@ -25,12 +26,9 @@ function SuccessContent(rev: string) {
         </div>
       </div>
       <div className="flex items-center p-4 md:p-5 border-t border-gray-200 rounded-b dark:border-gray-600">
-        <button
-          onClick={() => Modal.hideModal("success-modal")}
-          className="text-white bg-blue-700 hover:bg-blue-800 focus:ring-4 focus:outline-none focus:ring-blue-300 font-medium rounded-lg text-sm px-5 py-2.5 text-center dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800"
-        >
+        <Button type="button" onClick={() => Modal.hideModal("success-modal")}>
           Close
-        </button>
+        </Button>
       </div>
     </>
   );
@@ -48,14 +46,14 @@ function ErrorContent(msg: string) {
         </div>
       </div>
       <div className="flex items-center p-4 md:p-5 border-t border-gray-200 rounded-b dark:border-gray-600">
-        <button
+        <Button
+          type="button"
           onClick={() => {
             Modal.hideModal("error-modal");
           }}
-          className="text-white bg-blue-700 hover:bg-blue-800 focus:ring-4 focus:outline-none focus:ring-blue-300 font-medium rounded-lg text-sm px-5 py-2.5 text-center dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800"
         >
           Close
-        </button>
+        </Button>
       </div>
     </>
   );
@@ -93,13 +91,9 @@ export default function Mint() {
   return (
     <>
       <form onSubmit={onSubmit}>
-        <button
-          id="mint-counter-button"
-          type="submit"
-          className="mt-1 text-white bg-blue-700 hover:bg-blue-800 focus:ring-4 focus:outline-none focus:ring-blue-300 font-medium rounded-lg text-sm w-full sm:w-auto px-5 py-2.5 text-center dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800"
-        >
+        <Button id="mint-counter-button" type="submit" className="mt-1 w-full sm:w-auto">
           Mint Counter
-        </button>
+        </Button>
       </form>
       <Modal.Component
         title={"Success"}

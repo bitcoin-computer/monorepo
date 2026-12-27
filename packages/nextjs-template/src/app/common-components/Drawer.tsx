@@ -1,50 +1,97 @@
-function ShowDrawer({ text, id }: { text: string; id: string }) {
+"use client";
+
+import { useCallback, useEffect, useSyncExternalStore, type ReactNode } from "react";
+import { Dialog as DialogPrimitive } from "@/lib/radix";
+import { createOpenStore } from "./openStore";
+
+const drawers = createOpenStore();
+
+function ShowDrawer({ text, id }: { text: ReactNode; id: string }) {
   return (
     <button
-      data-drawer-target={id}
-      data-drawer-show={id}
-      data-drawer-placement="right"
+      type="button"
       aria-controls={id}
+      onClick={() => drawers.setOpen(id, true)}
+      className="m-0 cursor-pointer border-0 bg-transparent p-0 font-inherit text-inherit"
     >
       {text}
     </button>
   );
 }
 
- 
-function Component({ Content, id }: any) {
+function Component({
+  Content,
+  id,
+  title = "Drawer",
+}: {
+  Content: () => ReactNode;
+  id: string;
+  title?: string;
+}) {
+  const isOpen = useSyncExternalStore(
+    (listener) => drawers.subscribe(id, listener),
+    () => drawers.isOpen(id),
+    () => false,
+  );
+  const close = useCallback(() => {
+    drawers.setOpen(id, false);
+  }, [id]);
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [isOpen]);
+
   return (
-    <div
-      id={id}
-      className="fixed top-0 right-0 z-40 h-screen p-4 overflow-y-auto transition-transform translate-x-full bg-white w-80 dark:bg-gray-800"
-      tabIndex={-1}
-      aria-labelledby="drawer-right-label"
+    <DialogPrimitive.Root
+      open={isOpen}
+      onOpenChange={(next: boolean) => {
+        drawers.setOpen(id, next);
+      }}
     >
-      <button
-        type="button"
-        data-drawer-hide={id}
-        aria-controls={id}
-        className="text-gray-400 bg-transparent hover:bg-gray-200 hover:text-gray-900 rounded-lg text-sm w-8 h-8 absolute top-2.5 end-2.5 inline-flex items-center justify-center dark:hover:bg-gray-600 dark:hover:text-white"
-      >
-        <svg
-          className="w-3 h-3"
-          aria-hidden="true"
-          xmlns="http://www.w3.org/2000/svg"
-          fill="none"
-          viewBox="0 0 14 14"
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay
+          data-slot="sheet-overlay"
+          className="fixed inset-0 z-[45] bg-black/50"
+        />
+        <DialogPrimitive.Content
+          id={id}
+          aria-describedby={undefined}
+          data-slot="sheet-content"
+          className="fixed top-0 right-0 z-50 h-dvh w-full max-w-80 overflow-y-auto bg-popover p-4 text-popover-foreground shadow-xl outline-none"
         >
-          <path
-            stroke="currentColor"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth="2"
-            d="m1 1 6 6m0 0 6 6M7 7l6-6M7 7l-6 6"
-          />
-        </svg>
-        <span className="sr-only">Close menu</span>
-      </button>
-      {Content()}
-    </div>
+          <DialogPrimitive.Title className="sr-only">{title}</DialogPrimitive.Title>
+          <button
+            type="button"
+            aria-controls={id}
+            onClick={close}
+            className="absolute top-3 right-3 inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
+          >
+            <svg
+              className="h-3 w-3"
+              aria-hidden="true"
+              xmlns="http://www.w3.org/2000/svg"
+              fill="none"
+              viewBox="0 0 14 14"
+            >
+              <path
+                stroke="currentColor"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth="2"
+                d="m1 1 6 6m0 0 6 6M7 7l6-6M7 7l-6 6"
+              />
+            </svg>
+            <span className="sr-only">Close menu</span>
+          </button>
+          <div className="pr-8">{Content()}</div>
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
   );
 }
 
