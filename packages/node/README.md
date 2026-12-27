@@ -91,6 +91,22 @@ Postgres data lives in a Docker volume named `bcn-db-<chain>-<network>`. Litecoi
 
 After an upgrade, the index lives in the Docker volume. An old `chain-setup/<chain>/<network>/db-data` directory can be deleted. The node indexes the chain once into the new volume.
 
+## Running the synchronization service
+
+Use a matching node image with both `dist/bcn.supervise.mjs` and
+`dist/bcn.sync.es.mjs` and the matching database schema. Upgrade the image
+and Compose file together. Run one supervisor per database, with a fixed
+worker count. Compose supplies an init process. With another runtime use
+the equivalent of `docker run --init`, run `node dist/bcn.supervise.mjs`
+directly in the node package, and allow 15 seconds to stop.
+
+The supervisor restarts the process group on recoverable failures. It
+requires proof that the old group is gone. An init process reaps orphaned
+workers after a crash so this check can succeed. Exit 78 needs investigation.
+Check logs, configuration, ownership and database health before starting
+again. Avoid an unconditional outer restart loop. Monitor the service and
+arrange startup after host maintenance or loss of the supervisor itself.
+
 ## Getting Help
 
 If you have any questions, please let us know on <a href="https://t.me/thebitcoincomputer" target="_blank">Telegram</a>, <a href="https://twitter.com/TheBitcoinToken" target="_blank">Twitter</a>, or by email clemens@bitcoincomputer.io.
