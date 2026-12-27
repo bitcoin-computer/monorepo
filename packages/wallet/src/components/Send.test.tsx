@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { UtilsContext } from '@bitcoin-computer/components'
 import { Computer } from '@bitcoin-computer/lib'
 import { assertNotListed, loadList } from '@bitcoin-computer/sdn-screen/browser'
+import { MemoryRouter } from 'react-router-dom'
 import { SendForm } from './Send'
 
 vi.mock('@bitcoin-computer/sdn-screen/browser', () => ({
@@ -17,15 +18,22 @@ function renderForm(fee: string, network = 'mainnet') {
     send: vi.fn().mockResolvedValue('ab'.repeat(32)),
   }
   render(
-    <UtilsContext.UtilsProvider>
-      <SendForm computer={computer as unknown as Computer} />
-    </UtilsContext.UtilsProvider>,
+    <MemoryRouter>
+      <UtilsContext.UtilsProvider>
+        <SendForm computer={computer as unknown as Computer} />
+      </UtilsContext.UtilsProvider>
+    </MemoryRouter>,
   )
-  fireEvent.change(screen.getByLabelText('To Address'), { target: { value: 'mfWx' } })
-  fireEvent.change(screen.getByLabelText(/Amount/), { target: { value: '0.1' } })
+  fireEvent.change(screen.getByLabelText('Recipient address'), { target: { value: 'mfWx' } })
+  fireEvent.change(screen.getByLabelText(/^Amount$/), { target: { value: '0.1' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Fee rate' }))
   fireEvent.change(screen.getByLabelText(/Fee/), { target: { value: fee } })
   fireEvent.click(screen.getByRole('button', { name: 'Send' }))
   return computer
+}
+
+async function confirmSend() {
+  fireEvent.click(await screen.findByRole('button', { name: 'Confirm send' }))
 }
 
 describe('SendForm fee', () => {
@@ -55,8 +63,25 @@ describe('SendForm fee', () => {
 
   it.each(['2.5', '0.001', '10000'])('Should send with fee %j', async (fee) => {
     const computer = renderForm(fee)
+    expect(computer.send).not.toHaveBeenCalled()
+    expect(computer.setFee).not.toHaveBeenCalled()
+    await confirmSend()
     await vi.waitFor(() => expect(computer.send).toHaveBeenCalled())
     expect(computer.setFee).toHaveBeenCalledWith(Number(fee))
+  })
+
+  it('shows the recipient, amount, and network before sending', async () => {
+    const computer = renderForm('2')
+    expect(computer.send).not.toHaveBeenCalled()
+    const review = await screen.findByRole('region', { name: 'Confirm send' })
+    expect(review).toHaveTextContent('mfWx')
+    expect(review).toHaveTextContent('0.1')
+    expect(review).toHaveTextContent(/mainnet/i)
+    expect(review).toHaveTextContent('2 satoshis per byte')
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    expect(computer.send).not.toHaveBeenCalled()
+    expect(computer.setFee).not.toHaveBeenCalled()
+    expect(screen.getByLabelText('Recipient address')).toHaveValue('mfWx')
   })
 
   it('Should refuse a listed recipient before sending', async () => {
@@ -86,6 +111,7 @@ describe('SendForm fee', () => {
         throw new Error('OFAC SDN: sanctions list is missing')
       })
       const computer = renderForm('2', network)
+      await confirmSend()
       await vi.waitFor(() => expect(computer.send).toHaveBeenCalled())
       expect(loadList).not.toHaveBeenCalled()
       expect(assertNotListed).not.toHaveBeenCalled()

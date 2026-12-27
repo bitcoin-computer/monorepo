@@ -22,6 +22,7 @@ import { loadPrevout, prevoutAt, prevoutsForInputs } from '../provider/prevout'
 import { signerFromMnemonic, signListedInputs } from '../provider/sign'
 import { FRAME_CHANNEL, type FrameResponse } from '../frame/protocol'
 import { Button } from '@/components/ui/button'
+import { chainName, networkName } from './format'
 
 async function askFrame(
   frame: Window,
@@ -195,9 +196,14 @@ function DrawerHost({
   }, [controller, config.frameAncestors, inbox])
 
   return (
-    <div className="mx-auto min-h-screen max-w-lg bg-background p-4 text-foreground">
+    <div className="mx-auto flex min-h-screen max-w-lg flex-col bg-background p-4 text-foreground">
       <div className="mb-4 flex items-center justify-between gap-3">
-        <h2 className="text-2xl font-bold">Wallet</h2>
+        <div className="min-w-0">
+          <h2 className="text-lg font-semibold">Sign request</h2>
+          <p className="text-sm text-muted-foreground">
+            {chainName(config.chain)} {networkName(config.network).toLowerCase()}
+          </p>
+        </div>
         <Button
           type="button"
           variant="outline"
@@ -229,13 +235,18 @@ function DrawerHost({
         />
       ) : controller.hasRequest ? (
         <div className="space-y-3">
-          <p className="text-sm text-muted-foreground">A request is being prepared.</p>
+          <p className="text-sm text-muted-foreground">
+            Preparing the transaction. You can cancel before you sign.
+          </p>
           <Button type="button" variant="outline" onClick={() => controller.decline()}>
             Cancel
           </Button>
         </div>
       ) : (
-        <p className="text-sm text-muted-foreground">Waiting for a request.</p>
+        <p className="text-sm text-muted-foreground">
+          This wallet is unlocked. An app can ask you to sign. Nothing is signed until you press
+          Confirm.
+        </p>
       )}
     </div>
   )

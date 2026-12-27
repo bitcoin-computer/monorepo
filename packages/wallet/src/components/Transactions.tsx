@@ -3,7 +3,6 @@ import { RefreshCw } from 'lucide-react'
 import { ComputerContext, explainNodeError } from '@bitcoin-computer/components'
 import TransactionTable from './TransactionTable'
 import { TableTxs } from '../types/common'
-import { Button } from '@/components/ui/button'
 
 export default function Transactions() {
   const computer = useContext(ComputerContext)
@@ -21,19 +20,26 @@ export default function Transactions() {
   }, [computer])
 
   useEffect(() => {
-    updateTxs()
+    void updateTxs()
   }, [updateTxs])
+
+  const tabClass = (selected: boolean) =>
+    [
+      'border-b-2 px-3 py-2 text-sm font-medium',
+      selected ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground',
+    ].join(' ')
 
   return (
     <>
-      <div className="flex justify-between">
-        <h2 className="mb-8 text-4xl font-bold text-foreground">
-          Transactions
-          <button type="button" onClick={updateTxs} className="ml-4 inline align-middle" aria-label="Refresh">
-            <RefreshCw className="inline size-6 text-muted-foreground" />
-          </button>
-        </h2>
-      </div>
+      <h2 className="text-2xl font-semibold tracking-tight text-foreground">
+        Transactions
+        <button type="button" onClick={() => void updateTxs()} className="ml-2 inline align-middle" aria-label="Refresh">
+          <RefreshCw className="inline size-4 text-muted-foreground" />
+        </button>
+      </h2>
+      <p className="mt-1 mb-6 max-w-xl text-sm text-muted-foreground">
+        Payments this wallet has sent and received.
+      </p>
 
       {error && (
         <p className="mb-4 text-sm text-destructive" role="alert">
@@ -45,40 +51,38 @@ export default function Transactions() {
         <>
           <div className="mb-4 border-b border-border">
             <div className="flex flex-wrap text-sm font-medium" role="tablist" aria-label="Transactions">
-              <Button
+              <button
                 type="button"
                 role="tab"
                 id="sent-tab"
-                variant={tab === 'sent' ? 'default' : 'ghost'}
                 aria-selected={tab === 'sent'}
                 aria-controls="profile"
-                className="rounded-b-none"
+                className={tabClass(tab === 'sent')}
                 onClick={() => setTab('sent')}
               >
                 Sent
-              </Button>
-              <Button
+              </button>
+              <button
                 type="button"
                 role="tab"
                 id="received-tab"
-                variant={tab === 'received' ? 'default' : 'ghost'}
                 aria-selected={tab === 'received'}
                 aria-controls="dashboard"
-                className="rounded-b-none"
+                className={tabClass(tab === 'received')}
                 onClick={() => setTab('received')}
               >
                 Received
-              </Button>
+              </button>
             </div>
           </div>
 
           {tab === 'sent' ? (
             <div id="profile" role="tabpanel" aria-labelledby="sent-tab">
-              <TransactionTable txs={txs.sentTxs} />
+              <TransactionTable txs={txs.sentTxs} chain={computer.getChain()} />
             </div>
           ) : (
             <div id="dashboard" role="tabpanel" aria-labelledby="received-tab">
-              <TransactionTable txs={txs.receivedTxs} />
+              <TransactionTable txs={txs.receivedTxs} chain={computer.getChain()} />
             </div>
           )}
         </>

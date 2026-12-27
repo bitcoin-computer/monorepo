@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Auth } from '@bitcoin-computer/components'
 import { Computer } from '@bitcoin-computer/lib'
 import { assertNotListed, loadList } from '@bitcoin-computer/sdn-screen/browser'
+import { Button } from '@/components/ui/button'
 
 const LISTED = 'This wallet address is on the OFAC SDN list. Use of this wallet is blocked.'
 
@@ -41,14 +42,24 @@ export function WalletGate({
     }
   }, [computer, mainnet])
 
-  if (state === 'checking') return <p>Checking this wallet against the OFAC SDN list.</p>
+  if (state === 'checking') {
+    return (
+      <p className="bg-background p-8 text-sm text-muted-foreground">
+        Checking this wallet against the OFAC SDN list.
+      </p>
+    )
+  }
   if (state === 'blocked') {
     return (
-      <div role="alert">
+      <div
+        role="alert"
+        className="mx-auto flex min-h-screen max-w-lg flex-col justify-center gap-4 bg-background p-8 text-foreground"
+      >
+        <h2 className="text-2xl font-semibold">Wallet blocked</h2>
         <p>{message}</p>
-        <button type="button" onClick={() => Auth.logout()}>
+        <Button type="button" variant="outline" onClick={() => Auth.logout()}>
           Log out
-        </button>
+        </Button>
       </div>
     )
   }

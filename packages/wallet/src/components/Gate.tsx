@@ -5,6 +5,7 @@ import { passkeySupported } from '../passkey'
 import type { WalletConfig } from '../wallet-env'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { NetworkBadge, NetworkNote } from './NetworkBadge'
 
 const area =
   'mt-1 block w-full rounded-lg border border-input bg-muted p-2.5 text-sm text-foreground'
@@ -15,11 +16,16 @@ function wordsOf(phrase: string): string[] {
 
 function Shell({ config, children }: { config: WalletConfig; children: ReactNode }) {
   return (
-    <div className="mx-auto min-h-screen w-full max-w-lg bg-background p-8 text-foreground">
-      <h2 className="mb-2 text-center text-4xl font-bold">Bitcoin Computer Wallet</h2>
-      <p className="mb-8 text-center text-sm text-muted-foreground">
-        {config.chain} {config.network}
-      </p>
+    <div className="mx-auto flex min-h-screen w-full max-w-lg flex-col justify-center bg-background px-6 py-10 text-foreground">
+      <h2 className="mb-3 text-center text-3xl font-semibold tracking-tight">
+        Bitcoin Computer Wallet
+      </h2>
+      <div className="mb-3 flex justify-center">
+        <NetworkBadge chain={config.chain} network={config.network} />
+      </div>
+      <div className="mb-8">
+        <NetworkNote chain={config.chain} network={config.network} />
+      </div>
       {children}
     </div>
   )
@@ -249,6 +255,7 @@ export function Gate({
     return (
       <Shell config={config}>
         <form onSubmit={unlockPassword} className="space-y-4">
+          <p className="text-sm text-muted-foreground">Enter the password for this device.</p>
           <label className="block text-sm font-medium text-foreground">
             Password
             <Input
@@ -268,13 +275,31 @@ export function Gate({
             Unlock
           </Button>
           {hasPasskey && passkeyAvailable && (
-            <Button className="w-full" type="button" disabled={busy} onClick={unlockPasskey}>
+            <Button
+              className="w-full"
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={unlockPasskey}
+            >
               Unlock with a passkey
             </Button>
           )}
-          <Button className="w-full" type="button" disabled={busy} onClick={forgetWallet}>
-            Forget this wallet on this device
-          </Button>
+          <div className="space-y-2 border-t border-border pt-4">
+            <p className="text-sm text-muted-foreground">
+              Removes the encrypted phrase from this browser. You need the recovery phrase to
+              restore it.
+            </p>
+            <Button
+              className="w-full"
+              type="button"
+              variant="destructive"
+              disabled={busy}
+              onClick={forgetWallet}
+            >
+              Forget this wallet on this device
+            </Button>
+          </div>
         </form>
       </Shell>
     )
@@ -283,7 +308,22 @@ export function Gate({
   if (step === 'create') {
     return (
       <Shell config={config}>
-        <p className="mb-4 text-sm text-muted-foreground">
+        <Button
+          type="button"
+          variant="ghost"
+          className="mb-4 px-0"
+          onClick={() => {
+            setPhrase('')
+            setPassword('')
+            setConfirmPassword('')
+            setConfirmed(false)
+            setError(null)
+            setStep('choose')
+          }}
+        >
+          Back
+        </Button>
+        <p className="mb-4 rounded-lg bg-[var(--bc-status-warning-bg)] px-3 py-2 text-sm text-[var(--bc-status-warning-text)]">
           Write this phrase down. It is the only backup. Anyone with it can spend the funds. It is
           shown only this once.
         </p>
@@ -323,17 +363,21 @@ export function Gate({
               {error}
             </p>
           )}
-          <Button className="w-full"
+          <p className="text-xs text-muted-foreground">
+            At least 8 characters. This password encrypts the phrase on this device.
+          </p>
+          <Button
+            className="w-full"
             type="submit"
-           
             disabled={!confirmed || busy || password.length === 0 || confirmPassword.length === 0}
           >
             Save wallet
           </Button>
           {passkeyAvailable && (
-            <Button className="w-full"
+            <Button
+              className="w-full"
               type="button"
-             
+              variant="outline"
               disabled={!confirmed || busy || password.length === 0 || confirmPassword.length === 0}
               onClick={savePasskey}
             >
@@ -348,6 +392,17 @@ export function Gate({
   if (step === 'restore') {
     return (
       <Shell config={config}>
+        <Button
+          type="button"
+          variant="ghost"
+          className="mb-4 px-0"
+          onClick={() => {
+            setError(null)
+            setStep('choose')
+          }}
+        >
+          Back
+        </Button>
         <form onSubmit={(event) => restore(event)} className="space-y-4">
           <label className="block text-sm font-medium text-foreground">
             Recovery phrase
@@ -391,9 +446,10 @@ export function Gate({
             Restore wallet
           </Button>
           {passkeyAvailable && (
-            <Button className="w-full"
+            <Button
+              className="w-full"
               type="button"
-             
+              variant="outline"
               disabled={busy || password.length === 0}
               onClick={() => restore(null, true)}
             >
@@ -407,13 +463,21 @@ export function Gate({
 
   return (
     <Shell config={config}>
+      <p className="mb-4 text-sm text-muted-foreground">
+        A wallet stays in this browser. The recovery phrase is the backup. The password encrypts
+        that phrase on this device.
+      </p>
       <div className="space-y-3">
         <Button className="w-full" type="button" onClick={startCreate}>
           Create a wallet
         </Button>
-        <Button className="w-full" type="button" onClick={() => setStep('restore')}>
+        <p className="text-sm text-muted-foreground">
+          New recovery phrase. Write it down before you save.
+        </p>
+        <Button className="w-full" type="button" variant="outline" onClick={() => setStep('restore')}>
           Restore a wallet
         </Button>
+        <p className="text-sm text-muted-foreground">Enter a 12-word phrase you already have.</p>
         {error && (
           <p className="text-sm text-destructive" role="alert">
             {error}

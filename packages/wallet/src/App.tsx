@@ -9,6 +9,9 @@ import {
 } from '@bitcoin-computer/components'
 import { useEffect, useState } from 'react'
 import { Send } from './components/Send'
+import { Home } from './components/Home'
+import { Receive } from './components/Receive'
+import { Objects } from './components/Objects'
 import { WalletGate } from './components/WalletGate'
 import { Details } from './components/Details'
 import Transactions from './components/Transactions'
@@ -136,12 +139,15 @@ export default function App({
         <UtilsContext.UtilsProvider>
           <ComputerContext.Provider value={computer}>
             <WalletGate computer={computer}>
-              <SideBar onLock={lock} />
-              <div className="bg-background p-4 text-foreground sm:ml-64">
-                <div className="min-h-screen max-w-7xl p-8">
+              <div className="min-h-screen bg-background text-foreground">
+                <SideBar onLock={lock} />
+                <div className="md:pl-64">
+                  <main className="mx-auto min-h-screen w-full max-w-5xl px-4 py-6 md:px-8 md:py-8">
                   <Routes>
-                    <Route path="/" element={<Send />} />
+                    <Route path="/" element={<Home />} />
                     <Route path="/send" element={<Send />} />
+                    <Route path="/receive" element={<Receive />} />
+                    <Route path="/objects" element={<Objects />} />
                     <Route path="/transactions" element={<Transactions />} />
                     <Route
                       path="/transactions/:txn"
@@ -152,8 +158,10 @@ export default function App({
                       }
                     />
                     <Route path="/details" element={<Details />} />
+                    <Route path="/account" element={<Details />} />
                     <Route path="*" element={<Error404 />} />
                   </Routes>
+                  </main>
                 </div>
               </div>
             </WalletGate>
