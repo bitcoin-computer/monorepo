@@ -76,6 +76,7 @@
     "express-rate-limit": "^7.1.5",
     "geoip-lite": "^1.4.10",
     "hash.js": "^1.1.7",
+    "maxmind": "^5.1.1",
     "pg-monitor": "^2.0.0",
     "pg-promise": "^11.5.4",
     "typescript": "^5.8.3",

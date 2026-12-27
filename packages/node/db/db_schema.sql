@@ -1,12 +1,12 @@
 CREATE TABLE IF NOT EXISTS
   "Output" (
-    "rev" VARCHAR(70) NOT NULL PRIMARY KEY,
-    "address" VARCHAR(66),
+    "rev" TEXT NOT NULL PRIMARY KEY,
+    "address" TEXT,
     "satoshis" BIGINT NOT NULL,
     "asm" TEXT NOT NULL,
     "isObject" BOOLEAN NOT NULL,
-    "mod" VARCHAR(70),
-    "previous" VARCHAR(70),
+    "mod" TEXT,
+    "previous" TEXT,
     "expHash" VARCHAR(64),
     "blockHash" VARCHAR(64),
     "blockHeight" INTEGER,
@@ -17,8 +17,8 @@ CREATE TABLE IF NOT EXISTS
 
 CREATE TABLE IF NOT EXISTS
   "Input" (
-    "spendingInput" VARCHAR(70) NOT NULL PRIMARY KEY,
-    "outputSpent" VARCHAR(70) NOT NULL,
+    "spendingInput" TEXT NOT NULL PRIMARY KEY,
+    "outputSpent" TEXT NOT NULL,
     "blockHash" VARCHAR(64)
   );
 
@@ -38,6 +38,9 @@ CREATE TABLE IF NOT EXISTS
 
 CREATE INDEX "BlockIndex"
 ON "Block"("height");
+
+CREATE INDEX "InputBlockHashIndex"
+ON "Input"("blockHash");
 
 CREATE INDEX "OutputAddressIndex"
 ON "Output"("address");
@@ -66,18 +69,21 @@ CREATE TABLE IF NOT EXISTS
 CREATE TABLE IF NOT EXISTS
   "TxStatus" (
     "blockToSync" INTEGER NOT NULL,
-    "workerId" INTEGER NOT NULL PRIMARY KEY
+    "workerId" INTEGER NOT NULL PRIMARY KEY,
+    "generation" UUID
   );
 
 CREATE TABLE IF NOT EXISTS
   "BlockStatus" (
-    "blockToSync" INTEGER NOT NULL PRIMARY KEY
+    "blockToSync" INTEGER NOT NULL PRIMARY KEY,
+    "source" TEXT NOT NULL DEFAULT ''
   );
 
 CREATE TABLE IF NOT EXISTS
   "Module" (
-    "mod" VARCHAR(70) NOT NULL PRIMARY KEY,
-    "ept" TEXT NOT NULL,
+    "mod" TEXT NOT NULL PRIMARY KEY,
+    -- JSON (not JSONB) preserves escaped NUL and pg reads the scalar as a string.
+    "ept" JSON NOT NULL CHECK (json_typeof("ept") = 'string'),
     "storageType" VARCHAR(16) NOT NULL,
     "blockHash" VARCHAR(64),
     "blockHeight" INTEGER,
