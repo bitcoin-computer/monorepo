@@ -168,6 +168,17 @@ describe('drawer signPsbt', () => {
     page.setDefaultTimeout(20000)
     await page.goto(walletOrigin, { waitUntil: 'networkidle0' })
     await page.waitForSelector('button')
+    await page.evaluate(() => {
+      const button = [...document.querySelectorAll('button')].find(
+        (el) => (el.textContent || '').trim() === 'I confirm',
+      )
+      button?.click()
+    })
+    await page.waitForFunction(() =>
+      [...document.querySelectorAll('button')].some((el) =>
+        (el.textContent || '').includes('Restore a wallet'),
+      ),
+    )
     const buttons = await page.$$('button')
     for (const button of buttons) {
       const text = await page.evaluate((el) => el.textContent, button)

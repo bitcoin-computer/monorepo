@@ -44,22 +44,26 @@ export function WalletGate({
 
   if (state === 'checking') {
     return (
-      <p className="bg-background p-8 text-sm text-muted-foreground">
-        Checking this wallet against the OFAC SDN list.
-      </p>
+      <div className="bc-canvas flex min-h-screen items-center justify-center px-6">
+        <p className="bc-panel max-w-md px-5 py-4 text-sm leading-5 text-muted-foreground">
+          Checking this wallet against the OFAC SDN list.
+        </p>
+      </div>
     )
   }
   if (state === 'blocked') {
     return (
       <div
         role="alert"
-        className="mx-auto flex min-h-screen max-w-lg flex-col justify-center gap-4 bg-background p-8 text-foreground"
+        className="bc-canvas flex min-h-screen items-center justify-center px-6 text-foreground"
       >
-        <h2 className="text-2xl font-semibold">Wallet blocked</h2>
-        <p>{message}</p>
-        <Button type="button" variant="outline" onClick={() => Auth.logout()}>
-          Log out
-        </Button>
+        <div className="bc-panel w-full max-w-md space-y-4 p-6">
+          <h1 className="text-2xl leading-8 font-bold tracking-[-0.01em]">Wallet blocked</h1>
+          <p className="text-sm leading-5">{message}</p>
+          <Button type="button" variant="outline" onClick={() => Auth.logout()}>
+            Log out
+          </Button>
+        </div>
       </div>
     )
   }

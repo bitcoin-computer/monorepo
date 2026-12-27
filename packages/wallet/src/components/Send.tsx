@@ -128,38 +128,36 @@ export function SendForm({ computer }: { computer: Computer }) {
           title="Confirm send"
           description="Check the amount, recipient, and network. This payment cannot be reversed."
         />
-        <div className="mb-4">
+        <div className="mb-4 max-w-lg">
           <NetworkNote chain={chain} network={network} />
         </div>
-        <section className="max-w-lg rounded-lg border border-border bg-card p-5" aria-label="Confirm send">
-          <p className="text-3xl font-semibold tracking-tight text-foreground tabular-nums">
+        <section className="bc-panel max-w-lg p-5 sm:p-6" aria-label="Confirm send">
+          <p className="bc-amount">
             {pending.amount} {chain}
           </p>
           <dl className="mt-4 divide-y divide-border">
             <div className="grid gap-1 py-3">
-              <dt className="text-xs text-muted-foreground">To</dt>
-              <dd className="font-mono text-sm break-all text-foreground">{pending.to}</dd>
+              <dt className="bc-kicker">To</dt>
+              <dd className="bc-mono break-all text-foreground">{pending.to}</dd>
             </div>
             <div className="grid gap-1 py-3">
-              <dt className="text-xs text-muted-foreground">Network</dt>
-              <dd className="text-sm text-foreground">
+              <dt className="bc-kicker">Network</dt>
+              <dd className="text-sm leading-5 text-foreground">
                 {chainName(chain)} {networkName(network).toLowerCase()}
               </dd>
             </div>
             <div className="grid gap-1 py-3">
-              <dt className="text-xs text-muted-foreground">Fee rate</dt>
-              <dd className="text-sm text-foreground">{pending.fee} satoshis per byte</dd>
+              <dt className="bc-kicker">Fee rate</dt>
+              <dd className="text-sm leading-5 text-foreground">{pending.fee} satoshis per byte</dd>
             </div>
           </dl>
-          {own ? (
-            <p className="text-sm text-[var(--bc-status-warning-text)]">This is your own address.</p>
-          ) : null}
+          {own ? <p className="bc-banner bc-banner-warning mt-3">This is your own address.</p> : null}
           {formError ? (
-            <p className="mt-3 text-sm text-destructive" role="alert">
+            <p className="bc-alert mt-3" role="alert">
               {formError}
             </p>
           ) : null}
-          <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-end">
+          <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:justify-end">
             <Button
               type="button"
               variant="outline"
@@ -189,7 +187,7 @@ export function SendForm({ computer }: { computer: Computer }) {
       <div className="mb-6 max-w-lg">
         <NetworkNote chain={chain} network={network} />
       </div>
-      <form className="max-w-lg">
+      <form className="bc-panel max-w-lg p-5 sm:p-6">
         <div className="mb-5">
           <Label htmlFor="to" className="mb-2">
             Recipient address
@@ -224,16 +222,16 @@ export function SendForm({ computer }: { computer: Computer }) {
             aria-describedby="amount-unit"
             required
           />
-          <p id="amount-unit" className="mt-1 text-xs text-muted-foreground">
+          <p id="amount-unit" className="mt-2 text-xs leading-4 text-muted-foreground">
             In {chain}.
           </p>
         </div>
         <div className="mb-5">
           <div className="flex items-center justify-between gap-3">
-            <Button type="button" variant="ghost" className="px-0" onClick={() => setShowFee((open) => !open)}>
+            <button type="button" className="bc-text-button" onClick={() => setShowFee((open) => !open)}>
               Fee rate
-            </Button>
-            <span className="text-sm text-muted-foreground">{fee} sat/vB</span>
+            </button>
+            <span className="text-sm leading-5 tabular-nums text-muted-foreground">{fee} sat/vB</span>
           </div>
           {showFee ? (
             <div className="mt-2">
@@ -250,7 +248,7 @@ export function SendForm({ computer }: { computer: Computer }) {
                 inputMode="decimal"
                 required
               />
-              <p className="mt-1 text-xs text-muted-foreground">
+              <p className="mt-2 text-xs leading-4 text-muted-foreground">
                 The default of 2 satoshis per byte is enough most of the time. Raise it only when a
                 payment is stuck.
               </p>
@@ -258,18 +256,18 @@ export function SendForm({ computer }: { computer: Computer }) {
           ) : null}
         </div>
         {formError ? (
-          <p className="mb-3 text-sm text-destructive" role="alert">
+          <p className="bc-alert mb-4" role="alert">
             {formError}
           </p>
         ) : null}
-        <Button type="submit" onClick={review} className="mt-2 w-full sm:w-auto">
+        <Button type="submit" onClick={review} className="w-full sm:w-auto">
           Send
         </Button>
       </form>
       {sentTx ? (
-        <p className="mt-4 text-sm text-foreground">
+        <p className="bc-banner bc-banner-success mt-4 max-w-lg">
           Sent.{' '}
-          <Link to={`/transactions/${sentTx}`} className="font-medium text-primary hover:underline">
+          <Link to={`/transactions/${sentTx}`} className="font-bold underline-offset-[3px] hover:underline">
             View transaction
           </Link>
         </p>

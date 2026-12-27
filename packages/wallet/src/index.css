@@ -249,6 +249,8 @@
   }
   html {
     @apply font-sans;
+    /* Formular ships 400, 400 italic, and 700. Do not synthesize 500 or 600. */
+    font-synthesis: none;
   }
   code {
     font-family: var(--font-mono);
@@ -256,16 +258,71 @@
 }
 
 /* Brand corrections the component classes do not express on their own. */
-[data-slot="button"] {
+h1,
+h2,
+h3,
+h4 {
+  color: var(--bc-text-heading);
   font-weight: 700;
 }
 
+[data-slot="button"] {
+  font-weight: 700;
+  line-height: 20px;
+  letter-spacing: 0;
+}
+
 [data-slot="button"][data-size="default"] {
+  height: 36px;
+  padding-inline: 16px;
+}
+
+[data-slot="button"][data-size="sm"] {
+  height: 32px;
+  padding-inline: 12px;
+}
+
+[data-slot="button"][data-size="icon"] {
+  width: 36px;
   height: 36px;
 }
 
 [data-slot="button"][data-variant="default"]:hover {
   background-color: var(--primary-hover);
+}
+
+[data-slot="button"][data-variant="outline"] {
+  border-color: var(--bc-action-outline);
+  color: var(--bc-action-outline);
+  background-color: transparent;
+}
+
+[data-slot="button"][data-variant="outline"]:hover {
+  background-color: var(--bc-status-info-bg);
+  color: var(--bc-status-info-text);
+  border-color: var(--bc-action-outline);
+}
+
+/* Brand disabled control: inset fill, not a faded primary. */
+[data-slot="button"]:disabled {
+  opacity: 1;
+  background-color: var(--bc-surface-inset);
+  color: var(--bc-text-disabled);
+  border-color: var(--bc-border-default);
+  box-shadow: none;
+}
+
+[data-slot="button"]:focus-visible {
+  outline: 2px solid var(--bc-border-focus);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+[data-slot="button"][data-copied='true'],
+[data-slot="button"][data-copied='true']:hover {
+  border-color: var(--bc-success-500);
+  background-color: var(--bc-status-success-bg);
+  color: var(--bc-status-success-text);
 }
 
 .dark [data-slot="button"][data-variant="link"],
@@ -274,13 +331,40 @@
 }
 
 [data-slot="badge"] {
+  height: 20px;
   border-radius: 4px;
+  padding-inline: 6px;
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
 }
 
 [data-slot="input"] {
   height: 36px;
   background-color: var(--bc-surface-alt);
   border-color: var(--bc-border-strong);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+[data-slot="input"]::placeholder {
+  color: var(--bc-text-disabled);
+}
+
+[data-slot="input"]:focus-visible,
+[data-slot="select-trigger"]:focus-visible {
+  border-color: var(--bc-border-focus);
+  outline: 2px solid var(--bc-border-focus);
+  outline-offset: 1px;
+  box-shadow: none;
+}
+
+[data-slot="input"]:disabled {
+  opacity: 1;
+  color: var(--bc-text-disabled);
+  background-color: var(--bc-surface-inset);
+  border-color: var(--bc-border-default);
 }
 
 [data-slot="dialog-content"],
@@ -289,6 +373,25 @@
 [data-slot="dropdown-menu-sub-content"],
 [data-slot="select-content"] {
   box-shadow: var(--bc-shadow-overlay);
+}
+
+[data-slot="dropdown-menu-content"] {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 4px;
+}
+
+[data-slot="dropdown-menu-item"] {
+  padding: 8px 10px;
+  font-size: 14px;
+  line-height: 20px;
+  border-radius: 6px;
+}
+
+[data-slot="dropdown-menu-item"]:focus,
+[data-slot="dropdown-menu-item"][data-highlighted] {
+  background: color-mix(in srgb, var(--bc-blue-500) 12%, var(--bc-surface-raised));
+  color: var(--bc-text-heading);
 }
 
 [data-slot="label"] {
@@ -304,4 +407,385 @@
 [data-slot="sheet-title"],
 [data-slot="dialog-title"] {
   font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+::selection {
+  background: var(--bc-blue-100);
+  color: var(--bc-blue-900);
+}
+
+.dark ::selection,
+[data-theme='dark'] ::selection {
+  background: var(--bc-blue-700);
+  color: var(--bc-neutral-0);
+}
+
+/* Light canvas so white cards sit on a surface. Dark already separates page and raised. */
+.bc-canvas {
+  background: var(--bc-neutral-50);
+}
+
+.dark .bc-canvas,
+[data-theme='dark'] .bc-canvas {
+  background: var(--bc-surface-page);
+}
+
+.bc-panel {
+  background: var(--card);
+  color: var(--card-foreground);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 1px 2px rgba(0, 15, 56, 0.06);
+}
+
+.dark .bc-panel,
+[data-theme='dark'] .bc-panel {
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+/* Shared tables and dialogs use rounded-xl. The brand radius is 8px. */
+.rounded-xl {
+  border-radius: 8px;
+}
+
+.bc-inset {
+  background: var(--bc-surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.bc-empty {
+  background: var(--card);
+  border: 1px dashed var(--bc-border-strong);
+  border-radius: 8px;
+  padding: 28px 16px;
+  text-align: center;
+  color: var(--bc-text-secondary);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+/* Light selection is the pale info wash. Dark info is a solid blue, which
+   reads as a second primary button, so the row stays a quiet tint. */
+.bc-nav-active {
+  background: var(--bc-status-info-bg);
+  color: var(--bc-status-info-text);
+  font-weight: 700;
+}
+
+.bc-nav-active:hover {
+  background: var(--bc-status-info-bg);
+}
+
+.dark .bc-nav-active,
+[data-theme='dark'] .bc-nav-active {
+  background: color-mix(in srgb, var(--bc-blue-300) 18%, transparent);
+  color: var(--bc-blue-100);
+}
+
+.dark .bc-nav-active:hover,
+[data-theme='dark'] .bc-nav-active:hover {
+  background: color-mix(in srgb, var(--bc-blue-300) 26%, transparent);
+}
+
+.bc-kicker {
+  color: var(--bc-text-secondary);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.bc-amount {
+  color: var(--bc-text-heading);
+  font-size: 32px;
+  line-height: 40px;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+.bc-amount-sm {
+  color: var(--bc-text-heading);
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+.bc-mono {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.bc-mono-sm {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.bc-inline-link {
+  color: var(--bc-text-link);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 700;
+  text-underline-offset: 3px;
+}
+
+.bc-inline-link:hover {
+  text-decoration: underline;
+}
+
+.bc-inline-link:focus-visible {
+  outline: 2px solid var(--bc-border-focus);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.bc-banner,
+.bc-alert {
+  border-radius: 8px;
+  padding: 12px 16px;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.bc-banner-info {
+  background: var(--bc-status-info-bg);
+  color: var(--bc-status-info-text);
+  border: 1px solid color-mix(in srgb, var(--bc-status-info-text) 22%, transparent);
+}
+
+.bc-banner-warning {
+  background: var(--bc-status-warning-bg);
+  color: var(--bc-status-warning-text);
+  border: 1px solid color-mix(in srgb, var(--bc-status-warning-text) 22%, transparent);
+}
+
+.bc-banner-danger,
+.bc-alert {
+  background: var(--bc-status-danger-bg);
+  color: var(--bc-status-danger-text);
+  border: 1px solid color-mix(in srgb, var(--bc-status-danger-text) 22%, transparent);
+}
+
+.bc-banner-success {
+  background: var(--bc-status-success-bg);
+  color: var(--bc-status-success-text);
+  border: 1px solid color-mix(in srgb, var(--bc-status-success-text) 22%, transparent);
+}
+
+.bc-text-button {
+  color: var(--bc-text-link);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 700;
+  text-underline-offset: 3px;
+}
+
+.bc-text-button:hover {
+  text-decoration: underline;
+}
+
+.bc-text-button:focus-visible {
+  outline: 2px solid var(--bc-border-focus);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.bc-icon-button {
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  color: var(--bc-text-secondary);
+}
+
+.bc-icon-button:hover {
+  background: var(--bc-surface-inset);
+  color: var(--bc-text-primary);
+}
+
+.bc-icon-button:focus-visible {
+  outline: 2px solid var(--bc-border-focus);
+  outline-offset: 2px;
+}
+
+@keyframes bc-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.bc-skeleton {
+  display: block;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--bc-text-primary) 14%, var(--bc-surface-inset));
+  animation: bc-pulse 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bc-skeleton {
+    animation: none;
+  }
+}
+
+/*
+  Shared components still ship the old gray/blue palette. Retint those
+  utilities to brand roles in this app only. Dark variants stay in the
+  utilities layer, so these unlayered rules win and the variables flip.
+*/
+.text-gray-900,
+.text-gray-800 {
+  color: var(--bc-text-primary);
+}
+
+.text-gray-700,
+.text-gray-600,
+.text-gray-500,
+.text-gray-400 {
+  color: var(--bc-text-secondary);
+}
+
+.text-blue-700,
+.text-blue-600,
+.text-blue-400,
+.text-blue-300 {
+  color: var(--bc-text-link);
+}
+
+.text-red-800,
+.text-red-700,
+.text-red-600,
+.text-red-400,
+.text-red-300,
+.text-red-600\/80,
+.text-red-400\/80 {
+  color: var(--bc-status-danger-text);
+}
+
+.text-green-800,
+.text-green-500,
+.text-green-300 {
+  color: var(--bc-status-success-text);
+}
+
+.text-white {
+  color: var(--bc-text-on-action);
+}
+
+.bg-white {
+  background-color: var(--bc-surface-raised);
+}
+
+.bg-gray-50,
+.bg-gray-100,
+.bg-slate-50 {
+  background-color: var(--bc-surface-alt);
+}
+
+.bg-gray-200 {
+  background-color: color-mix(in srgb, var(--bc-text-primary) 12%, var(--bc-surface-raised));
+}
+
+.bg-blue-700,
+.bg-blue-600,
+.dark\:bg-blue-600 {
+  background-color: var(--bc-action-primary);
+}
+
+.bg-green-100,
+.bg-green-50 {
+  background-color: var(--bc-status-success-bg);
+}
+
+.bg-red-50 {
+  background-color: var(--bc-status-danger-bg);
+}
+
+.border-gray-100,
+.border-gray-200,
+.border-gray-300,
+.border-gray-600,
+.border-gray-700 {
+  border-color: var(--bc-border-default);
+}
+
+.border-red-200,
+.dark\:border-red-900 {
+  border-color: color-mix(in srgb, var(--bc-danger-500) 45%, transparent);
+}
+
+.border-green-200,
+.dark\:border-green-900 {
+  border-color: color-mix(in srgb, var(--bc-success-500) 45%, transparent);
+}
+
+.hover\:bg-gray-50:hover,
+.hover\:bg-gray-100:hover,
+.dark\:hover\:bg-gray-700\/40:hover,
+.dark\:hover\:bg-gray-700:hover {
+  background-color: color-mix(in srgb, var(--bc-text-primary) 6%, var(--bc-surface-raised));
+}
+
+.hover\:bg-blue-800:hover,
+.dark\:hover\:bg-blue-700:hover {
+  background-color: var(--bc-action-primary-hover);
+}
+
+.hover\:bg-blue-50:hover,
+.dark\:hover\:bg-blue-950\/40:hover {
+  background-color: var(--bc-status-info-bg);
+}
+
+.hover\:text-gray-800:hover,
+.dark\:hover\:text-white:hover,
+.dark\:hover\:text-gray-200:hover {
+  color: var(--bc-text-primary);
+}
+
+.text-amber-900,
+.text-amber-800,
+.text-amber-700,
+.text-amber-400,
+.text-amber-300,
+.text-amber-200,
+.text-amber-200\/90 {
+  color: var(--bc-status-warning-text);
+}
+
+.bg-amber-100,
+.bg-amber-50 {
+  background-color: var(--bc-status-warning-bg);
+}
+
+.border-amber-200,
+.border-amber-300,
+.dark\:border-amber-900,
+.dark\:border-amber-800,
+.dark\:border-amber-900\/40 {
+  border-color: color-mix(in srgb, var(--bc-warning-500) 45%, transparent);
+}
+
+.focus\:border-blue-500:focus,
+.dark\:focus\:border-blue-500:focus {
+  border-color: var(--bc-border-focus);
+}
+
+.focus\:ring-blue-500:focus,
+.focus\:ring-blue-300:focus,
+.dark\:focus\:ring-blue-500:focus,
+.dark\:focus\:ring-blue-800:focus,
+.dark\:focus\:ring-blue-900:focus {
+  --tw-ring-color: var(--bc-border-focus);
 }

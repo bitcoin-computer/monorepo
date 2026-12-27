@@ -34,6 +34,7 @@ export function CopyButton({ value, label = 'Copy' }: { value: string; label?: s
       type="button"
       variant="outline"
       size="sm"
+      data-copied={copied ? 'true' : undefined}
       onClick={() => {
         void writeText(value).then((ok) => {
           if (!ok) return

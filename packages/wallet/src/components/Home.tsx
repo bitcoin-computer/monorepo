@@ -6,7 +6,7 @@ import { ArrowDownLeft, ArrowUpRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { chainName, onBalanceRefresh, requestBalanceRefresh, shortenMiddle } from './format'
 import { NetworkNote } from './NetworkBadge'
-import { PageHeader } from './PageHeader'
+import { PageHeader, SectionHeader } from './PageHeader'
 
 type TxRow = { txId: string; satoshis: bigint }
 
@@ -63,24 +63,35 @@ function Balance({ computer }: { computer: Computer }) {
   }
 
   return (
-    <section className="mb-8 rounded-lg border border-border bg-card p-5">
-      <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Balance</p>
-      <p className="mt-1 text-4xl font-semibold tracking-tight text-foreground tabular-nums">
-        {balance !== null ? `${bigIntToStr(balance)} ${computer.getChain()}` : '—'}
-      </p>
+    <section className="bc-panel mb-8 p-5 sm:p-6">
+      <p className="bc-kicker">Balance</p>
+      <div className="mt-2 min-h-10" aria-busy={balance === null && !error}>
+        {balance !== null ? (
+          <p className="bc-amount">
+            {bigIntToStr(balance)} {computer.getChain()}
+          </p>
+        ) : error ? (
+          <p className="bc-amount">—</p>
+        ) : (
+          <>
+            <span className="sr-only">Loading balance</span>
+            <span className="bc-skeleton h-10 w-44" />
+          </>
+        )}
+      </div>
       {error ? (
-        <p className="mt-2 text-sm text-destructive" role="alert">
+        <p className="bc-alert mt-4" role="alert">
           {error}
         </p>
       ) : null}
-      <div className="mt-5 flex flex-col gap-2 sm:flex-row">
-        <Button asChild className="sm:min-w-28">
+      <div className="mt-6 flex flex-col gap-2 sm:flex-row">
+        <Button asChild className="sm:min-w-32">
           <Link to="/send">
             <ArrowUpRight />
             Send
           </Link>
         </Button>
-        <Button asChild variant="outline" className="sm:min-w-28">
+        <Button asChild variant="outline" className="sm:min-w-32">
           <Link to="/receive">
             <ArrowDownLeft />
             Receive
@@ -127,34 +138,41 @@ function ObjectsPreview({ computer }: { computer: Computer }) {
   }, [computer])
 
   return (
-    <section className="mb-8">
-      <div className="mb-2 flex items-baseline justify-between gap-3">
-        <h3 className="text-base font-semibold text-foreground">Smart objects</h3>
-        <Link to="/objects" className="text-sm font-medium text-primary hover:underline">
-          View all
-        </Link>
-      </div>
-      <p className="mb-3 text-sm text-muted-foreground">
+    <section className="mb-10">
+      <SectionHeader
+        title="Smart objects"
+        action={
+          <Link to="/objects" className="bc-inline-link">
+            View all
+          </Link>
+        }
+      />
+      <p className="mb-4 max-w-xl text-sm leading-5 text-muted-foreground">
         A smart object is application state you own on {chainName(computer.getChain())}. An app
         updates it by asking this wallet to sign, and you see the new values before you confirm.
       </p>
       {error ? (
-        <p className="text-sm text-destructive" role="alert">
+        <p className="bc-alert" role="alert">
           {error}
         </p>
       ) : null}
+      {count === null && !error ? (
+        <div className="bc-panel p-4" aria-busy="true">
+          <span className="sr-only">Loading smart objects</span>
+          <span className="bc-skeleton h-4 w-48" />
+          <span className="bc-skeleton mt-3 h-4 w-40" />
+        </div>
+      ) : null}
       {count === 0 ? (
-        <p className="rounded-lg border border-dashed border-border px-4 py-6 text-sm text-muted-foreground">
-          No smart objects yet.
-        </p>
+        <p className="bc-empty">No smart objects yet.</p>
       ) : null}
       {sample.length > 0 ? (
-        <ul className="divide-y divide-border rounded-lg border border-border">
+        <ul className="bc-panel divide-y divide-border">
           {sample.map((rev) => (
-            <li key={rev} className="px-4 py-3">
+            <li key={rev}>
               <Link
                 to="/objects"
-                className="font-mono text-sm text-foreground hover:text-primary"
+                className="bc-mono block px-4 py-3 text-foreground transition-colors hover:bg-[color-mix(in_srgb,var(--bc-text-primary)_5%,transparent)] hover:text-[var(--bc-text-link)]"
                 title={rev}
               >
                 {shortenMiddle(rev, 10, 8)}
@@ -191,36 +209,41 @@ function Recent({ computer }: { computer: Computer }) {
 
   return (
     <section>
-      <div className="mb-2 flex items-baseline justify-between gap-3">
-        <h3 className="text-base font-semibold text-foreground">Recent activity</h3>
-        <Link to="/transactions" className="text-sm font-medium text-primary hover:underline">
-          View all
-        </Link>
-      </div>
+      <SectionHeader
+        title="Recent activity"
+        action={
+          <Link to="/transactions" className="bc-inline-link">
+            View all
+          </Link>
+        }
+      />
       {error ? (
-        <p className="text-sm text-destructive" role="alert">
+        <p className="bc-alert" role="alert">
           {error}
         </p>
       ) : null}
-      {rows && rows.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-border px-4 py-6 text-sm text-muted-foreground">
-          No transactions yet.
-        </p>
+      {rows === null && !error ? (
+        <div className="bc-panel p-4" aria-busy="true">
+          <span className="sr-only">Loading transactions</span>
+          <span className="bc-skeleton h-4 w-full" />
+          <span className="bc-skeleton mt-3 h-4 w-4/5" />
+        </div>
       ) : null}
+      {rows && rows.length === 0 ? <p className="bc-empty">No transactions yet.</p> : null}
       {rows && rows.length > 0 ? (
-        <ul className="divide-y divide-border rounded-lg border border-border">
+        <ul className="bc-panel divide-y divide-border">
           {rows.map((tx) => (
-            <li key={tx.txId} className="flex items-center justify-between gap-3 px-4 py-3">
+            <li key={tx.txId}>
               <Link
                 to={`/transactions/${tx.txId}`}
-                className="truncate font-mono text-sm text-foreground hover:text-primary"
+                className="flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-[color-mix(in_srgb,var(--bc-text-primary)_5%,transparent)]"
                 title={tx.txId}
               >
-                {shortenMiddle(tx.txId)}
+                <span className="bc-mono truncate text-[var(--bc-text-link)]">{shortenMiddle(tx.txId)}</span>
+                <span className="shrink-0 text-sm leading-5 tabular-nums text-foreground">
+                  {bigIntToStr(tx.satoshis)} {computer.getChain()}
+                </span>
               </Link>
-              <span className="shrink-0 text-sm tabular-nums text-muted-foreground">
-                {bigIntToStr(tx.satoshis)} {computer.getChain()}
-              </span>
             </li>
           ))}
         </ul>

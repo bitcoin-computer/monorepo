@@ -38,21 +38,23 @@ export function Receive() {
         title="Receive"
         description={`Share this address to receive ${chainName(chain)}.`}
       />
-      <div className="mb-6">
+      <div className="mb-6 max-w-md">
         <NetworkNote chain={chain} network={network} />
       </div>
-      <section className="mx-auto max-w-lg rounded-lg border border-border bg-card p-5 text-center">
-        <p className="text-sm text-muted-foreground">
+      <section className="bc-panel max-w-md p-5 text-center sm:p-6">
+        <p className="text-sm leading-5 text-muted-foreground">
           Only send {chain} on {networkName(network).toLowerCase()} to this address.
         </p>
         {qr ? (
           <img
             src={qr}
             alt="QR code for this address"
-            className="mx-auto mt-4 size-60 rounded-lg border border-border bg-white p-2"
+            className="mx-auto mt-5 size-60 rounded-lg border border-border bg-[#ffffff] p-3"
           />
-        ) : null}
-        <p className="mt-4 font-mono text-sm break-all text-foreground" data-testid="receive-address">
+        ) : (
+          <div className="bc-skeleton mx-auto mt-5 size-60" aria-hidden="true" />
+        )}
+        <p className="bc-inset bc-mono mt-5 px-3 py-3 break-all text-foreground" data-testid="receive-address">
           {address}
         </p>
         <div className="mt-4 flex justify-center">

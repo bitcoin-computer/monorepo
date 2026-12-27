@@ -25,27 +25,42 @@ export default function Transactions() {
 
   const tabClass = (selected: boolean) =>
     [
-      'border-b-2 px-3 py-2 text-sm font-medium',
-      selected ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground',
+      'border-b-2 px-4 py-2.5 text-sm leading-5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]',
+      selected
+        ? 'border-primary font-bold text-[var(--bc-text-heading)]'
+        : 'border-transparent text-muted-foreground hover:text-foreground',
     ].join(' ')
 
   return (
     <>
-      <h2 className="text-2xl font-semibold tracking-tight text-foreground">
+      <h1 className="flex items-center gap-1 text-[32px] leading-10 font-bold tracking-[-0.01em]">
         Transactions
-        <button type="button" onClick={() => void updateTxs()} className="ml-2 inline align-middle" aria-label="Refresh">
-          <RefreshCw className="inline size-4 text-muted-foreground" />
+        <button
+          type="button"
+          onClick={() => void updateTxs()}
+          className="bc-icon-button ml-1"
+          aria-label="Refresh"
+        >
+          <RefreshCw className="size-4" />
         </button>
-      </h2>
-      <p className="mt-1 mb-6 max-w-xl text-sm text-muted-foreground">
+      </h1>
+      <p className="mt-2 mb-8 max-w-xl text-sm leading-5 text-muted-foreground">
         Payments this wallet has sent and received.
       </p>
 
       {error && (
-        <p className="mb-4 text-sm text-destructive" role="alert">
+        <p className="bc-alert mb-4" role="alert">
           {error}
         </p>
       )}
+
+      {txs === null && !error ? (
+        <div className="bc-panel p-4" aria-busy="true">
+          <span className="sr-only">Loading transactions</span>
+          <span className="bc-skeleton h-4 w-full" />
+          <span className="bc-skeleton mt-3 h-4 w-4/5" />
+        </div>
+      ) : null}
 
       {txs && (
         <>

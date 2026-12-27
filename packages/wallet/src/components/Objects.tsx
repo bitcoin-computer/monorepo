@@ -96,7 +96,7 @@ export function Objects() {
         title="Smart objects"
         description={`Application state you own on ${chainName(chain)}.`}
       />
-      <div className="mb-6 rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">
+      <div className="bc-panel mb-6 p-4 text-sm leading-5 text-muted-foreground sm:p-5">
         <p>
           A smart object is a piece of application state stored on {chainName(chain)}. This wallet
           holds it. To create or update one, open an app. The app asks this wallet to sign, and the
@@ -104,12 +104,7 @@ export function Objects() {
         </p>
         {playground ? (
           <p className="mt-3">
-            <a
-              href={playground}
-              className="font-medium text-primary hover:underline"
-              target="_blank"
-              rel="noreferrer"
-            >
+            <a href={playground} className="bc-inline-link" target="_blank" rel="noreferrer">
               Open the playground
             </a>
           </p>
@@ -117,16 +112,26 @@ export function Objects() {
       </div>
 
       {error ? (
-        <p className="mb-4 text-sm text-destructive" role="alert">
+        <p className="bc-alert mb-4" role="alert">
           {error}
         </p>
       ) : null}
 
-      {rows && rows.length === 0 && !error ? (
-        <p className="rounded-lg border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
-          No smart objects yet.
-        </p>
+      {rows === null && !error ? (
+        <div aria-busy="true">
+          <span className="sr-only">Loading smart objects</span>
+          <ul className="space-y-3">
+            {[0, 1, 2].map((item) => (
+              <li key={item} className="bc-panel p-4">
+                <span className="bc-skeleton h-4 w-32" />
+                <span className="bc-skeleton mt-3 h-3 w-48" />
+              </li>
+            ))}
+          </ul>
+        </div>
       ) : null}
+
+      {rows && rows.length === 0 && !error ? <p className="bc-empty">No smart objects yet.</p> : null}
 
       {rows && rows.length > 0 ? (
         <ul className="space-y-3">
@@ -137,7 +142,7 @@ export function Objects() {
       ) : null}
 
       {rows && (page > 0 || hasNext) ? (
-        <div className="mt-4 flex justify-between">
+        <div className="mt-6 flex justify-between gap-3">
           <Button
             type="button"
             variant="outline"
@@ -199,19 +204,25 @@ function ObjectRow({
   }, [open, computer, record.rev, fields, note])
 
   return (
-    <li className="rounded-lg border border-border bg-card p-4">
+    <li className="bc-panel p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="font-medium text-foreground">{title}</p>
-          <p className="mt-1 font-mono text-xs break-all text-muted-foreground" title={record.rev}>
+          <p className="text-base leading-6 font-bold text-[var(--bc-text-heading)]">{title}</p>
+          <p className="bc-mono-sm mt-1 break-all text-muted-foreground" title={record.rev}>
             {shortenMiddle(record.rev, 10, 8)}
           </p>
         </div>
         <div className="text-right">
-          <p className="text-sm tabular-nums text-foreground">
+          <p className="text-sm leading-5 tabular-nums text-foreground">
             {bigIntToStr(record.satoshis)} {chain}
           </p>
-          <p className={`text-xs ${confirmed ? 'text-[var(--bc-status-success-text)]' : 'text-[var(--bc-status-warning-text)]'}`}>
+          <p
+            className={`mt-1 flex items-center justify-end gap-1.5 text-xs leading-4 ${confirmed ? 'text-[var(--bc-status-success-text)]' : 'text-[var(--bc-status-warning-text)]'}`}
+          >
+            <span
+              className={`size-1.5 rounded-full ${confirmed ? 'bg-[var(--bc-success-500)]' : 'bg-[var(--bc-warning-500)]'}`}
+              aria-hidden="true"
+            />
             {confirmed ? `Confirmed at #${record.blockHeight}` : 'In the mempool'}
           </p>
         </div>
@@ -230,23 +241,29 @@ function ObjectRow({
         ) : null}
       </div>
       {open ? (
-        <div className="mt-4 border-t border-border pt-3">
-          {loading ? <p className="text-sm text-muted-foreground">Reading this object…</p> : null}
-          {note ? <p className="text-sm text-muted-foreground">{note}</p> : null}
+        <div className="mt-4 border-t border-border pt-4">
+          {loading ? (
+            <div aria-busy="true">
+              <span className="sr-only">Reading this object…</span>
+              <span className="bc-skeleton h-4 w-40" />
+              <span className="bc-skeleton mt-3 h-4 w-56" />
+            </div>
+          ) : null}
+          {note ? <p className="text-sm leading-5 text-muted-foreground">{note}</p> : null}
           {fields && fields.length === 0 ? (
-            <p className="text-sm text-muted-foreground">This object has no public fields.</p>
+            <p className="text-sm leading-5 text-muted-foreground">This object has no public fields.</p>
           ) : null}
           {fields && fields.length > 0 ? (
-            <dl className="space-y-2">
+            <dl className="divide-y divide-border">
               {fields.map((field) => (
-                <div key={field.key} className="grid gap-0.5">
-                  <dt className="text-xs text-muted-foreground">{field.key}</dt>
-                  <dd className="font-mono text-sm break-all text-foreground">{field.value}</dd>
+                <div key={field.key} className="grid gap-1 py-2.5">
+                  <dt className="bc-kicker">{field.key}</dt>
+                  <dd className="bc-mono break-all text-foreground">{field.value}</dd>
                 </div>
               ))}
             </dl>
           ) : null}
-          <p className="mt-3 text-sm text-muted-foreground">
+          <p className="mt-3 text-sm leading-5 text-muted-foreground">
             To change this object, open it in an app
             {external ? ' or the explorer' : ''}. You confirm the new state in this wallet before it
             is signed.

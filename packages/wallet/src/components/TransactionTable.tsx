@@ -6,31 +6,33 @@ import { shortenMiddle } from './format'
 function TransactionRow({ tx }: { tx: TableTx }) {
   const label = shortenMiddle(tx.txId)
   return (
-    <tr className="border-b border-border bg-card">
-      <th scope="row" className="px-4 py-3 font-medium text-foreground">
+    <tr className="border-b border-border last:border-0 transition-colors hover:bg-[color-mix(in_srgb,var(--bc-text-primary)_5%,transparent)]">
+      <th scope="row" className="px-4 py-3 text-left font-normal">
         <Link
           to={`/transactions/${tx.txId}`}
-          className="font-mono text-sm break-all hover:text-primary"
+          className="bc-mono break-all text-[var(--bc-text-link)] underline-offset-[3px] hover:underline"
           title={tx.txId}
         >
           {label}
         </Link>
       </th>
-      <td className="px-4 py-3 tabular-nums">{bigIntToStr(tx.satoshis)}</td>
+      <td className="px-4 py-3 text-right text-sm leading-5 tabular-nums text-foreground">
+        {bigIntToStr(tx.satoshis)}
+      </td>
     </tr>
   )
 }
 
 export default function TransactionTable({ txs, chain }: { txs: TableTx[]; chain?: string }) {
   return (
-    <div className="relative overflow-x-auto rounded-lg border border-border">
+    <div className="bc-panel relative overflow-x-auto">
       <table className="w-full text-left text-sm text-muted-foreground">
-        <thead className="bg-muted text-xs text-muted-foreground uppercase">
+        <thead className="bg-[var(--bc-surface-alt)]">
           <tr>
-            <th scope="col" className="px-4 py-3">
+            <th scope="col" className="bc-kicker px-4 py-3 text-left">
               Transaction Id
             </th>
-            <th scope="col" className="px-4 py-3">
+            <th scope="col" className="bc-kicker px-4 py-3 text-right">
               {chain ? `Amount (${chain})` : 'Amount'}
             </th>
           </tr>
@@ -38,7 +40,7 @@ export default function TransactionTable({ txs, chain }: { txs: TableTx[]; chain
         <tbody>
           {txs.length === 0 ? (
             <tr>
-              <td colSpan={2} className="px-4 py-8 text-center text-sm text-muted-foreground">
+              <td colSpan={2} className="px-4 py-10 text-center text-sm leading-5 text-muted-foreground">
                 No transactions yet.
               </td>
             </tr>
