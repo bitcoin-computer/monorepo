@@ -72,6 +72,31 @@ const c = new C()
 expect(c.n).eq(0)
 ```
 
+## Objects inside Objects
+
+An on-chain object can hold other on-chain objects. Call their methods the same way:
+
+```js
+const box = await computer.new(Box, [1])
+const pair = await computer.new(Pair, [box])
+
+await pair.first.add(100) // broadcasts one transaction
+pair.first.v // 101
+```
+
+The rule is the same everywhere: **a method call on an on-chain object broadcasts a transaction**.
+
+An object and the objects that hold it change together:
+
+- When an object changes, or is passed to a call that sends a transaction, the objects that hold it get a new revision too.
+- When an object takes or lets go of another one, both get a new revision.
+
+So the caller must own all of them. If two users own them, both sign the transaction.
+
+Another variable for the same object, like `box`, keeps the state it had. Load the latest state before you use it: `await computer.sync(await computer.latest(box._id))`.
+
+Always `await` a method call on an on-chain object, also when the method only reads. It returns a promise. TypeScript knows the class of an inner object, so a missing `await` is an error there.
+
 ## Querying inside of a Contract
 
 Smart contracts can access a restricted global `computer` (the **InnerComputer**) to read on-chain history and block metadata. These helpers do not write blockchain state. They exist so contracts can traverse revision graphs, load modules, or base decisions on confirmed chain data in a **deterministic** way.
