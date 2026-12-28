@@ -59,7 +59,9 @@ export function ConfirmationCard({
           No state preview was attached. The inputs and outputs below are what you sign.
         </p>
       )}
-      {view.partial ? <p className="text-sm dark:text-white">This transaction is partial.</p> : null}
+      {view.partial ? (
+        <p className="text-sm dark:text-white">This transaction is partial.</p>
+      ) : null}
       <Rows
         title="Inputs"
         rows={view.inputs.map((input) => ({
@@ -75,9 +77,15 @@ export function ConfirmationCard({
       ))}
       <Rows title="Outputs" rows={view.outputs} />
       {view.partial || view.fee === null ? null : (
-        <p className="text-sm dark:text-white">
-          Fee <span className="font-mono">{view.fee} satoshis</span>
-        </p>
+        <>
+          <p className="text-sm dark:text-white">
+            BCDB's fee: <span className="font-mono">{view.bcdbFee ?? 0} satoshis</span>
+          </p>
+          <p className="text-sm dark:text-white">
+            Network fee:{' '}
+            <span className="font-mono">{view.fee} satoshis</span>
+          </p>
+        </>
       )}
       <div className="flex gap-2">
         <button

@@ -38,6 +38,8 @@ export type TxView = {
   inputs: TxInputView[]
   outputs: { value: number; label: string }[]
   fee: number | null
+  /** Sum of the data outputs that include the BCDB key. 0 when the fee is not final. */
+  bcdbFee?: number
   /** A placeholder input is still empty, so the fee is not final. */
   partial?: boolean
   previous: Record<number, string>
@@ -57,6 +59,36 @@ export function isBareMultisig(scriptHex: string): boolean {
   if (typeof first !== 'number' || typeof last !== 'number') return false
   if (last !== opcodes.OP_CHECKMULTISIG) return false
   return first >= opcodes.OP_1 && first <= opcodes.OP_16
+}
+
+/**
+ * BCDB keys that the library puts into data outputs
+ * (packages/lib-secret/src/wallet.ts in Bitcoin-Computer-Secrets/workspace).
+ */
+const BCDB_KEYS: Record<string, string> = {
+  'any-testnet': '020a6ece486f4e8ccbba59b689bbfb99a8dd6b49db498c6991d6845e002b5ddf8f',
+  'LTC-mainnet': '029f5f3d2a46bf9bd17437cd447a09b2e98df1740afa8397cf06a8b25a6c5dffac',
+  'BTC-mainnet': '03c6265f8e6997149a13bdf02b3be65e8929206a1d36e68a75928793f30f59eb52',
+  'PEPE-mainnet': '035c2e6d55d5c03a709247af9a7a2dfc0bf40fdcbdcfe66f376cdcf7fab4113113',
+  'DOGE-mainnet': '03a558c1ca6263ccd070005dc24f4555031998a6fb793f816624fd12e8dc5a5755',
+}
+
+export function bcdbKeyFor(chain: string, networkName: string): string | undefined {
+  if (networkName === 'regtest' || networkName === 'testnet') return BCDB_KEYS['any-testnet']
+  return BCDB_KEYS[`${chain}-${networkName}`]
+}
+
+/** BCDB's fee: the sum of the bare multisig data outputs that include the BCDB key. */
+export function bcdbFeeOf(
+  outputs: { value: number; scriptHex: string }[],
+  chain: string,
+  networkName: string,
+): number {
+  const key = bcdbKeyFor(chain, networkName)
+  if (!key) return 0
+  return outputs
+    .filter((output) => isBareMultisig(output.scriptHex) && output.scriptHex.includes(key))
+    .reduce((sum, output) => sum + output.value, 0)
 }
 
 export function outputLabel(scriptHex: string, network: Network, known?: string): string {
@@ -117,8 +149,16 @@ export function describeTransaction(
   prevouts.forEach((prev, index) => {
     if (prev) previous[index] = prev.txHex
   })
-  if (partial) return { inputs, outputs, fee: null, partial: true, previous }
+  if (partial) return { inputs, outputs, fee: null, bcdbFee: 0, partial: true, previous }
   const paid = inputs.reduce((sum, input) => sum + input.value, 0)
   const spent = outputs.reduce((sum, output) => sum + output.value, 0)
-  return { inputs, outputs, fee: paid - spent, previous }
+  const bcdbFee = bcdbFeeOf(
+    psbt.txOutputs.map((output) => ({
+      value: Number(output.value),
+      scriptHex: output.script.toString('hex'),
+    })),
+    chain,
+    networkName,
+  )
+  return { inputs, outputs, fee: paid - spent, bcdbFee, previous }
 }

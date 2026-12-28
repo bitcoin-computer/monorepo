@@ -3,9 +3,21 @@ import { describe, it } from 'node:test'
 import { Buffer } from 'node:buffer'
 import { ECPairFactory } from 'ecpair'
 import * as ecc from '@bitcoin-computer/secp256k1'
-import { networks, opcodes, payments, Psbt, script, Transaction } from '@bitcoin-computer/nakamotojs'
+import {
+  networks,
+  opcodes,
+  payments,
+  Psbt,
+  script,
+  Transaction,
+} from '@bitcoin-computer/nakamotojs'
 import { txHexToPsbt } from '../../components/src/provider/psbt.ts'
-import { describeTransaction, isBareMultisig, isPlaceholderHash, outputLabel } from '../src/provider/decode.ts'
+import {
+  describeTransaction,
+  isBareMultisig,
+  isPlaceholderHash,
+  outputLabel,
+} from '../src/provider/decode.ts'
 import { prevoutsForInputs } from '../src/provider/prevout.ts'
 import { sighashNote, signListedInputs, signerFromMnemonic } from '../src/provider/sign.ts'
 
@@ -184,5 +196,58 @@ describe('transaction view', () => {
     assert.equal(view.inputs[1].placeholder, true)
     assert.equal(view.previous[1], undefined)
     assert.equal(view.previous[0], '00')
+  })
+})
+
+describe("BCDB's fee", () => {
+  const BCDB_TEST_KEY = '020a6ece486f4e8ccbba59b689bbfb99a8dd6b49db498c6991d6845e002b5ddf8f'
+  const OTHER_KEY = '03' + '22'.repeat(32)
+  const dataKey = Buffer.from('33'.repeat(31), 'hex')
+  const dataScript = (key) =>
+    script.compile([
+      opcodes.OP_1,
+      dataKey,
+      dataKey,
+      Buffer.from(key, 'hex'),
+      opcodes.OP_3,
+      opcodes.OP_CHECKMULTISIG,
+    ])
+
+  it('sums the data outputs that include the BCDB key for the chain and network', () => {
+    const network = networks.getNetwork('LTC', 'regtest')
+    const tx = new Transaction()
+    tx.addInput(Buffer.alloc(32, 2), 1)
+    tx.addOutput(Buffer.from('0014' + '11'.repeat(20), 'hex'), 90000n)
+    tx.addOutput(dataScript(BCDB_TEST_KEY), 7860n)
+    tx.addOutput(dataScript(BCDB_TEST_KEY), 6840n)
+    tx.addOutput(dataScript(OTHER_KEY), 7860n)
+    const view = describeTransaction(txHexToPsbt(tx.toHex(), network), 'LTC', 'regtest', [
+      { txHex: '00', value: 120000, script: '51', address: 'from-address' },
+    ])
+    assert.equal(view.fee, 7440)
+    assert.equal(view.bcdbFee, 14700)
+  })
+
+  it('is 0 for a transaction without data outputs that include the BCDB key', () => {
+    const network = networks.getNetwork('LTC', 'regtest')
+    const tx = new Transaction()
+    tx.addInput(Buffer.alloc(32, 2), 1)
+    tx.addOutput(Buffer.from('0014' + '11'.repeat(20), 'hex'), 90000n)
+    const view = describeTransaction(txHexToPsbt(tx.toHex(), network), 'LTC', 'regtest', [
+      { txHex: '00', value: 100000, script: '51', address: 'from-address' },
+    ])
+    assert.equal(view.fee, 10000)
+    assert.equal(view.bcdbFee, 0)
+  })
+
+  it('is 0 for a partial transaction', () => {
+    const network = networks.getNetwork('LTC', 'regtest')
+    const tx = new Transaction()
+    tx.addInput(Buffer.alloc(32, 0), 0)
+    tx.addOutput(dataScript(BCDB_TEST_KEY), 7860n)
+    const view = describeTransaction(txHexToPsbt(tx.toHex(), network), 'LTC', 'regtest', [null])
+    assert.equal(view.partial, true)
+    assert.equal(view.fee, null)
+    assert.equal(view.bcdbFee, 0)
   })
 })
