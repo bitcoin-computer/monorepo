@@ -114,7 +114,7 @@ export type Lifted<T, Root extends Class = Class> =
             | {
                 readonly [BC_BRAND]: true
               }
-        ? SmartContract<Root>
+        ? LiftedInner<T>
         : T extends (this: any, ...args: infer P extends readonly any[]) => infer R
           ? LiftedThisMethod<P, R, Root>
           : T extends (...args: infer P extends readonly any[]) => infer R
@@ -134,16 +134,30 @@ export type Lifted<T, Root extends Class = Class> =
                     ? Unbranded<T>
                     : DeepExact<T>
                   : LiftedPrimitive<T>
+export type InnerContract<T> = Compute<
+  Exact<LiftedInstanceProperties<abstract new (...args: any[]) => T> & Contract>
+> & {
+  readonly constructor: any
+}
+type LiftedInner<T> = T extends {
+  readonly constructor: {
+    readonly [BC_BRAND]: true
+  }
+}
+  ? T
+  : InnerContract<T>
 export type LiftedPrimitive<T> = T
 export type LiftedParameters<P extends readonly any[], Root extends Class = Class> = {
   [K in keyof P]: Lifted<P[K], Root>
 }
+export type NewArguments<T extends Class, P extends readonly any[] = ConstructorParameters<T>> = {
+  [K in keyof P]: P[K] | Lifted<P[K], T>
+}
 export type LiftedReturn<R, Root extends Class = Class> =
   R extends Promise<infer U> ? Promise<Lifted<U, Root>> : Promise<Lifted<R, Root>>
-export type LiftedThisMethod<Args extends readonly any[], Ret, Root extends Class> = (
-  this: SmartContract<Root>,
-  ...args: LiftedParameters<Args, Root>
-) => LiftedReturn<Ret, Root>
+export type LiftedThisMethod<Args extends readonly any[], Ret, Root extends Class> = {
+  method(this: SmartContract<Root>, ...args: LiftedParameters<Args, Root>): LiftedReturn<Ret, Root>
+}['method']
 export type LiftedFunction<Args extends readonly any[], Ret, Root extends Class = Class> = (
   ...args: LiftedParameters<Args, Root>
 ) => LiftedReturn<Ret, Root>
@@ -208,6 +222,7 @@ export type EffectJSON = {
 export type Evaluated = {
   effect: EvaluatedEffect
   tx: Transaction | null
+  released?: SmartContract[]
 }
 export type RawSmartContract<T extends Class = Class> = Omit<
   SmartContract<T>,
