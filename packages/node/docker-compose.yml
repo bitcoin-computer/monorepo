@@ -96,6 +96,7 @@ services:
     stop_grace_period: 15s
     image: bcdb/bcn
     env_file: ${BCN_ENV_FILE:-.env}
+    # Keep terminal exits stopped. For host startup see bcn-sync-start@.service in README.md.
     restart: "no"
     environment:
       - BCN_CHAIN=${BCN_CHAIN}

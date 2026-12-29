@@ -100,12 +100,69 @@ worker count. Compose supplies an init process. With another runtime use
 the equivalent of `docker run --init`, run `node dist/bcn.supervise.mjs`
 directly in the node package, and allow 15 seconds to stop.
 
-The supervisor restarts the process group on recoverable failures. It
-requires proof that the old group is gone. An init process reaps orphaned
-workers after a crash so this check can succeed. Exit 78 needs investigation.
-Check logs, configuration, ownership and database health before starting
-again. Avoid an unconditional outer restart loop. Monitor the service and
-arrange startup after host maintenance or loss of the supervisor itself.
+The supervisor replaces the process group on recoverable failures after
+confirming the old group is gone. Init reaps orphaned workers. Monitor
+`sync` container exits, `halt` events and the writer's `progress` (target,
+lag and worker cursors). API readiness alone cannot establish writer health.
+Investigate exit 78 before restarting. Check database identity, access,
+schema, ownership and repeated crashes. Never force another owner off its lock.
+
+Leave `BCN_SHOW_DB_LOGS=false` for normal operation. In a matching build,
+`true` enables verbose SQL in the API only. The writer ignores it and warns
+once per supervisor start. Restrict access to API logs because queries and
+values may be sensitive. Recreate affected services after changing their
+environment. A container start reuses its original settings.
+
+### Automatic startup on Linux with systemd
+
+Compose uses `restart: "no"` for sync. Both `always` and `unless-stopped`
+would relaunch the supervisor after exit 78, resetting its five-crash
+budget. `on-failure` also retries permanent errors and does not provide
+daemon-start recovery.
+
+For a rootful local Docker Engine managed by `docker.service`, install the
+optional hook from this directory. Use the exact project name shown by
+`docker compose ls` for an existing, tested deployment with one sync service.
+Docker must start at boot. Verify the database and chain services also
+start automatically. Keep the project name unique on the host.
+
+```sh
+project=node  # replace with your deployed Compose project
+sudo install -D -m 0755 scripts/bcn-sync-start.sh /usr/local/libexec/bcn-sync-start
+sudo install -m 0644 scripts/bcn-sync-start@.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable "bcn-sync-start@$project.service"
+```
+
+At each Docker service start, including after reboot, systemd runs the
+hook once. It looks up the current container by project and service, leaves
+a running instance alone and starts an existing one after a clean stop
+or a typical interruption (0, 137, 143 or 255). It refuses exit 78, other
+unexpected states, missing or multiple containers and different restart
+policies. It never builds, pulls, creates or replaces a container. Docker
+start does not replay Compose dependency checks. Temporary database and
+chain outages use the writer's retry handling. A successful hook means
+the start request succeeded or the container was already running. Check
+writer progress separately.
+
+**Planned shutdown.** A manual stop stays stopped while Docker runs.
+Docker cannot distinguish a clean maintenance stop from a clean daemon
+shutdown by exit code. To keep sync off across Docker starts, disable the
+hook **before** stopping it. Use your deployment's usual Compose files and
+environment for these commands.
+
+```sh
+sudo systemctl disable --now "bcn-sync-start@$project.service"
+docker compose -p "$project" stop sync
+```
+
+After maintenance use `docker compose -p "$project" start sync` and enable
+the hook again. After a halt or loss of the supervisor, inspect
+`docker compose -p "$project" ps -a sync`, service logs and
+`journalctl -u "bcn-sync-start@$project.service"`. Correct the cause before
+an explicit start or recreation. A removed container stays absent until you
+bring the stack up again. Disable the hook before retiring a project.
+Other hosts need an equivalent one-time Docker startup task or manual start.
 
 ## Getting Help
 
