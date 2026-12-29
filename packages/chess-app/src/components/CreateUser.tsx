@@ -39,15 +39,18 @@ export function CreateUserModalContent({
   const [balance, setBalance] = useState<bigint>(currentBalance)
   const [address, setAddress] = useState<string>('')
   const [formError, setFormError] = useState<string | null>(null)
+  const [submitting, setSubmitting] = useState(false)
 
   const onSubmit = async (e: React.SyntheticEvent) => {
     e.preventDefault()
+    if (submitting) return
     setFormError(null)
     if (!userName.trim()) {
       setFormError('Enter a name')
       return
     }
     try {
+      setSubmitting(true)
       showLoader(true)
       const userHelper = new UserHelper({ computer, mod: VITE_CHESS_USER_MOD_SPEC })
       const txId = await userHelper.createUser(userName)
@@ -56,9 +59,10 @@ export function CreateUserModalContent({
       setUser(user)
       setUserTxId(txId)
       setTitle('Account created!')
-      showLoader(false)
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Error occurred!')
+    } finally {
+      setSubmitting(false)
       showLoader(false)
     }
   }
@@ -132,7 +136,7 @@ export function CreateUserModalContent({
               />
               <FieldError>{formError}</FieldError>
             </div>
-            <Button type="submit" className="w-full" disabled={balance === 0n}>
+            <Button type="submit" className="w-full" disabled={balance === 0n || submitting}>
               Create Account
             </Button>
           </form>

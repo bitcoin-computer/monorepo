@@ -142,8 +142,7 @@ export function Chats() {
   }, [computer, publicKey])
 
   const newChat = () => {
-    // The shared dialog stays mounted, so Radix treats the trusted click that
-    // opens it as an outside press and closes it on the same turn.
+    // Open on the next turn so this click is not treated as an outside press.
     window.setTimeout(() => Modal.showModal(newChatModal), 0)
   }
 

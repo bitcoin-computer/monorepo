@@ -25,7 +25,15 @@ function closeDrawer(id: string) {
 const FOCUSABLE =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
-export function ShowDrawer({ text, id }: { text: string; id: string }) {
+export function ShowDrawer({
+  text,
+  id,
+  className,
+}: {
+  text: string
+  id: string
+  className?: string
+}) {
   const open = (event: React.MouseEvent) => {
     // Capture runs before a Flowbite bubble listener, so its Drawer.show() never
     // inserts a second backdrop. data-drawer-show is omitted for the same reason.
@@ -43,7 +51,12 @@ export function ShowDrawer({ text, id }: { text: string; id: string }) {
       data-drawer-backdrop="false"
       aria-controls={id}
       onClickCapture={open}
-      className="m-0 cursor-pointer border-0 bg-transparent p-0 font-inherit text-inherit"
+      className={[
+        'm-0 block w-full cursor-pointer border-0 bg-transparent text-left font-inherit text-inherit md:w-auto',
+        className,
+      ]
+        .filter(Boolean)
+        .join(' ')}
     >
       {text}
     </button>
@@ -96,11 +109,9 @@ export function DrawerComponent({
 
   useEffect(() => {
     const drawerElement = drawerRef.current
-    if (!drawerElement) return undefined
+    if (!drawerElement || !isOpen) return undefined
 
     const onKeyDown = (event: KeyboardEvent) => {
-      if (drawerElement.classList.contains('translate-x-full')) return
-
       if (event.key === 'Escape') {
         closeDrawer(id)
         return
@@ -129,7 +140,7 @@ export function DrawerComponent({
 
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
-  }, [id])
+  }, [id, isOpen])
 
   return (
     <>
@@ -151,16 +162,12 @@ export function DrawerComponent({
       >
         <DialogPrimitive.Content
           ref={drawerRef}
-          forceMount
           id={id}
           aria-describedby={undefined}
-          aria-hidden={!isOpen}
-          aria-modal={isOpen}
+          aria-modal={true}
           data-slot="sheet-content"
           data-side="right"
-          className={`fixed top-0 right-0 z-50 flex h-[100dvh] max-h-[100dvh] w-full max-w-[100vw] flex-col overflow-hidden bg-white pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] shadow-xl transition-transform duration-300 sm:w-96 dark:bg-gray-800 ${
-            isOpen ? '' : 'translate-x-full'
-          }`}
+          className="fixed top-0 right-0 z-50 flex h-[100dvh] max-h-[100dvh] w-full max-w-[100vw] flex-col overflow-hidden bg-white pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] shadow-xl sm:w-96 dark:bg-gray-800"
           tabIndex={-1}
           onOpenAutoFocus={(event) => {
             event.preventDefault()

@@ -113,21 +113,15 @@ export const ModalComponent = ({
         />
       </DialogPrimitive.Portal>
       <DialogPrimitive.Content
-        forceMount
         id={id}
         aria-describedby={undefined}
-        aria-hidden={!open}
         data-slot="dialog-content"
-        className={
-          open
-            ? 'fixed inset-0 z-[46] flex items-center justify-center bg-transparent p-2 outline-none sm:p-4'
-            : 'hidden'
-        }
+        className="fixed inset-0 z-[46] flex justify-center overflow-y-auto bg-transparent p-2 outline-none sm:p-4"
         onClick={(event) => {
           if (event.target === event.currentTarget) hideModal(id)
         }}
       >
-        <div className="relative w-full max-w-sm rounded-lg bg-white text-gray-900 shadow dark:bg-gray-700 dark:text-white">
+        <div className="relative m-auto w-full max-w-sm rounded-lg bg-white text-gray-900 shadow dark:bg-gray-700 dark:text-white">
           <div className="flex items-center justify-between rounded-t border-b p-4 md:p-5 dark:border-gray-600">
             <DialogPrimitive.Title className="text-lg font-semibold text-gray-900 sm:text-xl dark:text-white">
               {title}

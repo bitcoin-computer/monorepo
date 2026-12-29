@@ -20,7 +20,7 @@ function closeDrawer(id) {
     drawers.setOpen(id, false);
 }
 const FOCUSABLE = 'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
-export function ShowDrawer({ text, id }) {
+export function ShowDrawer({ text, id, className, }) {
     const open = (event) => {
         // Capture runs before a Flowbite bubble listener, so its Drawer.show() never
         // inserts a second backdrop. data-drawer-show is omitted for the same reason.
@@ -29,7 +29,12 @@ export function ShowDrawer({ text, id }) {
         event.nativeEvent.stopImmediatePropagation();
         openDrawer(id);
     };
-    return (_jsx("button", { type: "button", "data-drawer-target": id, "data-drawer-placement": "right", "data-drawer-backdrop": "false", "aria-controls": id, onClickCapture: open, className: "m-0 cursor-pointer border-0 bg-transparent p-0 font-inherit text-inherit", children: text }));
+    return (_jsx("button", { type: "button", "data-drawer-target": id, "data-drawer-placement": "right", "data-drawer-backdrop": "false", "aria-controls": id, onClickCapture: open, className: [
+            'm-0 block w-full cursor-pointer border-0 bg-transparent text-left font-inherit text-inherit md:w-auto',
+            className,
+        ]
+            .filter(Boolean)
+            .join(' '), children: text }));
 }
 export function DrawerComponent({ Content, id, title = 'Drawer', }) {
     const isOpen = useSyncExternalStore((listener) => drawers.subscribe(id, listener), () => drawers.isOpen(id), () => false);
@@ -62,11 +67,9 @@ export function DrawerComponent({ Content, id, title = 'Drawer', }) {
     }, [isOpen]);
     useEffect(() => {
         const drawerElement = drawerRef.current;
-        if (!drawerElement)
+        if (!drawerElement || !isOpen)
             return undefined;
         const onKeyDown = (event) => {
-            if (drawerElement.classList.contains('translate-x-full'))
-                return;
             if (event.key === 'Escape') {
                 closeDrawer(id);
                 return;
@@ -92,13 +95,13 @@ export function DrawerComponent({ Content, id, title = 'Drawer', }) {
         };
         document.addEventListener('keydown', onKeyDown);
         return () => document.removeEventListener('keydown', onKeyDown);
-    }, [id]);
+    }, [id, isOpen]);
     return (_jsxs(_Fragment, { children: [_jsx("div", { className: `fixed inset-0 z-[45] bg-gray-900/50 transition-opacity duration-300 ${isOpen ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0'}`, "data-slot": "sheet-overlay", "aria-hidden": !isOpen, onClick: close }), _jsx(DialogPrimitive.Root, { open: isOpen, modal: false, onOpenChange: (next) => {
                     if (next)
                         openDrawer(id);
                     else
                         closeDrawer(id);
-                }, children: _jsxs(DialogPrimitive.Content, { ref: drawerRef, forceMount: true, id: id, "aria-describedby": undefined, "aria-hidden": !isOpen, "aria-modal": isOpen, "data-slot": "sheet-content", "data-side": "right", className: `fixed top-0 right-0 z-50 flex h-[100dvh] max-h-[100dvh] w-full max-w-[100vw] flex-col overflow-hidden bg-white pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] shadow-xl transition-transform duration-300 sm:w-96 dark:bg-gray-800 ${isOpen ? '' : 'translate-x-full'}`, tabIndex: -1, onOpenAutoFocus: (event) => {
+                }, children: _jsxs(DialogPrimitive.Content, { ref: drawerRef, id: id, "aria-describedby": undefined, "aria-modal": true, "data-slot": "sheet-content", "data-side": "right", className: "fixed top-0 right-0 z-50 flex h-[100dvh] max-h-[100dvh] w-full max-w-[100vw] flex-col overflow-hidden bg-white pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] shadow-xl sm:w-96 dark:bg-gray-800", tabIndex: -1, onOpenAutoFocus: (event) => {
                         event.preventDefault();
                         closeBtnRef.current?.focus();
                     }, children: [_jsxs("div", { className: "sticky top-0 z-10 flex shrink-0 items-center justify-between gap-2 border-b border-gray-100 bg-white/95 px-4 py-3 backdrop-blur dark:border-gray-700 dark:bg-gray-800/95", children: [_jsx(DialogPrimitive.Title, { className: "truncate pr-2 text-lg font-bold text-gray-900 dark:text-white", children: title }), _jsxs("button", { ref: closeBtnRef, type: "button", "data-drawer-hide": id, "aria-controls": id, onClickCapture: (event) => {

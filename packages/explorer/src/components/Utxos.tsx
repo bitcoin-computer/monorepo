@@ -79,7 +79,7 @@ export function Utxos() {
           <EmptyState title="No UTXOs">
             <p className="text-xs text-muted-foreground">
               No unspent payment outputs. Smart objects are listed under{' '}
-              <Link to="/" className="font-medium text-primary hover:underline">
+              <Link to="/" className="font-medium text-[var(--bc-text-link)] hover:underline">
                 Objects
               </Link>
               .
@@ -104,7 +104,7 @@ export function Utxos() {
                     <HexLink
                       to={`/transactions/${txId}`}
                       value={txId}
-                      className="font-medium text-primary hover:underline"
+                      className="font-medium text-[var(--bc-text-link)] hover:underline"
                     />
                   </td>
                   <td className={tdClass}>{vout}</td>

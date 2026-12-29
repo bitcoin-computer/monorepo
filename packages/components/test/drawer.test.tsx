@@ -42,8 +42,7 @@ function expectOverlayGone(container: HTMLElement) {
   expect(document.querySelector('[drawer-backdrop]')).toBeNull()
   expect(document.body.classList.contains('overflow-hidden')).toBe(false)
   expect(document.body.style.overflow).not.toBe('hidden')
-  expect(panel().classList.contains('transform-none')).toBe(false)
-  expect(panel().classList.contains('translate-x-full')).toBe(true)
+  expect(document.getElementById('wallet-drawer')).toBeNull()
   expect(scrim(container).className).toContain('pointer-events-none')
   expect(scrim(container).className).toContain('opacity-0')
 }

@@ -3,7 +3,6 @@ import { createRoot } from 'react-dom/client'
 import { ResidencyGate, envFlag } from '@bitcoin-computer/components/compliance'
 import App from './App'
 import { ThemeProvider } from './components/theme-provider'
-import { Toaster } from './components/ui/sonner'
 import './index.css'
 
 const root = document.getElementById('root')
@@ -22,7 +21,6 @@ createRoot(root!).render(
       <ResidencyGate attestation={envFlag(import.meta.env.VITE_ATTESTATION, import.meta.env.PROD)}>
         <App />
       </ResidencyGate>
-      <Toaster />
     </ThemeProvider>
   </StrictMode>,
 )

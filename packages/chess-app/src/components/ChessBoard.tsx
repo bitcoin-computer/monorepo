@@ -586,8 +586,7 @@ export function ChessBoard() {
 
   const playNewGame = () => {
     const id = !Auth.isLoggedIn() ? signInModal : !user ? creaetUserModal : newGameModal
-    // The shared dialog stays mounted, so Radix treats the click that opens it
-    // as an outside press and closes it on the same turn.
+    // Open on the next turn so this click is not treated as an outside press.
     window.setTimeout(() => Modal.showModal(id), 0)
   }
 

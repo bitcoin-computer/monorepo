@@ -1,6 +1,7 @@
-export declare function ShowDrawer({ text, id }: {
+export declare function ShowDrawer({ text, id, className, }: {
     text: string;
     id: string;
+    className?: string;
 }): import("react").JSX.Element;
 export declare function DrawerComponent({ Content, id, title, }: {
     Content: (props: {
