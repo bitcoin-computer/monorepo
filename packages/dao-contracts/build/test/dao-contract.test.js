@@ -327,7 +327,7 @@ describe.skip('Election', () => {
                 expect(true).to.eq(false);
             }
             catch (error) {
-                expect(error.message.includes('mandatory-script-verify-flag-failed')).eq(true);
+                expect(error.name).eq('MissingSignatureError');
             }
         });
         it('Should count number of accepted and rejected votes', async () => {

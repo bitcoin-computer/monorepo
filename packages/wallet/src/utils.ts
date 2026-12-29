@@ -116,6 +116,7 @@ export interface ErrorResponse {
       error?: string
     }
   }
+  name?: string
   message?: string
 }
 
@@ -123,8 +124,9 @@ export const getErrorMessage = (error: ErrorResponse): string => {
   const down = explainNodeError(error)
   if (down) return down
   if (
+    error?.name === 'MissingSignatureError' ||
     error?.response?.data?.error ===
-    'mandatory-script-verify-flag-failed (Operation not valid with the current stack size)'
+      'mandatory-script-verify-flag-failed (Operation not valid with the current stack size)'
   ) {
     return 'You are not authorised to make changes to this smart object'
   }

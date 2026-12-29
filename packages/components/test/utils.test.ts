@@ -3,6 +3,7 @@ import {
   asNonEmpty,
   bigIntToStr,
   compactUndefined,
+  getErrorMessage,
   strToBigInt,
   validChain,
   validPath,
@@ -97,5 +98,32 @@ describe('config value helpers', () => {
       mnemonic: 'word',
       url: 'http://n',
     })
+  })
+})
+
+describe('getErrorMessage', () => {
+  const notAuthorized = 'You are not authorized to make changes to this smart object'
+  const nodeError = (error: string) => ({
+    message: 'Request failed',
+    response: { data: { error } },
+  })
+
+  it('says that the user may not change the object when their signature is not enough', () => {
+    const missing = Object.assign(new Error('The transaction is not signed for ab:0.'), {
+      name: 'MissingSignatureError',
+    })
+    expect(getErrorMessage(missing)).toBe(notAuthorized)
+    expect(
+      getErrorMessage(
+        nodeError(
+          'mandatory-script-verify-flag-failed (Operation not valid with the current stack size)',
+        ),
+      ),
+    ).toBe(notAuthorized)
+  })
+
+  it('shows any other error as it is', () => {
+    expect(getErrorMessage(new Error('Insufficient balance'))).toBe('Insufficient balance')
+    expect(getErrorMessage(nodeError('min relay fee not met'))).toBe('min relay fee not met')
   })
 })

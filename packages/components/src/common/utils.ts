@@ -75,8 +75,7 @@ export const sleep = (ms: number): Promise<void> =>
     setTimeout(resolve, ms)
   })
 
-const SPENT_INPUT_RE =
-  /bad-txns-inputs-missingorspent|missingorspent|missing-inputs/i
+const SPENT_INPUT_RE = /bad-txns-inputs-missingorspent|missingorspent|missing-inputs/i
 
 const OLD_REVISION_MESSAGE =
   'This revision is already spent. Are you trying to update an old revision? Open the latest revision and try again.'
@@ -116,8 +115,9 @@ export const getErrorMessage = (error: any): string => {
   if (down) return down
   if (isMissingOrSpentError(error)) return OLD_REVISION_MESSAGE
   if (
+    error?.name === 'MissingSignatureError' ||
     error?.response?.data?.error ===
-    'mandatory-script-verify-flag-failed (Operation not valid with the current stack size)'
+      'mandatory-script-verify-flag-failed (Operation not valid with the current stack size)'
   )
     return 'You are not authorized to make changes to this smart object'
   if (error?.response?.data?.error) return error?.response?.data?.error

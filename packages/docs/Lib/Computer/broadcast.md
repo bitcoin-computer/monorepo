@@ -18,6 +18,8 @@ A NamamotoJS [transaction](https://github.com/bitcoin-computer/monorepo/blob/mai
 
 If the broadcast is successful, it returns the transaction id. Otherwise, an error is thrown.
 
+An owner of each object and coin that the transaction spends has to [sign](./sign.md) it first. If a signature is missing, nothing is sent and an error with the name `MissingSignatureError` says which outputs are not signed for. Its `outputs` property is the list of their revisions.
+
 ## Example
 
 :::code source="../../../lib/test/lib/computer/broadcast.test.ts" :::
