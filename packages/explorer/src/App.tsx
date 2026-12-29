@@ -2,6 +2,8 @@
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import {
   AppProviders,
+  MinerFeeField,
+  MinerFeeProvider,
   Gallery,
   SmartObject,
   Transaction,
@@ -59,8 +61,13 @@ export default function App() {
     <BrowserRouter>
       <UtilsContext.UtilsProvider>
         <AppProviders>
+          <MinerFeeProvider>
           <Navbar />
+          <div className="w-full max-w-screen-xl mx-auto px-4 pt-4 sm:px-6">
+            <MinerFeeField />
+          </div>
           <AppRoutes />
+          </MinerFeeProvider>
         </AppProviders>
       </UtilsContext.UtilsProvider>
     </BrowserRouter>

@@ -23,6 +23,7 @@ export { Card } from './Card';
 export { TypeSelectionDropdown } from './common/TypeSelectionDropdown';
 export * from './common/utils';
 export { getSpendableUtxosTotalSatoshis, signAndBroadcastSpendUtxos, isValidAddressForComputer, } from './common/spendUtxos';
+export { MinerFeeProvider, MinerFeeField, useApplyMinerFee, useMinerFeeReady, estimateMinerFee, MINER_FEE_REQUIRED, } from './common/minerFee';
 export { PrimaryActionButton, SecondaryActionButton } from './ActionButtons';
 export { PROVIDER_CHANNEL, DRAWER_PATH, DECLINED, CLOSED, parseRequest, parentOrigins, originAllowed, indexesForAddress, } from './provider/protocol';
 export { WalletClient } from './provider/client';
