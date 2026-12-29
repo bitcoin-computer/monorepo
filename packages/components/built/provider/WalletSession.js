@@ -137,20 +137,19 @@ export function WalletSessionProvider({ config, children, }) {
         }
     }, [client, closeDrawer, ensureOpen, remember]);
     const disconnect = useCallback(async () => {
-        try {
-            if (open) {
-                await ensureOpen();
-                await client.request('disconnect');
-            }
-        }
-        catch {
-            // The drawer may already be gone. The app still forgets the address.
-        }
+        // Hiding the drawer leaves it unlocked. The iframe is still mounted, so tell it
+        // to lock. closeDrawer then drops this request, and a later unlock does not see it.
+        const frame = iframeRef.current;
+        if (frame)
+            client.attach(frame);
+        const locking = frame?.contentWindow ? client.request('disconnect') : null;
         clearStoredConnection();
         setAddress(undefined);
         setPublicKey(undefined);
         closeDrawer();
-    }, [client, closeDrawer, ensureOpen, open]);
+        if (locking)
+            await locking.catch(() => { });
+    }, [client, closeDrawer]);
     const signPsbt = useCallback(async (params) => {
         if (!address)
             throw new Error('Connect the wallet first.');

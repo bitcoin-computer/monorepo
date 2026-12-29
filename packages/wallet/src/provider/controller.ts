@@ -34,16 +34,20 @@ export type DrawerControllerOptions = {
   verifyBuild?: (build: EncodeBuild, psbt: string) => Promise<EffectView>
   broadcast?: (signedPsbt: string) => Promise<string>
   onChange?: () => void
+  /** Drop the in-memory unlock. The drawer then waits for the password again. */
+  onLock?: () => void
 }
 
 /**
  * Key-page request handler. A parent that is not on the allowlist is ignored.
- * sign() runs only from confirm(). Decline and close never call it.
+ * sign() runs only from confirm(). Decline, close, and disconnect never call it.
+ * disconnect drops any open request and locks the drawer.
  */
 export class DrawerController {
   card: CardModel | null = null
   private pending: Pending | null = null
   private signing = false
+  private locked = false
 
   get hasRequest(): boolean {
     return this.pending !== null
@@ -56,15 +60,21 @@ export class DrawerController {
     if (!originAllowed(event.origin, this.options.frameAncestors)) return
     const request = parseRequest(event.data)
     if (!request) return
+    if (request.method === 'disconnect') {
+      if (!this.locked) {
+        this.locked = true
+        this.dropPending(CLOSED)
+        this.options.onLock?.()
+      }
+      this.respond(event.origin, request.id, { ok: true })
+      return
+    }
+    if (this.locked) return
     if (request.method === 'getAddresses') {
       this.respond(event.origin, request.id, {
         address: this.options.address,
         publicKey: this.options.publicKey,
       })
-      return
-    }
-    if (request.method === 'disconnect') {
-      this.respond(event.origin, request.id, { ok: true })
       return
     }
     if (request.method === 'close') {
@@ -116,6 +126,7 @@ export class DrawerController {
       this.card = { ...described, effect }
       this.options.onChange?.()
     } catch (error) {
+      if (this.locked) return
       if (this.pending?.id === request.id) {
         this.pending = null
         this.card = null
@@ -135,13 +146,16 @@ export class DrawerController {
     this.signing = true
     try {
       const psbt = await this.options.sign(pending.psbt, pending.indexes, pending.previous)
+      if (this.locked) return
       let txid: string | undefined
       if (pending.broadcast) {
         if (!this.options.broadcast) throw new Error('This wallet was not asked to broadcast.')
         txid = await this.options.broadcast(psbt)
       }
+      if (this.locked) return
       this.respond(pending.origin, pending.id, txid ? { psbt, txid } : { psbt })
     } catch (error) {
+      if (this.locked) return
       this.fail(pending.origin, pending.id, error instanceof Error ? error.message : 'Signing failed.')
     } finally {
       this.pending = null
@@ -160,8 +174,14 @@ export class DrawerController {
   }
 
   private finishWithoutSigning(message: string) {
+    if (this.signing) return
+    this.dropPending(message)
+  }
+
+  /** Fail the open request even if signing has already started, and do not sign. */
+  private dropPending(message: string) {
     const pending = this.pending
-    if (!pending || this.signing) return
+    if (!pending) return
     this.pending = null
     this.card = null
     this.fail(pending.origin, pending.id, message)

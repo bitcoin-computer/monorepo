@@ -324,6 +324,107 @@ describe('drawer controller', () => {
     expect(replies).toEqual([{ channel: PROVIDER_CHANNEL, id: '1', error: { message: CLOSED } }])
   })
 
+  it('answers connect while the drawer stays unlocked', async () => {
+    const { controller, replies, signs } = setup()
+    const connect = { channel: PROVIDER_CHANNEL, id: 'a', method: 'getAddresses' }
+    await controller.onParentMessage(message('https://dex.example', connect))
+    await controller.onParentMessage(message('https://dex.example', { ...connect, id: 'b' }))
+    expect(signs).toEqual([])
+    expect(replies).toEqual([
+      { channel: PROVIDER_CHANNEL, id: 'a', result: { address: 'addr', publicKey: '02' } },
+      { channel: PROVIDER_CHANNEL, id: 'b', result: { address: 'addr', publicKey: '02' } },
+    ])
+  })
+
+  it('disconnect locks the drawer and answers nothing further', async () => {
+    const locks: number[] = []
+    let described = 0
+    const replies: unknown[] = []
+    const signs: unknown[] = []
+    const controller = new DrawerController({
+      frameAncestors: 'https://dex.example',
+      address: 'addr',
+      publicKey: '02',
+      parent,
+      onLock: () => locks.push(1),
+      reply: (_origin, body) => replies.push(body),
+      describe: async () => {
+        described += 1
+        return view
+      },
+      sign: async (psbt) => {
+        signs.push(psbt)
+        return 'signed-psbt'
+      },
+    })
+    await controller.onParentMessage(
+      message('https://evil.example', { channel: PROVIDER_CHANNEL, id: 'no', method: 'disconnect' }),
+    )
+    expect(locks).toEqual([])
+    await controller.onParentMessage(message('https://dex.example', signRequest))
+    expect(controller.hasRequest).toBe(true)
+    described = 0
+    await controller.onParentMessage(
+      message('https://dex.example', { channel: PROVIDER_CHANNEL, id: 'bye', method: 'disconnect' }),
+    )
+    expect(locks).toEqual([1])
+    expect(signs).toEqual([])
+    expect(described).toBe(0)
+    expect(controller.card).toBeNull()
+    expect(controller.hasRequest).toBe(false)
+    expect(replies).toEqual([
+      { channel: PROVIDER_CHANNEL, id: '1', error: { message: CLOSED } },
+      { channel: PROVIDER_CHANNEL, id: 'bye', result: { ok: true } },
+    ])
+    await controller.onParentMessage(
+      message('https://dex.example', { channel: PROVIDER_CHANNEL, id: 'next', method: 'getAddresses' }),
+    )
+    await controller.onParentMessage(message('https://dex.example', { ...signRequest, id: 'sign-2' }))
+    expect(described).toBe(0)
+    expect(signs).toEqual([])
+    expect(replies).toHaveLength(2)
+    await controller.onParentMessage(
+      message('https://dex.example', { channel: PROVIDER_CHANNEL, id: 'bye-2', method: 'disconnect' }),
+    )
+    expect(locks).toEqual([1])
+    expect(replies[replies.length - 1]).toEqual({
+      channel: PROVIDER_CHANNEL,
+      id: 'bye-2',
+      result: { ok: true },
+    })
+  })
+
+  it('does not return a signature that finishes after disconnect', async () => {
+    let release: (psbt: string) => void = () => {}
+    const gate = new Promise<string>((resolve) => {
+      release = resolve
+    })
+    const locks: number[] = []
+    const replies: unknown[] = []
+    const controller = new DrawerController({
+      frameAncestors: 'https://dex.example',
+      address: 'addr',
+      publicKey: '02',
+      parent,
+      onLock: () => locks.push(1),
+      reply: (_origin, body) => replies.push(body),
+      describe: async () => view,
+      sign: () => gate,
+    })
+    await controller.onParentMessage(message('https://dex.example', signRequest))
+    const confirming = controller.confirm()
+    await controller.onParentMessage(
+      message('https://dex.example', { channel: PROVIDER_CHANNEL, id: 'bye', method: 'disconnect' }),
+    )
+    release('signed-psbt')
+    await confirming
+    expect(locks).toEqual([1])
+    expect(replies).toEqual([
+      { channel: PROVIDER_CHANNEL, id: '1', error: { message: CLOSED } },
+      { channel: PROVIDER_CHANNEL, id: 'bye', result: { ok: true } },
+    ])
+  })
+
   it('a close message drops the card and does not sign', async () => {
     const { controller, replies, signs } = setup()
     await controller.onParentMessage(message('https://dex.example', signRequest))

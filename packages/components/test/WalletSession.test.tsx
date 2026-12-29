@@ -170,6 +170,42 @@ describe('WalletSession connection', () => {
     expect(localStorage.getItem(CONNECTION_KEY)).toBeNull()
   })
 
+  it('tells the hidden drawer to disconnect and keeps the iframe', async () => {
+    renderSession()
+    const frame = document.querySelector('iframe') as HTMLIFrameElement
+    const source = frame.contentWindow
+    if (!source) throw new Error('iframe has no contentWindow')
+    const sent: { method?: string }[] = []
+    source.postMessage = (data: unknown) => {
+      const body = data as { id?: string; method?: string }
+      sent.push(body)
+      if (body.method !== 'getAddresses') return
+      queueMicrotask(() => {
+        window.dispatchEvent(
+          new MessageEvent('message', {
+            origin: config.WALLET_ORIGIN,
+            source,
+            data: {
+              channel: PROVIDER_CHANNEL,
+              id: body.id,
+              result: { address: 'ltc1q', publicKey: '02ab' },
+            },
+          }),
+        )
+      })
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }))
+    await waitFor(() => expect(screen.getByText('connected')).toBeTruthy())
+    expect(frame.className).toContain('opacity-0')
+    sent.length = 0
+    fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }))
+    expect(screen.getByText('Connect wallet').textContent).toBe('Connect wallet')
+    expect(sent.map((body) => body.method)).toEqual(['disconnect', 'close'])
+    expect(document.querySelector('iframe')).toBe(frame)
+    expect(frame.className).toContain('opacity-0')
+    expect(localStorage.getItem(CONNECTION_KEY)).toBeNull()
+  })
+
   it('connects again after disconnect without reloading the drawer', async () => {
     renderSession()
     const frame = document.querySelector('iframe') as HTMLIFrameElement
