@@ -30,7 +30,7 @@ Without a `.env` file the wallet uses Litecoin regtest, a private test chain whe
 
 ## Connecting an App
 
-An app shows the wallet's `/drawer` page in an iframe, called the drawer. The explorer and the DEX in this monorepo connect this way through the wallet session in [`@bitcoin-computer/components`](../components). You unlock the drawer once per visit. After that, each time the app asks for a signature the drawer shows a confirmation card:
+An app shows the wallet's `/drawer` page in an iframe, called the drawer. The explorer in this monorepo and the DEX connect this way through the wallet session in [`@bitcoin-computer/components`](../components). You unlock the drawer once per visit. After that, each time the app asks for a signature the drawer shows a confirmation card:
 
 - the effect of the transaction: the value it returns and the new state of the objects it changes,
 - each input and output, with its amount in satoshis,

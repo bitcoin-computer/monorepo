@@ -3,6 +3,7 @@ import { useContext, useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { initFlowbite } from 'flowbite'
 import { ComputerContext } from './ComputerContext'
+import { explainNodeError } from './common/node-error'
 import { ObjectCard, ObjectCardSkeleton } from './ObjectCard'
 import { InlineAlert } from './InlineAlert'
 
@@ -376,7 +377,8 @@ export function GalleryWithPagination<T extends Class>(q: GalleryProps<T> = {}) 
       } catch (err) {
         if (cancelled) return
         console.error('Error fetching objects', err)
-        setListError(err instanceof Error ? err.message : 'Error fetching objects')
+        const down = explainNodeError(err, computer.getUrl())
+        setListError(down || (err instanceof Error ? err.message : 'Error fetching objects'))
         setRecords([])
         setIsNextAvailable(false)
         if (pageNum === 0) setShowNoAsset(true)
