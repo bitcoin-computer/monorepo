@@ -80,21 +80,65 @@ function hostnameOf(value: string | undefined): string | undefined {
   }
 }
 
-/** Drops the user-content host, its subdomains, and a wildcard ancestor. */
+const EXACT_ORIGIN = /^[a-z][a-z0-9+.-]*:\/\/[^/?#\\\s]+$/i
+
+/**
+ * scheme://host[:port] only. Wildcards, scheme-only sources, paths, queries,
+ * fragments, and 'self' are rejected so frame-ancestors and postMessage cannot disagree.
+ */
+function exactOrigin(value: string): string {
+  if (!EXACT_ORIGIN.test(value) || value.includes('*') || value.includes('@')) {
+    throw new Error(`FRAME_ANCESTORS entry is not an exact origin: ${value}`)
+  }
+  let url: URL
+  try {
+    url = new URL(value)
+  } catch {
+    throw new Error(`FRAME_ANCESTORS entry is not an exact origin: ${value}`)
+  }
+  const hostname = url.hostname
+  const hostOk =
+    hostname.length > 0 &&
+    !hostname.includes('*') &&
+    !hostname.startsWith('.') &&
+    !hostname.endsWith('.') &&
+    (hostname.includes(':')
+      ? /^[0-9a-f:]+$/i.test(hostname)
+      : /^[a-z0-9.-]+$/i.test(hostname) && !hostname.includes('..'))
+  if (
+    (url.protocol !== 'http:' && url.protocol !== 'https:') ||
+    url.username !== '' ||
+    url.password !== '' ||
+    url.pathname !== '/' ||
+    url.search !== '' ||
+    url.hash !== '' ||
+    url.origin === 'null' ||
+    !hostOk
+  ) {
+    throw new Error(`FRAME_ANCESTORS entry is not an exact origin: ${value}`)
+  }
+  return url.origin
+}
+
+/** Exact origins, or 'none'. The user-content host and its subdomains are removed. */
 export function withoutUserContentAncestors(
   ancestors: string,
   userContentOrigin: string | undefined,
 ): string {
-  const banned = hostnameOf(userContentOrigin)
-  if (!banned) return ancestors
   const trimmed = ancestors.trim()
-  if (!trimmed || trimmed === "'none'") return trimmed || "'none'"
-  const kept = trimmed.split(/\s+/).filter((part) => {
-    if (part === '*') return false
-    const host = hostnameOf(part)
-    if (!host) return true
-    return host !== banned && !host.endsWith(`.${banned}`)
-  })
+  if (!trimmed || trimmed === "'none'") return "'none'"
+  const origins: string[] = []
+  for (const part of trimmed.split(/\s+/)) {
+    const origin = exactOrigin(part)
+    if (!origins.includes(origin)) origins.push(origin)
+  }
+  const banned = hostnameOf(userContentOrigin)
+  const kept = banned
+    ? origins.filter((origin) => {
+        const host = hostnameOf(origin)
+        return !!host && host !== banned && !host.endsWith(`.${banned}`)
+      })
+    : origins
   return kept.length > 0 ? kept.join(' ') : "'none'"
 }
 
@@ -163,7 +207,7 @@ function connectSrcList(config: { nodeUrl: string; dev: boolean; connectSrc?: st
 }
 
 /**
- * Key-page policy. No unsafe-eval.
+ * Wallet-page policy. No unsafe-eval.
  *
  * Loading the library runs caught eval probes (SES lockdown tries to repair
  * function constructors, then functionConstructorsRefuse tries four more; up
@@ -171,20 +215,26 @@ function connectSrcList(config: { nodeUrl: string; dev: boolean; connectSrc?: st
  * caught probes are not delivered to a report endpoint. A meta tag cannot add
  * unsafe-eval or sandbox, so the frame page has its own response header.
  *
- * frame-ancestors also drops the user-content origin. The wallet does not embed it.
+ * The full wallet, including Send, sends frame-ancestors 'none'. Pass 'drawer'
+ * for /drawer, which lists only the configured exact origins. The user-content
+ * host is not one of them.
  */
-export function contentSecurityPolicy(config: {
-  nodeUrl: string
-  frameAncestors: string
-  dev: boolean
-  connectSrc?: string
-  userContentOrigin?: string
-  walletOrigin?: string
-}): string {
-  const ancestors = withoutUserContentAncestors(
+export function contentSecurityPolicy(
+  config: {
+    nodeUrl: string
+    frameAncestors: string
+    dev: boolean
+    connectSrc?: string
+    userContentOrigin?: string
+    walletOrigin?: string
+  },
+  role: 'page' | 'drawer' = 'page',
+): string {
+  const listed = withoutUserContentAncestors(
     config.frameAncestors.trim() || (config.dev ? DEV_FRAME_ANCESTORS : "'none'"),
     config.userContentOrigin,
   )
+  const ancestors = role === 'drawer' ? listed : "'none'"
   const scriptSrc = config.dev ? "script-src 'self' 'unsafe-inline'" : "script-src 'self'"
   const frameSrc = config.walletOrigin ?? "'self'"
   return [
@@ -257,9 +307,67 @@ export function frameContentSecurityPolicy(config: {
   ].join('; ')
 }
 
+/** Response for a path that is not a document. Malformed encoding uses this, not the wallet policy. */
+export const REJECTED_PATH_POLICY = "default-src 'none'; frame-ancestors 'none'"
+
+const BAD_REQUEST_URL = 'Bad request URL'
+
+function hasControl(value: string): boolean {
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i)
+    if (code <= 31 || code === 127) return true
+  }
+  return false
+}
+
+/**
+ * One pathname for the file and the CSP. Decodes once, drops dot segments, and
+ * maps trailing-dot or case variants of /frame.html onto that file.
+ * Throws when percent-encoding is malformed.
+ */
+export function canonicalPathname(urlPath: string): string {
+  const queryAt = urlPath.indexOf('?')
+  const raw = queryAt === -1 ? urlPath : urlPath.slice(0, queryAt)
+  if (!raw.startsWith('/') || raw.includes('\\') || raw.includes('\0')) {
+    throw new Error(BAD_REQUEST_URL)
+  }
+  let decoded: string
+  try {
+    decoded = decodeURIComponent(raw)
+  } catch {
+    throw new Error(BAD_REQUEST_URL)
+  }
+  if (decoded.includes('\\') || hasControl(decoded)) {
+    throw new Error(BAD_REQUEST_URL)
+  }
+  const segments: string[] = []
+  for (const segment of decoded.split('/')) {
+    if (segment === '' || segment === '.') continue
+    if (segment === '..') {
+      segments.pop()
+      continue
+    }
+    segments.push(segment)
+  }
+  if (segments.length === 1 && /^frame\.html[. ]*$/i.test(segments[0])) {
+    segments[0] = 'frame.html'
+  }
+  return `/${segments.join('/')}`
+}
+
+/** Sandboxed frame document, including extra segments that must not serve the wallet. */
+export function isFrameRequest(pathname: string): boolean {
+  if (pathname === '/frame.html' || pathname === '/frame' || pathname === '/frame/') return true
+  return pathname.toLowerCase().startsWith('/frame.html/')
+}
+
+/** /drawer only. A trailing slash is already collapsed by canonicalPathname. */
+export function isDrawerPathname(pathname: string): boolean {
+  return pathname === '/drawer'
+}
+
 export function isFramePath(urlPath: string): boolean {
-  const path = urlPath.split('?')[0]
-  return path === '/frame' || path === '/frame/' || path === '/frame.html'
+  return isFrameRequest(canonicalPathname(urlPath))
 }
 
 /** Runtime config for the page. Values here are public. */

@@ -1,14 +1,17 @@
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { existsSync, readFileSync, statSync } from 'node:fs'
-import { extname, join, normalize, resolve, sep } from 'node:path'
+import { extname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   DEFAULT_PORT,
+  REJECTED_PATH_POLICY,
+  canonicalPathname,
   configFrom,
   contentSecurityPolicy,
   frameContentSecurityPolicy,
-  isFramePath,
+  isDrawerPathname,
+  isFrameRequest,
   publicConfigScript,
 } from './src/wallet-env.ts'
 
@@ -43,9 +46,11 @@ const config = configFrom({
   pageOrigin: process.env.WALLET_ORIGIN || `http://localhost:${port}`,
   dev: false,
 })
-const csp = contentSecurityPolicy(config)
+const pageCsp = contentSecurityPolicy(config)
+const drawerCsp = contentSecurityPolicy(config, 'drawer')
 const frameCsp = frameContentSecurityPolicy(config)
 const script = publicConfigScript(config)
+const frameFile = join(root, 'frame.html')
 
 const types = {
   '.html': 'text/html; charset=utf-8',
@@ -58,38 +63,68 @@ const types = {
   '.ico': 'image/x-icon',
 }
 
-function fileFor(urlPath) {
-  let decoded
-  try {
-    decoded = decodeURIComponent(urlPath.split('?')[0])
-  } catch {
-    throw new Error('Bad request URL')
-  }
-  const relative = normalize(decoded).replace(/^(\.\.(\/|\\|$))+/, '')
+function fileFor(pathname) {
+  const relative = pathname.replace(/^\/+/, '')
   const full = join(root, relative)
   if (full !== root && !full.startsWith(root + sep)) return undefined
   return full
 }
 
-const server = createServer(async (req, res) => {
-  const url = req.url || '/'
-  const pathOnly = url.split('?')[0]
-  const frame = isFramePath(url)
-  res.setHeader('Content-Security-Policy', frame ? frameCsp : csp)
+function sameFile(left, right) {
+  try {
+    const a = statSync(left)
+    const b = statSync(right)
+    return a.isFile() && b.isFile() && a.dev === b.dev && a.ino === b.ino
+  } catch {
+    return false
+  }
+}
+
+function writeHeaders(res, kind) {
+  const policy =
+    kind === 'frame'
+      ? frameCsp
+      : kind === 'drawer'
+        ? drawerCsp
+        : kind === 'rejected'
+          ? REJECTED_PATH_POLICY
+          : pageCsp
+  res.setHeader('Content-Security-Policy', policy)
+  res.setHeader('X-Content-Type-Options', 'nosniff')
+  if (kind === 'rejected') return
   res.setHeader('Access-Control-Allow-Origin', '*')
   res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin')
   // A COEP document can frame this page only when the frame also sends COEP.
   // COOP stays off the frame: same-origin would undo the sandbox.
   res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp')
-  if (!frame) res.setHeader('Cross-Origin-Opener-Policy', 'same-origin')
-  res.setHeader('X-Content-Type-Options', 'nosniff')
-  if (pathOnly === '/config.js') {
+  if (kind !== 'frame') res.setHeader('Cross-Origin-Opener-Policy', 'same-origin')
+}
+
+const server = createServer(async (req, res) => {
+  const url = req.url || '/'
+  let pathname
+  try {
+    pathname = canonicalPathname(url)
+  } catch (error) {
+    writeHeaders(res, 'rejected')
+    res.statusCode = 400
+    res.end(error instanceof Error ? error.message : 'Bad request URL')
+    return
+  }
+  // CSP follows the file this path resolves to, not the raw spelling.
+  let full = fileFor(pathname)
+  const servesFrame = Boolean(full && sameFile(full, frameFile))
+  if (servesFrame) full = frameFile
+  const frame = servesFrame || isFrameRequest(pathname)
+  const kind = frame ? 'frame' : isDrawerPathname(pathname) ? 'drawer' : 'page'
+  writeHeaders(res, kind)
+  if (pathname === '/config.js') {
     res.setHeader('Content-Type', 'application/javascript; charset=utf-8')
     res.setHeader('Cache-Control', 'no-store')
     res.end(script)
     return
   }
-  if (pathOnly === '/sdn-list.json' && (req.method === 'GET' || req.method === 'HEAD')) {
+  if (pathname === '/sdn-list.json' && (req.method === 'GET' || req.method === 'HEAD')) {
     let ready = false
     try {
       ready = statSync(listFile).isFile()
@@ -115,17 +150,21 @@ const server = createServer(async (req, res) => {
     }
     return
   }
-  let full
-  try {
-    full = fileFor(url)
-  } catch (error) {
-    res.statusCode = 400
-    res.end(error instanceof Error ? error.message : 'Bad request URL')
-    return
-  }
   if (!full) {
     res.statusCode = 403
     res.end('Forbidden')
+    return
+  }
+  // /frame.html/extra and other leftovers name the frame but are not the file.
+  if (
+    frame &&
+    !servesFrame &&
+    pathname !== '/frame.html' &&
+    pathname !== '/frame' &&
+    pathname !== '/frame/'
+  ) {
+    res.statusCode = 404
+    res.end('Not found')
     return
   }
   const ext = extname(full)

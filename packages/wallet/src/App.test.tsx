@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
+import type { Computer } from '@bitcoin-computer/lib'
 import App from './App'
-import { memoryStore, openKeystore } from './keystore'
+import { memoryStore, openKeystore, type Keystore, type Session } from './keystore'
 import type { WalletConfig } from './wallet-env'
 
 const PHRASE =
@@ -76,5 +77,125 @@ describe('App', () => {
     expect(document.body.textContent?.includes(PHRASE)).toBe(false)
     view.unmount()
     window.history.pushState({}, '', '/')
+  })
+
+  function visit(pathname: string) {
+    window.history.pushState({}, '', `${window.location.origin}${pathname}`)
+  }
+
+  function lockedKeystore(): Keystore {
+    const computer = {
+      getAddress: () => 'ltc1-drawer-spelling',
+      getBalance: async () => ({ balance: 0n }),
+      getChain: () => 'LTC',
+      getNetwork: () => 'regtest',
+      listTxs: async () => ({ sentTxs: [], receivedTxs: [] }),
+      faucet: async () => {},
+    } as unknown as Computer
+    const session = {
+      address: 'ltc1-drawer-spelling',
+      publicKey: '02drawer',
+      computer,
+    } as Session
+    return {
+      lock() {},
+      current: () => null,
+      hasVault: async () => true,
+      read: async () => ({ address: session.address, publicKey: session.publicKey }),
+      createWithPassword: async () => session,
+      createWithPasskey: async () => session,
+      unlockWithPassword: async () => session,
+      unlockWithPasskey: async () => session,
+      forget: async () => {},
+    } as unknown as Keystore
+  }
+
+  async function unlock() {
+    fireEvent.change(await screen.findByLabelText(/^Password$/), {
+      target: { value: 'secret-password' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Unlock' }))
+  }
+
+  async function show(pathname: string) {
+    visit(pathname)
+    let view: ReturnType<typeof render> | undefined
+    try {
+      view = render(<App config={config} keystore={lockedKeystore()} />)
+      await unlock()
+      return view
+    } catch (error) {
+      view?.unmount()
+      const message = error instanceof Error ? error.message : String(error)
+      throw new Error(`${pathname} (location ${window.location.pathname}): ${message}`)
+    }
+  }
+
+  it('shows the drawer for every spelling that normalizes to /drawer', async () => {
+    const spellings = [
+      '/drawer',
+      '/drawer/',
+      '/%64rawer',
+      '//drawer',
+      '/./drawer',
+      '/foo/../drawer',
+      '/drawer/.',
+      '/drawer%2f',
+      '/%64rawer/',
+      '/%2e/drawer',
+    ]
+    try {
+      for (const spelling of spellings) {
+        const view = await show(spelling)
+        try {
+          expect(
+            await screen.findByText('Waiting for a request.'),
+            spelling,
+          ).toBeInTheDocument()
+          expect(screen.queryByRole('link', { name: 'Send', hidden: true }), spelling).toBeNull()
+          expect(screen.queryByText('ltc1-drawer-spelling'), spelling).toBeNull()
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error)
+          throw new Error(`${spelling} (location ${window.location.pathname}): ${message}`)
+        } finally {
+          view.unmount()
+        }
+      }
+    } finally {
+      window.history.pushState({}, '', '/')
+    }
+  })
+
+  it('shows the wallet page for paths that do not normalize to /drawer', async () => {
+    const spellings = [
+      '/',
+      '/send',
+      '/drawer/extra',
+      '/%64rawer/extra',
+      '/drawers',
+      '/DRAWER',
+      '/%',
+      '/%zz',
+      '/drawer/../send',
+    ]
+    try {
+      for (const spelling of spellings) {
+        const view = await show(spelling)
+        try {
+          expect(screen.queryByText('Waiting for a request.'), spelling).toBeNull()
+          expect(
+            await screen.findByRole('link', { name: 'Send', hidden: true }),
+            spelling,
+          ).toBeInTheDocument()
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error)
+          throw new Error(`${spelling} (location ${window.location.pathname}): ${message}`)
+        } finally {
+          view.unmount()
+        }
+      }
+    } finally {
+      window.history.pushState({}, '', '/')
+    }
   })
 })

@@ -1,7 +1,12 @@
+import { parentOrigins } from '@bitcoin-computer/components'
 import {
+  canonicalPathname,
   configFrom,
   contentSecurityPolicy,
   frameContentSecurityPolicy,
+  isDrawerPathname,
+  isFramePath,
+  isFrameRequest,
   publicConfigScript,
   relyingPartyId,
 } from './wallet-env'
@@ -47,17 +52,41 @@ describe('wallet env', () => {
     expect(csp.startsWith("default-src 'none'")).toBe(true)
     expect(csp.split('; ').find((part) => part.startsWith('script-src'))).toBe("script-src 'self'")
     expect(csp).toContain("connect-src 'self' http://127.0.0.1:1031 ws://127.0.0.1:1031")
-    expect(csp).toContain(`frame-ancestors ${ancestors}`)
+    expect(csp).toContain("frame-ancestors 'none'")
+    expect(csp).not.toContain('dex.bitcoincomputer.io')
     expect(csp).toContain('frame-src https://wallet.bitcoincomputer.io')
     expect(csp).toContain("object-src 'none'")
     expect(csp).not.toContain('unsafe-eval')
+
+    const drawer = contentSecurityPolicy(
+      {
+        nodeUrl: 'http://127.0.0.1:1031',
+        frameAncestors: ancestors,
+        walletOrigin: 'https://wallet.bitcoincomputer.io',
+        dev: false,
+      },
+      'drawer',
+    )
+    expect(drawer).toContain(`frame-ancestors ${ancestors}`)
+    expect(drawer).not.toContain('sandbox')
+    expect(parentOrigins(ancestors)).toEqual(ancestors.split(' '))
 
     const dev = contentSecurityPolicy({
       nodeUrl: 'http://127.0.0.1:1031',
       frameAncestors: '',
       dev: true,
     })
-    expect(dev).toContain('frame-ancestors http://localhost:1032')
+    expect(dev).toContain("frame-ancestors 'none'")
+    expect(dev).not.toContain('http://localhost:1032')
+    const devDrawer = contentSecurityPolicy(
+      {
+        nodeUrl: 'http://127.0.0.1:1031',
+        frameAncestors: '',
+        dev: true,
+      },
+      'drawer',
+    )
+    expect(devDrawer).toContain('frame-ancestors http://localhost:1032')
     expect(dev.split('; ').find((part) => part.startsWith('script-src'))).toBe(
       "script-src 'self' 'unsafe-inline'",
     )
@@ -175,18 +204,117 @@ describe('wallet env', () => {
         WALLET_ORIGIN: 'https://wallet.example',
         USER_CONTENT_ORIGIN: 'https://apps.example/sandbox',
         FRAME_ANCESTORS:
-          'https://explorer.example https://apps.example https://play.apps.example *',
+          'https://explorer.example https://apps.example https://play.apps.example',
       },
       pageOrigin: 'https://wallet.example',
       dev: false,
     })
     expect(config.frameAncestors).toBe('https://explorer.example')
     expect(config.frameAncestors).not.toContain('apps.example')
-    expect(config.frameAncestors).not.toContain('*')
-    const csp = contentSecurityPolicy(config)
-    expect(csp).toContain('frame-ancestors https://explorer.example')
-    expect(csp).not.toContain('apps.example')
-    expect(csp).not.toContain('unsafe-eval')
+    const drawer = contentSecurityPolicy(config, 'drawer')
+    expect(drawer).toContain('frame-ancestors https://explorer.example')
+    expect(contentSecurityPolicy(config)).toContain("frame-ancestors 'none'")
+    expect(drawer).not.toContain('apps.example')
+    expect(drawer).not.toContain('unsafe-eval')
     expect(publicConfigScript(config)).not.toContain('USER_CONTENT_ORIGIN')
+    expect(parentOrigins(config.frameAncestors)).toEqual(['https://explorer.example'])
+  })
+
+  it('rejects FRAME_ANCESTORS entries that are not exact origins', () => {
+    for (const entry of [
+      '*',
+      'https:',
+      'https://*.example.com',
+      'https://example.com/path',
+      'https://example.com?x=1',
+      'https://example.com#f',
+      "'self'",
+    ]) {
+      expect(() =>
+        configFrom({
+          env: { FRAME_ANCESTORS: entry },
+          pageOrigin: 'http://localhost:1033',
+          dev: false,
+        }),
+      ).toThrow(`FRAME_ANCESTORS entry is not an exact origin: ${entry}`)
+    }
+    expect(() =>
+      configFrom({
+        env: { FRAME_ANCESTORS: 'https://explorer.example *' },
+        pageOrigin: 'http://localhost:1033',
+        dev: false,
+      }),
+    ).toThrow('FRAME_ANCESTORS entry is not an exact origin: *')
+    expect(() =>
+      configFrom({
+        env: { FRAME_ANCESTORS: 'https://example.com/path https://explorer.example' },
+        pageOrigin: 'http://localhost:1033',
+        dev: false,
+      }),
+    ).toThrow('FRAME_ANCESTORS entry is not an exact origin: https://example.com/path')
+  })
+
+  it('accepts exact origins and uses that same list for CSP and postMessage', () => {
+    const ancestors = 'https://explorer.example http://localhost:1032 https://example.com:8443'
+    const config = configFrom({
+      env: { FRAME_ANCESTORS: `${ancestors} https://example.com:443` },
+      pageOrigin: 'http://localhost:1033',
+      dev: false,
+    })
+    expect(config.frameAncestors).toBe(`${ancestors} https://example.com`)
+    const drawer = contentSecurityPolicy(config, 'drawer')
+      .split('; ')
+      .find((part) => part.startsWith('frame-ancestors '))
+    expect(drawer).toBe(`frame-ancestors ${config.frameAncestors}`)
+    expect(parentOrigins(config.frameAncestors)).toEqual(config.frameAncestors.split(' '))
+    expect(publicConfigScript(config)).toContain(
+      `"FRAME_ANCESTORS":"${config.frameAncestors}"`,
+    )
+    const frame = frameContentSecurityPolicy({
+      nodeUrl: 'http://127.0.0.1:1031',
+      dev: false,
+      walletOrigin: 'https://wallet.example',
+      frameAncestors: config.frameAncestors,
+    })
+    const frameAncestors = frame
+      .split('; ')
+      .find((part) => part.startsWith('frame-ancestors '))
+      ?.slice('frame-ancestors '.length)
+    expect(frameAncestors).toBe(`https://wallet.example ${config.frameAncestors}`)
+    expect(parentOrigins(frameAncestors || '')).toEqual((frameAncestors || '').split(' '))
+    expect(contentSecurityPolicy(config)).toContain("frame-ancestors 'none'")
+  })
+
+  it('canonicalizes frame spellings and rejects malformed percent-encoding', () => {
+    for (const spelling of [
+      '/frame.html',
+      '//frame.html',
+      '/%66rame.html',
+      '/./frame.html',
+      '/foo/../frame.html',
+      '/frame.html/.',
+      '/frame.html/',
+      '/frame.html.',
+      '/frame.html..',
+      '/FRAME.HTML',
+      '/frame.html%2e',
+      '/%2e/frame.html',
+    ]) {
+      expect(canonicalPathname(spelling)).toBe('/frame.html')
+      expect(isFramePath(spelling)).toBe(true)
+    }
+    expect(canonicalPathname('/frame.html/extra')).toBe('/frame.html/extra')
+    expect(isFrameRequest('/frame.html/extra')).toBe(true)
+    expect(isFramePath('/frame.html/extra')).toBe(true)
+    expect(isDrawerPathname(canonicalPathname('/drawer'))).toBe(true)
+    expect(isDrawerPathname(canonicalPathname('/drawer/'))).toBe(true)
+    expect(isDrawerPathname(canonicalPathname('/%64rawer'))).toBe(true)
+    expect(isDrawerPathname(canonicalPathname('/drawer/extra'))).toBe(false)
+    expect(isFrameRequest(canonicalPathname('/send'))).toBe(false)
+    expect(isDrawerPathname(canonicalPathname('/send'))).toBe(false)
+    expect(isFrameRequest(canonicalPathname('/'))).toBe(false)
+    for (const spelling of ['/%', '/%zz', '/frame.html%', '/%2', '/%g0', '/frame.html%5c']) {
+      expect(() => canonicalPathname(spelling)).toThrow('Bad request URL')
+    }
   })
 })
