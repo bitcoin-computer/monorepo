@@ -269,4 +269,27 @@ describe('DrawerApp', () => {
       restore()
     }
   })
+
+  it('fits the drawer to the window so a tall card scrolls inside it', () => {
+    const { restore } = captureParent()
+    try {
+      render(
+        <DrawerApp
+          config={config}
+          keystore={keystore}
+          locked={false}
+          session={session}
+          onUnlocked={() => {}}
+          onLock={() => {}}
+        />,
+      )
+      const shell = screen.getByTestId('drawer-shell')
+      expect(shell.className).toContain('h-screen')
+      expect(shell.className).toContain('overflow-hidden')
+      expect(shell.className).toContain('flex-col')
+      expect(shell.className).not.toContain('min-h-screen')
+    } finally {
+      restore()
+    }
+  })
 })

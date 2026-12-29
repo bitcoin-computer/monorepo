@@ -194,8 +194,11 @@ function DrawerHost({
   }, [controller, config.frameAncestors, inbox])
 
   return (
-    <div className="p-4 mx-auto max-w-lg min-h-screen dark:bg-gray-800">
-      <div className="mb-4 flex items-center justify-between gap-3">
+    <div
+      data-testid="drawer-shell"
+      className="p-4 mx-auto flex h-screen max-w-lg flex-col overflow-hidden dark:bg-gray-800"
+    >
+      <div className="mb-4 flex shrink-0 items-center justify-between gap-3">
         <h2 className="text-2xl font-bold dark:text-white">Wallet</h2>
         <button
           type="button"
