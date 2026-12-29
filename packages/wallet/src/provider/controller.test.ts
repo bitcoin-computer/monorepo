@@ -316,6 +316,118 @@ describe('drawer controller', () => {
     expect(signedIndexes).toEqual([[1]])
   })
 
+  it('replays a PSBT that arrived without a build and shows that effect', async () => {
+    const replies: unknown[] = []
+    const seen: unknown[] = []
+    const described: TxView = {
+      ...view,
+      outputs: [{ value: 20000, label: 'Object', extra: 'Owners 02aa' }],
+      bitcoin: {
+        kind: 'transition',
+        exp: 'new C()',
+        objects: [{ owners: ['02aa'], satoshis: 20000 }],
+        build: { exp: 'new C()', env: {} },
+      },
+    }
+    const controller = new DrawerController({
+      frameAncestors: 'https://dex.example',
+      address: 'addr',
+      publicKey: '02',
+      parent,
+      reply: (_origin, body) => replies.push(body),
+      describe: async () => described,
+      previewTransition: async (build, psbt) => {
+        seen.push({ build, psbt })
+        return { res: { _owners: ['02aa'], name: 'coin' } }
+      },
+      sign: async () => 'signed-psbt',
+    })
+    await controller.onParentMessage(message('https://dex.example', signRequest))
+    expect(seen).toEqual([{ build: described.bitcoin?.build, psbt: 'cHNidA==' }])
+    expect(controller.card?.effect).toEqual({ res: { _owners: ['02aa'], name: 'coin' } })
+    expect(controller.card?.note).toMatch(/replayed/)
+    expect(controller.card?.outputs[0]?.label).toBe('Object')
+    expect(replies).toEqual([])
+  })
+
+  it('keeps the decoded owners when the replay fails', async () => {
+    const signs: unknown[] = []
+    const controller = new DrawerController({
+      frameAncestors: 'https://dex.example',
+      address: 'addr',
+      publicKey: '02',
+      parent,
+      reply: () => {},
+      describe: async () => ({
+        ...view,
+        outputs: [{ value: 20000, label: 'Object', extra: 'Owners 02aa' }],
+        bitcoin: {
+          kind: 'transition' as const,
+          exp: 'new C()',
+          objects: [{ owners: ['02aa'], satoshis: 20000 }],
+          build: { exp: 'new C()', env: {} },
+        },
+      }),
+      previewTransition: async () => {
+        throw new Error('offline')
+      },
+      sign: async (psbt) => {
+        signs.push(psbt)
+        return 'signed-psbt'
+      },
+    })
+    await controller.onParentMessage(message('https://dex.example', signRequest))
+    expect(controller.card?.effect).toBeUndefined()
+    expect(controller.card?.note).toMatch(/not verified/)
+    expect(controller.card?.outputs[0]?.extra).toBe('Owners 02aa')
+    await controller.confirm()
+    expect(signs).toEqual(['cHNidA=='])
+  })
+
+  it('uses the supplied build and does not also replay the payload', async () => {
+    let previews = 0
+    const controller = new DrawerController({
+      frameAncestors: 'https://dex.example',
+      address: 'addr',
+      publicKey: '02',
+      parent,
+      reply: () => {},
+      describe: async () => ({
+        ...view,
+        bitcoin: {
+          kind: 'transition' as const,
+          exp: 'from the psbt',
+          objects: [],
+          build: { exp: 'from the psbt', env: {} },
+        },
+      }),
+      verifyBuild: async () => ({ res: { from: 'build' } }),
+      previewTransition: async () => {
+        previews += 1
+        return { res: { from: 'preview' } }
+      },
+      sign: async () => 'signed-psbt',
+    })
+    await controller.onParentMessage(
+      message('https://dex.example', {
+        ...signRequest,
+        params: {
+          ...signRequest.params,
+          effect: { res: { from: 'app' } },
+          build: {
+            exp: '1',
+            address: 'addr',
+            chain: 'LTC',
+            network: 'regtest',
+            url: 'http://127.0.0.1:1031',
+          },
+        },
+      }),
+    )
+    expect(previews).toBe(0)
+    expect(controller.card?.effect).toEqual({ res: { from: 'build' } })
+  })
+
   it('closing the drawer does not sign', async () => {
     const { controller, replies, signs } = setup()
     await controller.onParentMessage(message('https://dex.example', signRequest))

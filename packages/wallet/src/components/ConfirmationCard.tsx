@@ -32,33 +32,61 @@ function Rows({
   )
 }
 
+function PayloadBlock({ title, text, testId }: { title: string; text: string; testId: string }) {
+  return (
+    <div>
+      <h3 className="text-sm font-semibold mb-2 dark:text-white">{title}</h3>
+      <pre
+        data-testid={testId}
+        className="text-xs font-mono p-2.5 rounded-md text-gray-800 dark:text-gray-100 bg-slate-50 dark:bg-gray-900 border border-gray-100 dark:border-gray-700 overflow-auto max-h-40 whitespace-pre-wrap break-words"
+      >
+        {text}
+      </pre>
+    </div>
+  )
+}
+
 export function ConfirmationCard({
   effect,
   view,
+  note,
   onConfirm,
   onDecline,
   busy,
 }: {
   effect?: EffectView
   view: TxView
+  note?: string
   onConfirm: () => void
   onDecline: () => void
   busy?: boolean
 }) {
   const notes = view.inputs.flatMap((input, index) => {
     if (input.placeholder) return []
-    const note = sighashNote(input.sighashType, index)
-    return note ? [note] : []
+    const sighash = sighashNote(input.sighashType, index)
+    return sighash ? [sighash] : []
   })
+  const status =
+    note ??
+    (effect
+      ? 'Effect from the transaction builder.'
+      : 'No state preview was attached. The inputs and outputs below are what you sign.')
+  const bitcoin = view.bitcoin
   return (
     <section data-testid="confirmation-card" className="space-y-4" aria-label="Confirm transaction">
-      {effect ? (
-        <PreSignView effect={effect} note="Effect from the transaction builder." />
-      ) : (
-        <p className="text-sm text-gray-500">
-          No state preview was attached. The inputs and outputs below are what you sign.
+      <p data-testid="confirmation-note" className="text-sm text-gray-500 dark:text-gray-400">
+        {status}
+      </p>
+      {bitcoin?.exp ? <PayloadBlock title="Expression" text={bitcoin.exp} testId="bc-expression" /> : null}
+      {bitcoin?.mod ? (
+        <p className="text-sm break-all dark:text-white">
+          Module <span className="font-mono">{bitcoin.mod}</span>
         </p>
-      )}
+      ) : null}
+      {bitcoin?.moduleSource ? (
+        <PayloadBlock title="Module source" text={bitcoin.moduleSource} testId="bc-module" />
+      ) : null}
+      {effect ? <PreSignView effect={effect} /> : null}
       {view.partial ? (
         <p className="text-sm dark:text-white">This transaction is partial.</p>
       ) : null}
@@ -67,12 +95,14 @@ export function ConfirmationCard({
         rows={view.inputs.map((input) => ({
           value: input.placeholder ? null : input.value,
           label: input.label,
-          extra: input.placeholder ? 'Not signed by this wallet' : `${input.txid}:${input.vout}`,
+          extra: input.placeholder
+            ? 'Not signed by this wallet'
+            : `${input.owners && input.owners.length > 0 ? `Owners ${input.owners.join(', ')} · ` : ''}${input.txid}:${input.vout}`,
         }))}
       />
-      {notes.map((note) => (
-        <p key={note} className="text-sm dark:text-white">
-          {note}
+      {notes.map((sighash) => (
+        <p key={sighash} className="text-sm dark:text-white">
+          {sighash}
         </p>
       ))}
       <Rows title="Outputs" rows={view.outputs} />
