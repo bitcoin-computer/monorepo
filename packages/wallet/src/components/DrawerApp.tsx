@@ -22,6 +22,8 @@ import { loadPrevout, prevoutAt, prevoutsForInputs } from '../provider/prevout'
 import { signerFromMnemonic, signListedInputs } from '../provider/sign'
 import { FRAME_CHANNEL, type FrameResponse } from '../frame/protocol'
 
+function ignoreVault() {}
+
 async function askFrame(
   frame: Window,
   build: EncodeBuild,
@@ -251,6 +253,7 @@ export function DrawerApp({
   session,
   onUnlocked,
   onLock,
+  onHasVault = ignoreVault,
 }: {
   config: WalletConfig
   keystore: Keystore
@@ -258,6 +261,8 @@ export function DrawerApp({
   session: Session | null
   onUnlocked: (session: Session) => void
   onLock: () => void
+  /** No session in this drawer. A vault now exists, or the stored one was removed. */
+  onHasVault?: (hasVault: boolean) => void
 }) {
   const inboxRef = useRef<ParentInbox | null>(null)
   if (inboxRef.current === null) inboxRef.current = createParentInbox()
@@ -309,13 +314,18 @@ export function DrawerApp({
 
   // The wallet page may forget, create, or restore the wallet while this drawer stays
   // mounted. Tell the app to check its stored pair, and lock a session of another wallet.
+  // With no session, look again so a new vault shows the password form and a forgotten
+  // one shows the link to the wallet's own page.
   useEffect(() => {
     if (typeof BroadcastChannel === 'undefined') return
     const channel = new BroadcastChannel(VAULT_CHANNEL)
     channel.onmessage = () => {
       postToParent(config.frameAncestors, { channel: PROVIDER_CHANNEL, vaultChanged: true })
-      if (!session) return
       void keystore.read().then((record) => {
+        if (!session) {
+          onHasVault(!!record)
+          return
+        }
         if (
           !record ||
           record.address !== session.address ||
@@ -326,10 +336,20 @@ export function DrawerApp({
       })
     }
     return () => channel.close()
-  }, [config.frameAncestors, keystore, session, onLock])
+  }, [config.frameAncestors, keystore, session, onLock, onHasVault])
 
   if (!session) {
-    return <Gate config={config} keystore={keystore} locked={locked} onUnlocked={onUnlocked} />
+    // Partitioned iframe storage can be empty even when the top-level wallet has a vault.
+    // Do not collect a recovery phrase here.
+    return (
+      <Gate
+        config={config}
+        keystore={keystore}
+        locked={locked}
+        embedded
+        onUnlocked={onUnlocked}
+      />
+    )
   }
   return <DrawerHost config={config} session={session} onLock={onLock} inbox={inbox} />
 }
