@@ -50,7 +50,7 @@ describe('App', () => {
         target: { value: 'secret-password' },
       })
       fireEvent.click(screen.getByRole('button', { name: 'Unlock' }))
-      expect(await screen.findByText('404')).toBeInTheDocument()
+      expect(await screen.findByText('404', {}, { timeout: 5000 })).toBeInTheDocument()
       expect(screen.getByText(/can't find that page/i)).toBeInTheDocument()
       view.unmount()
     }

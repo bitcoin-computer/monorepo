@@ -35,6 +35,8 @@ Fee rate is controlled via [`setFee`](./setFee.md) / [`getFee`](./getFee.md) (`s
 
 UTXOs are encoded as `<transaction-id>:<output-number>`.
 
+`fund` never adds a UTXO that the transaction already spends, even one listed in `include`.
+
 ### Return Value
 
 If the wallet does not have sufficient funds, an error is thrown.
