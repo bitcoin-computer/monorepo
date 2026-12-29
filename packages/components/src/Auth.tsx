@@ -350,7 +350,7 @@ function LoginButton({
   network: Network | undefined
   path: string
   url: string | undefined
-  urlInputRef: React.RefObject<HTMLInputElement>
+  urlInputRef: React.RefObject<HTMLInputElement | null>
   onError: (message: string | null) => void
 }) {
   const login = (e: React.MouseEvent<HTMLButtonElement>) => {
