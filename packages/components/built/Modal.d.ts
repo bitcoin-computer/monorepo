@@ -1,11 +1,25 @@
-import { Modal as ModalClass } from 'flowbite';
-export declare const getModal: (id: string) => ModalClass;
+import { type ReactNode } from 'react';
+export type ModalHandle = {
+    show: () => void;
+    hide: () => void;
+    toggle: () => void;
+};
+export declare const getModal: (id: string) => ModalHandle;
 export declare const showModal: (id: string) => void;
 export declare const hideModal: (id: string, onClickClose?: () => void) => void;
 export declare const toggleModal: (id: string) => void;
-export declare const ShowModalButton: ({ id, text }: any) => import("react").JSX.Element;
-export declare const HideModalButton: ({ id, text }: any) => import("react").JSX.Element;
-export declare const ToggleModalButton: ({ id, text }: any) => import("react").JSX.Element;
+export declare const ShowModalButton: ({ id, text }: {
+    id: string;
+    text: ReactNode;
+}) => import("react").JSX.Element;
+export declare const HideModalButton: ({ id, text }: {
+    id: string;
+    text: ReactNode;
+}) => import("react").JSX.Element;
+export declare const ToggleModalButton: ({ id, text }: {
+    id: string;
+    text: ReactNode;
+}) => import("react").JSX.Element;
 export declare const ModalComponent: ({ title, content, contentData, id, onClickClose, hideClose, }: {
     title: string;
     content: any;
@@ -15,13 +29,22 @@ export declare const ModalComponent: ({ title, content, contentData, id, onClick
     hideClose?: boolean;
 }) => import("react").JSX.Element;
 export declare const Modal: {
-    get: (id: string) => ModalClass;
+    get: (id: string) => ModalHandle;
     showModal: (id: string) => void;
     hideModal: (id: string, onClickClose?: () => void) => void;
     toggleModal: (id: string) => void;
-    ShowButton: ({ id, text }: any) => import("react").JSX.Element;
-    HideButton: ({ id, text }: any) => import("react").JSX.Element;
-    ToggleButton: ({ id, text }: any) => import("react").JSX.Element;
+    ShowButton: ({ id, text }: {
+        id: string;
+        text: ReactNode;
+    }) => import("react").JSX.Element;
+    HideButton: ({ id, text }: {
+        id: string;
+        text: ReactNode;
+    }) => import("react").JSX.Element;
+    ToggleButton: ({ id, text }: {
+        id: string;
+        text: ReactNode;
+    }) => import("react").JSX.Element;
     Component: ({ title, content, contentData, id, onClickClose, hideClose, }: {
         title: string;
         content: any;

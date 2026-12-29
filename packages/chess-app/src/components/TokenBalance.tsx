@@ -4,8 +4,10 @@ import { ComputerContext, InlineAlert, UtilsContext } from '@bitcoin-computer/co
 import { Auth } from '@bitcoin-computer/components'
 import { Modal } from '@bitcoin-computer/components'
 import { VITE_TBC20_MOD_SPEC } from '../constants/modSpecs'
+import { RefreshCw } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { signInModal } from './Navbar'
-import { HiRefresh } from 'react-icons/hi'
 
 const TOKEN_CLAIM_AMOUNT = 30n
 const MINTER_MNEMONIC = import.meta.env.VITE_MINTER_MNEMONIC as string | undefined
@@ -33,19 +35,14 @@ function isTokenInfo(value: unknown): value is TokenInfo {
 
 function TokenRow({ token }: { token: TokenInfo }) {
   return (
-    <div className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-700 rounded-lg">
+    <div className="flex items-center justify-between rounded-lg bg-muted p-3">
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-semibold text-gray-900 dark:text-gray-100 truncate">
-          {token.name ?? 'Token'}
-        </p>
-        <p
-          className="text-xs text-gray-400 dark:text-gray-500 truncate"
-          title={token._root || 'unknown'}
-        >
+        <p className="truncate text-sm font-semibold text-foreground">{token.name ?? 'Token'}</p>
+        <p className="truncate text-xs text-muted-foreground" title={token._root || 'unknown'}>
           Root: {token._root ? `${token._root.slice(0, 20)}…` : 'unknown'}
         </p>
       </div>
-      <span className="ml-4 text-lg font-bold text-green-600 dark:text-green-400 whitespace-nowrap">
+      <span className="ml-4 text-lg font-bold whitespace-nowrap text-[var(--bc-success-500)]">
         {token.amount.toString()}
       </span>
     </div>
@@ -125,41 +122,38 @@ export function TokenBalance() {
 
   if (!Auth.isLoggedIn()) {
     return (
-      <div className="flex flex-col items-center justify-center mt-20 space-y-4">
-        <p className="text-gray-600 dark:text-gray-400 text-lg">
-          Sign in to view your token balance.
-        </p>
-        <button
-          onClick={() => Modal.showModal(signInModal)}
-          className="text-white bg-blue-700 hover:bg-blue-800 focus:ring-4 focus:outline-none focus:ring-blue-300 font-medium rounded-lg text-sm px-5 py-2.5 dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800"
+      <div className="mt-20 flex flex-col items-center justify-center space-y-4">
+        <p className="text-lg text-muted-foreground">Sign in to view your token balance.</p>
+        <Button
+          type="button"
+          onClick={() => {
+            window.setTimeout(() => Modal.showModal(signInModal), 0)
+          }}
         >
           Sign In
-        </button>
+        </Button>
       </div>
     )
   }
 
   return (
-    <div className="max-w-lg mx-auto mt-8 px-4">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">My Token Balance</h1>
+    <div className="mx-auto mt-8 max-w-lg px-4">
+      <div className="mb-6 flex items-center justify-between">
+        <h1 className="text-2xl font-bold text-foreground">My Token Balance</h1>
         <div className="flex items-center gap-2">
-          <button
-            onClick={claimTokens}
-            disabled={claiming || loading}
-            className="text-white bg-green-600 hover:bg-green-700 focus:ring-4 focus:outline-none focus:ring-green-300 font-medium rounded-lg text-sm px-4 py-2 dark:bg-green-600 dark:hover:bg-green-700 dark:focus:ring-green-800 disabled:opacity-50"
-          >
+          <Button type="button" onClick={claimTokens} disabled={claiming || loading}>
             {claiming ? 'Claiming...' : 'Get Tokens'}
-          </button>
-          <button
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
             onClick={fetchTokens}
             disabled={loading || claiming}
-            className="p-2 rounded-lg text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-gray-700 transition-colors disabled:opacity-50"
-            title="Refresh"
+            aria-label="Refresh"
           >
-            <HiRefresh className={`w-5 h-5 ${loading ? 'animate-spin' : ''}`} />
-          </button>
+            <RefreshCw className={loading ? 'animate-spin' : ''} />
+          </Button>
         </div>
       </div>
 
@@ -169,45 +163,46 @@ export function TokenBalance() {
         </InlineAlert>
       ) : null}
 
-      {/* Total balance card */}
-      <div className="bg-gradient-to-br from-blue-500 to-indigo-600 rounded-xl p-6 mb-6 text-white shadow-lg">
-        <p className="text-sm font-medium opacity-80 mb-1">Total Balance</p>
-        <p className="text-4xl font-bold">{totalBalance.toString()}</p>
-        <p className="text-sm opacity-70 mt-1">tokens across {tokens.length} UTXO(s)</p>
-      </div>
+      <Card className="mb-6 bg-primary text-primary-foreground ring-0">
+        <CardContent>
+          <p className="mb-1 text-sm font-medium opacity-80">Total Balance</p>
+          <p className="text-4xl font-bold">{totalBalance.toString()}</p>
+          <p className="mt-1 text-sm opacity-70">tokens across {tokens.length} UTXO(s)</p>
+        </CardContent>
+      </Card>
 
-      {/* Token list */}
       {tokens.length === 0 ? (
-        <div className="text-center py-12 bg-white dark:bg-gray-800 rounded-xl shadow-sm">
-          {loading ? (
-            <p className="text-gray-500 dark:text-gray-400">Loading…</p>
-          ) : (
-            <>
-              <p className="text-gray-500 dark:text-gray-400 font-medium mb-1">No tokens found</p>
-              <p className="text-sm text-gray-400 dark:text-gray-500">
-                Tokens will appear here once you receive them.
-              </p>
-            </>
-          )}
-        </div>
+        <Card>
+          <CardContent className="py-12 text-center">
+            {loading ? (
+              <p className="text-muted-foreground">Loading…</p>
+            ) : (
+              <>
+                <p className="mb-1 font-medium text-muted-foreground">No tokens found</p>
+                <p className="text-sm text-muted-foreground">
+                  Tokens will appear here once you receive them.
+                </p>
+              </>
+            )}
+          </CardContent>
+        </Card>
       ) : (
-        <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm overflow-hidden">
-          <div className="p-4 border-b border-gray-100 dark:border-gray-700">
-            <h2 className="text-sm font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">
+        <Card className="gap-0 overflow-hidden py-0">
+          <CardHeader className="border-b border-border">
+            <CardTitle className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">
               Token UTXOs
-            </h2>
-          </div>
-          <div className="p-4 space-y-3">
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3 py-4">
             {tokens.map((token) => (
               <TokenRow key={token._rev} token={token} />
             ))}
-          </div>
-        </div>
+          </CardContent>
+        </Card>
       )}
 
-      {/* Info box */}
-      <div className="mt-6 p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
-        <p className="text-xs text-blue-700 dark:text-blue-300">
+      <div className="mt-6 rounded-lg border border-border bg-[var(--bc-status-info-bg)] p-4">
+        <p className="text-xs text-[var(--bc-status-info-text)]">
           <span className="font-semibold">How tokens work:</span> Tokens are wagered when you create
           or join a chess game. The winner receives both wagers. Tokens locked in active games will
           appear here after you withdraw them.

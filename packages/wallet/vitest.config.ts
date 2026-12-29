@@ -33,7 +33,9 @@ export default defineConfig(({ mode }) => {
   const reactDomRoot = packageRoot('react-dom')
   const baseResolve = base.resolve ?? {}
   const baseAlias = baseResolve.alias
-  const aliasList = Array.isArray(baseAlias) ? baseAlias : []
+  const aliasList = (Array.isArray(baseAlias) ? baseAlias : []).filter((item) => {
+    return !(item && typeof item === 'object' && 'find' in item && item.find === '@bitcoin-computer/lib')
+  })
   return {
     ...base,
     resolve: {

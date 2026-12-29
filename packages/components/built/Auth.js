@@ -1,8 +1,7 @@
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Computer } from '@bitcoin-computer/lib';
 import { getBip44Path, getCoinType } from '@bitcoin-computer/nakamotojs';
-import { initFlowbite } from 'flowbite';
 import { HiRefresh } from 'react-icons/hi';
 import { Modal } from './Modal';
 import { asNonEmpty, compactUndefined, getEnv, validChain, validModuleStorageType, validNetwork, validPath, validUrl, } from './common/utils';
@@ -148,9 +147,6 @@ function LoginForm() {
     const [customPath, setCustomPath] = useState(undefined);
     const path = validPath(getEnv('PATH')) || (customPath ?? getPath({ chain, network }));
     const [formError, setFormError] = useState(null);
-    useEffect(() => {
-        initFlowbite();
-    }, []);
     return (_jsxs(_Fragment, { children: [_jsxs("div", { className: "max-w-sm mx-auto p-4 md:p-5 space-y-4", children: [_jsxs("div", { className: "p-3 text-sm text-amber-800 border border-amber-300 rounded-lg bg-amber-50 dark:bg-gray-800 dark:text-amber-300 dark:border-amber-800", role: "alert", children: [_jsx("p", { className: "font-semibold mb-1", children: "Non-custodial wallet" }), _jsx("p", { className: "mb-2", children: "Your mnemonic is stored only in this browser. We never hold your keys or can recover them for you." }), _jsxs("p", { children: [_jsx("strong", { className: "font-semibold", children: "Write down your mnemonic" }), " before you continue. Anyone with it can spend your funds; if you lose it, access is gone permanently."] })] }), _jsxs("form", { className: "space-y-6", children: [_jsxs("div", { children: [_jsx(MnemonicInput, { mnemonic: mnemonic, setMnemonic: setMnemonic }), !validChain(getEnv('CHAIN')) && _jsx(ChainInput, { chain: chain, setChain: setChain }), !validNetwork(getEnv('NETWORK')) && (_jsx(NetworkInput, { network: network, setNetwork: setNetwork })), !validUrl(getEnv('URL')) && _jsx(UrlInput, { url: url || '', setUrl: setUrl }), !validPath(getEnv('PATH')) && _jsx(PathInput, { path: path, setPath: setCustomPath })] }), formError ? (_jsx("p", { className: "text-sm text-red-600 dark:text-red-400", role: "alert", children: formError })) : null] })] }), _jsx("div", { className: "max-w-sm mx-auto flex items-center p-4 md:p-5 border-t border-gray-200 rounded-b dark:border-gray-600", children: _jsx(LoginButton, { mnemonic: mnemonic, chain: chain, network: network, url: url, path: path, urlInputRef: urlInputRef, onError: setFormError }) })] }));
 }
 function LoginModal() {

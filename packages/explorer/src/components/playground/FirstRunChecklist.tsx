@@ -58,16 +58,16 @@ export function FirstRunChecklist({
 
   return (
     <div
-      className="rounded-lg border border-blue-100 dark:border-blue-900/50 bg-blue-50/70 dark:bg-blue-950/20 px-3 py-2.5"
+      className="rounded-lg border border-[var(--bc-blue-100)] bg-[var(--bc-status-info-bg)] px-3 py-2.5"
       role="region"
       aria-label="Getting started"
     >
       <div className="flex items-start justify-between gap-2 mb-2">
-        <p className="text-sm font-semibold text-gray-900 dark:text-white">Getting started</p>
+        <p className="text-sm font-semibold text-foreground">Getting started</p>
         <button
           type="button"
           onClick={onDismiss}
-          className="text-xs text-gray-500 hover:text-gray-800 dark:hover:text-gray-200"
+          className="text-xs text-muted-foreground hover:text-foreground"
         >
           Dismiss
         </button>
@@ -79,7 +79,7 @@ export function FirstRunChecklist({
               className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-medium ${
                 s.done
                   ? 'bg-green-500 text-white'
-                  : 'bg-white text-gray-500 border border-gray-300 dark:bg-gray-800 dark:border-gray-600'
+                  : 'bg-card text-muted-foreground border border-input'
               }`}
               aria-hidden
             >
@@ -88,8 +88,8 @@ export function FirstRunChecklist({
             <span
               className={
                 s.done
-                  ? 'text-gray-500 line-through dark:text-gray-500'
-                  : 'text-gray-800 dark:text-gray-200'
+                  ? 'text-muted-foreground line-through'
+                  : 'text-foreground'
               }
             >
               {s.label}

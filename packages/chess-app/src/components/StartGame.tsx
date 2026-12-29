@@ -12,6 +12,7 @@ import {
   VITE_TBC20_MOD_SPEC,
 } from '../constants/modSpecs'
 import { SmartContract, Computer } from '@bitcoin-computer/lib'
+import { Button } from '@/components/ui/button'
 import { isPendingChallengeCanceled } from './utils'
 import { notifyGamesUpdated } from './utils/gamesRefresh'
 
@@ -63,11 +64,13 @@ export function StartGameModalContent({
   const computer = useContext(ComputerContext)
   const navigate = useNavigate()
   const { showLoader, toast } = UtilsContext.useUtilsComponents()
+  const [submitting, setSubmitting] = useState(false)
 
   const onSubmit = async (e: React.SyntheticEvent) => {
     e.preventDefault()
-    if (!challenge || !chess) return
+    if (submitting || !challenge || !chess) return
     try {
+      setSubmitting(true)
       showLoader(true)
 
       const helper = ChessContractHelper.fromModSpecs(
@@ -115,73 +118,60 @@ export function StartGameModalContent({
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Error occurred!')
     } finally {
+      setSubmitting(false)
       showLoader(false)
     }
   }
 
   if (loading || !challenge || !chess) {
     return (
-      <div className="flex flex-col items-center justify-center p-6 border rounded-lg shadow-md bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-700">
-        <p className="text-sm font-medium text-gray-900 dark:text-gray-200">
-          Loading challenge details...
-        </p>
+      <div className="flex flex-col items-center justify-center rounded-lg border border-border bg-card p-6">
+        <p className="text-sm font-medium text-foreground">Loading challenge details...</p>
       </div>
     )
   }
 
   return (
-    <form
-      onSubmit={onSubmit}
-      className="w-full mx-auto bg-white shadow-md rounded-lg dark:bg-gray-700"
-    >
-      <div className="grid gap-6 p-6 border-b border-gray-200 dark:border-gray-600">
+    <form onSubmit={onSubmit} className="w-full">
+      <div className="grid gap-6 border-b border-border p-6">
         <div className="flex items-center justify-between">
-          <span className="text-sm font-medium text-gray-900 dark:text-gray-200">Wager Amount</span>
-          <span className="text-sm font-semibold text-gray-700 dark:text-gray-300">
-            {challenge.wagerAmount.toString()} tokens
-          </span>
+          <span className="text-sm font-medium text-foreground">Wager Amount</span>
+          <span className="text-sm font-semibold">{challenge.wagerAmount.toString()} tokens</span>
         </div>
-        <div className="flex items-center justify-between">
-          <span className="text-sm font-medium text-gray-900 dark:text-gray-200">Token Root</span>
-          <span
-            title={challenge.tokenRoot}
-            className="text-xs text-gray-500 dark:text-gray-400 truncate max-w-[200px]"
-          >
+        <div className="flex items-center justify-between gap-4">
+          <span className="text-sm font-medium text-foreground">Token Root</span>
+          <span title={challenge.tokenRoot} className="max-w-[200px] truncate text-xs text-muted-foreground">
             {challenge.tokenRoot}
           </span>
         </div>
-        <div className="flex items-center justify-between">
-          <span className="text-sm font-medium text-gray-900 dark:text-gray-200">Opponent</span>
+        <div className="flex items-center justify-between gap-4">
+          <span className="text-sm font-medium text-foreground">Opponent</span>
           <span
             title={challenge.publicKeyW}
-            className="text-xs text-gray-500 dark:text-gray-400 truncate max-w-[200px]"
+            className="max-w-[200px] truncate text-xs text-muted-foreground"
           >
             {challenge.publicKeyW}
           </span>
         </div>
-        <p className="text-xs text-gray-500 dark:text-gray-400">
+        <p className="text-xs text-muted-foreground">
           You need a token from the same root with at least {challenge.wagerAmount.toString()}{' '}
           balance. Winner takes both wagers.
         </p>
       </div>
       <div className="p-6">
         {canceled && (
-          <div className="mb-4 text-sm text-gray-700 dark:text-gray-200 bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-800 rounded-lg p-3 text-center">
+          <div className="mb-4 rounded-lg border border-[var(--bc-warning-500)] bg-[var(--bc-status-warning-bg)] p-3 text-center text-sm text-[var(--bc-status-warning-text)]">
             The opponent canceled this challenge before you deposited. This game will not start.
           </div>
         )}
         {accepted && !canceled && (
-          <div className="mb-4 text-sm text-gray-600 dark:text-gray-300 bg-gray-100 dark:bg-gray-600 rounded-lg p-3 text-center">
+          <div className="mb-4 rounded-lg bg-muted p-3 text-center text-sm text-muted-foreground">
             This challenge has already been accepted.
           </div>
         )}
-        <button
-          disabled={accepted || canceled}
-          type="submit"
-          className="text-white bg-blue-700 hover:bg-blue-800 focus:ring-4 focus:outline-none focus:ring-blue-300 font-medium rounded-lg text-sm px-5 py-2.5 text-center dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800 disabled:bg-gray-400 disabled:text-gray-100 disabled:cursor-not-allowed disabled:hover:bg-gray-400"
-        >
+        <Button disabled={accepted || canceled || submitting} type="submit">
           Accept & Deposit
-        </button>
+        </Button>
       </div>
     </form>
   )

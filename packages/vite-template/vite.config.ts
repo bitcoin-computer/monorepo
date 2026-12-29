@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
 import { defineConfig, loadEnv } from 'vite'
+import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { nodePolyfills } from 'vite-plugin-node-polyfills'
 import path from 'path'
@@ -9,6 +10,7 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [
       react(),
+      tailwindcss(),
       nodePolyfills({
         globals: {
           Buffer: true,
@@ -23,10 +25,13 @@ export default defineConfig(({ mode }) => {
       minify: false,
     },
     resolve: {
-      alias: {
-        // Alias for @bitcoin-computer/lib to browser-compatible version
-        '@bitcoin-computer/lib': path.resolve(__dirname, '../lib/dist/bc-lib.browser.min.mjs'),
-      },
+      alias: [
+        {
+          find: '@bitcoin-computer/lib',
+          replacement: path.resolve(__dirname, '../lib/dist/bc-lib.browser.min.mjs'),
+        },
+        { find: /^@\//, replacement: `${path.resolve(__dirname, 'src')}/` },
+      ],
     },
     server: {
       port: parseInt(env.VITE_PORT) || 3000, // Fallback port if env.VITE_PORT is undefined

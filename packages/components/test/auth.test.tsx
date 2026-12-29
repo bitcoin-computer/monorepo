@@ -141,8 +141,7 @@ describe('Login session', () => {
     expect(onSession).toHaveBeenCalledOnce()
     expect(location.href).toBe('http://localhost/playground?example=counter')
     expect(localStorage.getItem('BIP_39_KEY')).toBeTruthy()
-    expect(modal?.classList.contains('hidden')).toBe(true)
-    expect(modal?.classList.contains('flex')).toBe(false)
+    expect(document.getElementById('sign-in-modal')).toBeNull()
     const backdropAfter = [...document.body.children].filter(
       (el) => typeof el.className === 'string' && el.className.includes('inset-0'),
     )

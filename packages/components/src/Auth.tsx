@@ -1,7 +1,6 @@
-import { Dispatch, useEffect, useRef, useState } from 'react'
+import { Dispatch, useRef, useState } from 'react'
 import { Computer } from '@bitcoin-computer/lib'
 import { getBip44Path, getCoinType } from '@bitcoin-computer/nakamotojs'
-import { initFlowbite } from 'flowbite'
 import { HiRefresh } from 'react-icons/hi'
 import { Modal } from './Modal'
 import type { Chain, Network, ModuleStorageType } from './common/types'
@@ -426,10 +425,6 @@ function LoginForm() {
   const [customPath, setCustomPath] = useState<string | undefined>(undefined)
   const path = validPath(getEnv('PATH')) || (customPath ?? getPath({ chain, network }))
   const [formError, setFormError] = useState<string | null>(null)
-
-  useEffect(() => {
-    initFlowbite()
-  }, [])
 
   return (
     <>

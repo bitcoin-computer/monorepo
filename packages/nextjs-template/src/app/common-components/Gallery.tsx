@@ -3,7 +3,6 @@ import { Computer } from "@bitcoin-computer/lib";
 import { useContext, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { initFlowbite } from "flowbite";
 import { jsonMap, strip, toObject } from "./common/utils";
 import { useUtilsComponents } from "./UtilsContext";
 import { ComputerContext } from "./ComputerContext";
@@ -184,10 +183,6 @@ export default function WithPagination<T extends Class>(q: UserQuery<T>) {
     () => Object.fromEntries(searchParams.entries()),
     [searchParams]
   );
-
-  useEffect(() => {
-    initFlowbite();
-  }, []);
 
   useEffect(() => {
     const fetch = async () => {

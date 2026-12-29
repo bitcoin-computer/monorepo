@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { CheckIcon, ClipboardIcon } from './icons'
+import { Check, Clipboard } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 
 export function CopyButton({
   text,
@@ -26,29 +27,33 @@ export function CopyButton({
     }
   }
 
-  const base = icon
-    ? 'inline-flex items-center cursor-pointer p-0.5 text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-white focus:outline-none shrink-0'
-    : 'inline-flex items-center text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline shrink-0'
+  if (icon) {
+    return (
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-xs"
+        onClick={handleCopy}
+        className={`shrink-0 ${className}`}
+        aria-label={copied ? 'Copied' : label}
+        title={copied ? 'Copied' : label}
+      >
+        {copied ? <Check className="text-[var(--bc-success-500)]" /> : <Clipboard />}
+      </Button>
+    )
+  }
 
   return (
-    <button
+    <Button
       type="button"
+      variant="link"
+      size="sm"
       onClick={handleCopy}
-      className={`${base} ${className}`}
+      className={`h-auto shrink-0 px-0 ${className}`}
       aria-label={copied ? 'Copied' : label}
       title={copied ? 'Copied' : label}
     >
-      {icon ? (
-        copied ? (
-          <CheckIcon className="w-4 h-4 text-green-500" />
-        ) : (
-          <ClipboardIcon className="w-4 h-4" />
-        )
-      ) : copied ? (
-        'Copied'
-      ) : (
-        label
-      )}
-    </button>
+      {copied ? 'Copied' : label}
+    </Button>
   )
 }

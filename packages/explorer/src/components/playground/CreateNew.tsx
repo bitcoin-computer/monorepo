@@ -103,7 +103,7 @@ export function CreateNew(props: {
       {origin ? (
         <UserContentFrame origin={origin} title="Playground sandbox" frameRef={frameRef} hidden />
       ) : (
-        <p className="mb-3 text-sm text-gray-600 dark:text-gray-400">
+        <p className="mb-3 text-sm text-muted-foreground">
           Set USER_CONTENT_ORIGIN to run pasted code in the sandbox.
         </p>
       )}

@@ -7,7 +7,7 @@ const publicKey = Auth.getComputer().getPublicKey()
 export function MyAssets() {
   return (
     <>
-      <h2 className="text-4xl font-bold dark:text-white">My Chats</h2>
+      <h2 className="text-4xl font-bold text-foreground">My Chats</h2>
       <Gallery.WithPagination mod={VITE_CHAT_MOD_SPEC} publicKey={publicKey} />
     </>
   )

@@ -1,5 +1,7 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
-import { useEffect } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { Toaster, toast as sonnerToast } from 'sonner';
+import { MAX_VISIBLE_TOASTS } from './toastTypes';
 const variantStyles = {
     success: {
         box: 'border-green-200 bg-green-50 text-green-800 dark:border-green-900 dark:bg-green-950/40 dark:text-green-300',
@@ -45,23 +47,77 @@ export function SnackBar(props) {
             durationMs: 3000,
         }, onDismiss: hideSnackBar }));
 }
-export function Toast({ item, onDismiss }) {
+export function Toast({ item, onDismiss, autoDismiss = true, }) {
     const { id, message, title, variant, durationMs = 3000, action } = item;
     const styles = variantStyles[variant];
     const isAssertive = variant === 'error' || variant === 'warning';
     useEffect(() => {
-        if (durationMs <= 0)
+        if (!autoDismiss || durationMs <= 0)
             return undefined;
         const timer = setTimeout(() => onDismiss(id), durationMs);
         return () => clearTimeout(timer);
-    }, [id, durationMs, onDismiss]);
-    return (_jsx("div", { className: `pointer-events-auto w-full max-w-sm rounded-lg border shadow-sm px-3 py-2.5 ${styles.box}`, role: isAssertive ? 'alert' : 'status', "aria-live": isAssertive ? 'assertive' : 'polite', "data-toast": variant, children: _jsxs("div", { className: "flex items-start gap-2.5", children: [_jsx(VariantIcon, { variant: variant }), _jsxs("div", { className: "min-w-0 flex-1 pt-0.5", children: [title ? _jsx("p", { className: "text-sm font-semibold mb-0.5", children: title }) : null, _jsx("p", { className: "text-sm font-medium break-words", children: message }), action ? (action.href ? (_jsx("a", { href: action.href, className: "mt-1 inline-block text-xs font-medium underline underline-offset-2 opacity-90 hover:opacity-100", children: action.label })) : (_jsx("button", { type: "button", onClick: () => {
+    }, [autoDismiss, id, durationMs, onDismiss]);
+    return (_jsx("div", { className: `pointer-events-auto w-full max-w-sm rounded-lg border px-3 py-2.5 shadow-sm ${styles.box}`, role: isAssertive ? 'alert' : 'status', "aria-live": isAssertive ? 'assertive' : 'polite', "data-toast": variant, "data-slot": "toast", children: _jsxs("div", { className: "flex items-start gap-2.5", children: [_jsx(VariantIcon, { variant: variant }), _jsxs("div", { className: "min-w-0 flex-1 pt-0.5", children: [title ? _jsx("p", { className: "mb-0.5 text-sm font-semibold", children: title }) : null, _jsx("p", { className: "text-sm font-medium break-words", children: message }), action ? (action.href ? (_jsx("a", { href: action.href, className: "mt-1 inline-block text-xs font-medium underline underline-offset-2 opacity-90 hover:opacity-100", children: action.label })) : (_jsx("button", { type: "button", onClick: () => {
                                 action.onClick?.();
                                 onDismiss(id);
-                            }, className: "mt-1 text-xs font-medium underline underline-offset-2 opacity-90 hover:opacity-100", children: action.label }))) : null] }), _jsx("button", { type: "button", onClick: () => onDismiss(id), className: `shrink-0 p-1.5 -m-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-current/30 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:p-1 flex items-center justify-center ${styles.close}`, "aria-label": "Dismiss notification", children: _jsx("svg", { className: "h-4 w-4", viewBox: "0 0 20 20", fill: "currentColor", "aria-hidden": true, children: _jsx("path", { d: "M14.348 14.849a1.2 1.2 0 0 1-1.697 0L10 11.819l-2.651 3.029a1.2 1.2 0 1 1-1.697-1.697l2.758-3.15-2.759-3.152a1.2 1.2 0 1 1 1.697-1.697L10 8.183l2.651-3.031a1.2 1.2 0 1 1 1.697 1.697l-2.758 3.152 2.758 3.15a1.2 1.2 0 0 1 0 1.698z" }) }) })] }) }));
+                            }, className: "mt-1 text-xs font-medium underline underline-offset-2 opacity-90 hover:opacity-100", children: action.label }))) : null] }), _jsx("button", { type: "button", onClick: () => onDismiss(id), className: `-m-1 flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-md p-1.5 hover:bg-black/5 focus:ring-2 focus:ring-current/30 focus:outline-none sm:min-h-0 sm:min-w-0 sm:p-1 dark:hover:bg-white/10 ${styles.close}`, "aria-label": "Dismiss notification", children: _jsx("svg", { className: "h-4 w-4", viewBox: "0 0 20 20", fill: "currentColor", "aria-hidden": true, children: _jsx("path", { d: "M14.348 14.849a1.2 1.2 0 0 1-1.697 0L10 11.819l-2.651 3.029a1.2 1.2 0 1 1-1.697-1.697l2.758-3.15-2.759-3.152a1.2 1.2 0 1 1 1.697-1.697L10 8.183l2.651-3.031a1.2 1.2 0 1 1 1.697 1.697l-2.758 3.152 2.758 3.15a1.2 1.2 0 0 1 0 1.698z" }) }) })] }) }));
+}
+const DESKTOP_TOAST = '(min-width: 640px)';
+function subscribeToastPosition(onChange) {
+    const media = window.matchMedia(DESKTOP_TOAST);
+    media.addEventListener('change', onChange);
+    return () => media.removeEventListener('change', onChange);
+}
+function useToastPosition() {
+    const desktop = useSyncExternalStore(subscribeToastPosition, () => window.matchMedia(DESKTOP_TOAST).matches, () => true);
+    return desktop ? 'bottom-right' : 'top-center';
+}
+function toastSignature(item) {
+    return `${item.variant}|${item.durationMs}|${item.title ?? ''}|${item.message}|${item.action?.label ?? ''}|${item.action?.href ?? ''}`;
 }
 export function ToastHost({ items, onDismiss, }) {
-    if (items.length === 0)
-        return null;
-    return (_jsx("div", { className: "pointer-events-none fixed z-[60] flex flex-col gap-2 p-3\n        top-[max(0.75rem,env(safe-area-inset-top))] inset-x-0 items-center\n        sm:top-auto sm:inset-x-auto sm:bottom-[max(0.75rem,env(safe-area-inset-bottom))] sm:right-[max(0.75rem,env(safe-area-inset-right))] sm:items-end sm:max-w-sm sm:w-full", "aria-label": "Notifications", children: items.map((item) => (_jsx(Toast, { item: item, onDismiss: onDismiss }, item.id))) }));
+    const onDismissRef = useRef(onDismiss);
+    onDismissRef.current = onDismiss;
+    const shown = useRef(new Map());
+    const position = useToastPosition();
+    useEffect(() => {
+        const live = new Set(items.map((item) => item.id));
+        for (const id of shown.current.keys()) {
+            if (live.has(id))
+                continue;
+            shown.current.delete(id);
+            sonnerToast.dismiss(id);
+        }
+        for (const item of items) {
+            const signature = toastSignature(item);
+            if (shown.current.get(item.id) === signature)
+                continue;
+            shown.current.set(item.id, signature);
+            const dismiss = (id) => {
+                if (!shown.current.has(id))
+                    return;
+                shown.current.delete(id);
+                sonnerToast.dismiss(id);
+                onDismissRef.current(id);
+            };
+            sonnerToast.custom(() => _jsx(Toast, { item: item, autoDismiss: false, onDismiss: dismiss }), {
+                id: item.id,
+                duration: item.durationMs > 0 ? item.durationMs : Infinity,
+                unstyled: true,
+                onDismiss: () => dismiss(item.id),
+                onAutoClose: () => dismiss(item.id),
+            });
+        }
+    }, [items]);
+    return (_jsx(Toaster, { position: position, theme: "system", visibleToasts: MAX_VISIBLE_TOASTS, gap: 8, offset: {
+            top: 'max(0.75rem, env(safe-area-inset-top))',
+            right: 'max(0.75rem, env(safe-area-inset-right))',
+            bottom: 'max(0.75rem, env(safe-area-inset-bottom))',
+            left: 'max(0.75rem, env(safe-area-inset-left))',
+        }, mobileOffset: {
+            top: 'max(0.75rem, env(safe-area-inset-top))',
+            right: '0.75rem',
+            bottom: 'max(0.75rem, env(safe-area-inset-bottom))',
+            left: '0.75rem',
+        } }));
 }

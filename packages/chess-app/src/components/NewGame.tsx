@@ -10,6 +10,9 @@ import {
   VITE_CHESS_USER_MOD_SPEC,
   VITE_TBC20_MOD_SPEC,
 } from '../constants/modSpecs'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { notifyGamesUpdated } from './utils/gamesRefresh'
 
 export const newGameModal = 'new-game-modal'
@@ -32,11 +35,14 @@ function NewGameModalContent({
   const computer = useContext(ComputerContext)
   const { showLoader, toast } = UtilsContext.useUtilsComponents()
   const [formError, setFormError] = useState<string | null>(null)
+  const [submitting, setSubmitting] = useState(false)
 
   const onSubmit = async (e: React.SyntheticEvent) => {
     e.preventDefault()
+    if (submitting) return
     setFormError(null)
     try {
+      setSubmitting(true)
       showLoader(true)
 
       const wager = BigInt(wagerAmount)
@@ -91,24 +97,17 @@ function NewGameModalContent({
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Error occurred!')
     } finally {
+      setSubmitting(false)
       showLoader(false)
     }
   }
 
   return (
-    <form
-      onSubmit={onSubmit}
-      className="w-full mx-auto bg-white shadow-md rounded-lg dark:bg-gray-700"
-    >
-      <div className="grid gap-6 p-6 border-b border-gray-200 dark:border-gray-600">
-        <div>
-          <label
-            htmlFor="wagerAmount"
-            className="block mb-2 text-sm font-medium text-gray-900 dark:text-gray-200"
-          >
-            Wager Amount (tokens)
-          </label>
-          <input
+    <form onSubmit={onSubmit} className="w-full">
+      <div className="grid gap-6 border-b border-border p-6">
+        <div className="grid gap-2">
+          <Label htmlFor="wagerAmount">Wager Amount (tokens)</Label>
+          <Input
             type="number"
             id="wagerAmount"
             min="1"
@@ -118,20 +117,14 @@ function NewGameModalContent({
               setWagerAmount(e.target.value)
               if (formError) setFormError(null)
             }}
-            className="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-md focus:ring-blue-500 focus:border-blue-500 block w-full p-3 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500"
           />
-          <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+          <p className="text-xs text-muted-foreground">
             Each player wagers this many tokens. Winner takes the full pot.
           </p>
         </div>
-        <div>
-          <label
-            htmlFor="publicKeyB"
-            className="block mb-2 text-sm font-medium text-gray-900 dark:text-gray-200"
-          >
-            Opponent Public Key
-          </label>
-          <input
+        <div className="grid gap-2">
+          <Label htmlFor="publicKeyB">Opponent Public Key</Label>
+          <Input
             type="text"
             id="publicKeyB"
             value={publicKeyB}
@@ -140,18 +133,14 @@ function NewGameModalContent({
               if (formError) setFormError(null)
             }}
             placeholder="Paste opponent's public key"
-            className="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-md focus:ring-blue-500 focus:border-blue-500 block w-full p-3 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500"
           />
           <FieldError>{formError}</FieldError>
         </div>
       </div>
       <div className="p-6">
-        <button
-          type="submit"
-          className="text-white bg-blue-700 hover:bg-blue-800 focus:ring-4 focus:outline-none focus:ring-blue-300 font-medium rounded-lg text-sm px-5 py-2.5 text-center dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800"
-        >
+        <Button type="submit" disabled={submitting}>
           Create Game
-        </button>
+        </Button>
       </div>
     </form>
   )

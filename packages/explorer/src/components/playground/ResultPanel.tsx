@@ -55,9 +55,9 @@ export function ResultPanel({
             </>
           )}
         </p>
-        <p className="flex items-start gap-1.5 font-mono text-xs text-gray-700 dark:text-gray-300">
+        <p className="flex items-start gap-1.5 font-mono text-xs text-foreground">
           <span className="min-w-0 break-all">
-            <span className="text-gray-500 dark:text-gray-400">rev </span>
+            <span className="text-muted-foreground">rev </span>
             {data._rev}
           </span>
           <CopyButton text={data._rev} label="Copy revision" icon />
@@ -106,7 +106,7 @@ export function ResultPanel({
         <button
           type="button"
           onClick={onDismiss}
-          className="text-xs text-gray-500 hover:text-gray-800 dark:hover:text-gray-200"
+          className="text-xs text-muted-foreground hover:text-foreground"
         >
           Dismiss
         </button>

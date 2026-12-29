@@ -23,11 +23,18 @@ export default defineConfig(({ mode }) => {
   const react = path.resolve(__dirname, '../../node_modules/react')
   const reactDom = path.resolve(__dirname, '../../node_modules/react-dom')
 
+  const baseResolve = base.resolve ?? {}
+  const baseAlias = baseResolve.alias
+  const aliasList = (Array.isArray(baseAlias) ? baseAlias : []).filter((item) => {
+    return !(item && typeof item === 'object' && 'find' in item && item.find === '@bitcoin-computer/lib')
+  })
+
   return {
     ...base,
     resolve: {
-      ...base.resolve,
+      ...baseResolve,
       alias: [
+        ...aliasList,
         { find: '@bitcoin-computer/lib', replacement: getAliasPath() },
         { find: /^react$/, replacement: react },
         { find: /^react\/jsx-runtime$/, replacement: path.join(react, 'jsx-runtime') },

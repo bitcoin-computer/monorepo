@@ -57,16 +57,16 @@ function ModuleMeta({ record, fromIndex }: { record: ModuleRecord; fromIndex: bo
   return (
     <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 text-sm mb-2">
       <div>
-        <dt className="text-gray-500 dark:text-gray-400">Storage</dt>
+        <dt className="text-muted-foreground">Storage</dt>
         <dd className="mt-0.5">
-          <span className="inline-flex items-center rounded px-2 py-0.5 text-xs font-medium bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200">
+          <span className="inline-flex items-center rounded bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground">
             {record.storageType}
           </span>
         </dd>
       </div>
       <div>
-        <dt className="text-gray-500 dark:text-gray-400">Status</dt>
-        <dd className="mt-0.5 dark:text-gray-200">
+        <dt className="text-muted-foreground">Status</dt>
+        <dd className="mt-0.5 text-foreground">
           {!fromIndex ? (
             'Loaded from chain (not in module index)'
           ) : confirmed ? (
@@ -80,12 +80,12 @@ function ModuleMeta({ record, fromIndex }: { record: ModuleRecord; fromIndex: bo
         </dd>
       </div>
       <div>
-        <dt className="text-gray-500 dark:text-gray-400">Block hash</dt>
-        <dd className="mt-0.5 font-mono text-xs break-all dark:text-gray-200">
+        <dt className="text-muted-foreground">Block hash</dt>
+        <dd className="mt-0.5 font-mono text-xs break-all text-foreground">
           {record.blockHash ? (
             <Link
               to={`/block/${record.blockHash}`}
-              className="font-medium text-blue-600 dark:text-blue-500 hover:underline"
+              className="font-medium text-[var(--bc-text-link)] hover:underline"
             >
               {record.blockHash}
             </Link>
@@ -95,18 +95,18 @@ function ModuleMeta({ record, fromIndex }: { record: ModuleRecord; fromIndex: bo
         </dd>
       </div>
       <div>
-        <dt className="text-gray-500 dark:text-gray-400">Indexed at</dt>
-        <dd className="mt-0.5 dark:text-gray-200">
+        <dt className="text-muted-foreground">Indexed at</dt>
+        <dd className="mt-0.5 text-foreground">
           {fromIndex && record.timestamp != null ? formatTime(record.timestamp) : '—'}
         </dd>
       </div>
       <div className="sm:col-span-2">
-        <dt className="text-gray-500 dark:text-gray-400">Transaction</dt>
+        <dt className="text-muted-foreground">Transaction</dt>
         <dd className="mt-0.5 font-mono text-xs break-all">
           {txId ? (
             <Link
               to={`/transactions/${txId}`}
-              className="font-medium text-blue-600 dark:text-blue-500 hover:underline"
+              className="font-medium text-[var(--bc-text-link)] hover:underline"
             >
               {txId}
             </Link>
@@ -123,7 +123,7 @@ function ModuleExports({ exports }: { exports: Record<string, unknown> }) {
   const names = Object.getOwnPropertyNames(exports)
   if (names.length === 0) {
     return (
-      <p className="text-sm text-gray-500 dark:text-gray-400">This module has no named exports.</p>
+      <p className="text-sm text-muted-foreground">This module has no named exports.</p>
     )
   }
 
@@ -144,7 +144,7 @@ function ModuleExports({ exports }: { exports: Record<string, unknown> }) {
         }
         return (
           <div key={key} className="mt-4">
-            <h3 className="mb-2 text-xl font-bold dark:text-white">{capitalizeFirstLetter(key)}</h3>
+            <h3 className="mb-2 text-xl font-bold text-foreground">{capitalizeFirstLetter(key)}</h3>
             <Card content={content} />
           </div>
         )
@@ -169,17 +169,17 @@ function EvaluatedExports({ modSpec }: { modSpec: string }) {
 
   return (
     <section>
-      <h2 className="mb-1 text-base sm:text-lg font-semibold dark:text-white">
+      <h2 className="mb-1 text-base sm:text-lg font-semibold text-foreground">
         Exports (evaluated)
       </h2>
-      <p className="mb-3 text-xs text-gray-500 dark:text-gray-400">
+      <p className="mb-3 text-xs text-muted-foreground">
         Source above is the indexed module without running it. Evaluation is opt-in (SES).
       </p>
       {!evaluate ? (
         <button
           type="button"
           onClick={() => setEvaluate(true)}
-          className="text-sm font-medium px-3 py-1.5 rounded-md border border-gray-200 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
+          className="rounded-md border border-input bg-background px-3 py-1.5 text-sm font-medium text-foreground hover:bg-muted"
         >
           Load exports
         </button>
@@ -191,7 +191,7 @@ function EvaluatedExports({ modSpec }: { modSpec: string }) {
       ) : null}
       {evaluate && exports ? <ModuleExports exports={exports} /> : null}
       {evaluate && loading ? (
-        <p className="text-sm text-gray-500 dark:text-gray-400">Loading exports…</p>
+        <p className="text-sm text-muted-foreground">Loading exports…</p>
       ) : null}
     </section>
   )
@@ -238,15 +238,15 @@ export function Module() {
         actions={
           <Link
             to="/modules"
-            className="text-xs sm:text-sm font-medium text-blue-600 dark:text-blue-400 hover:underline"
+            className="text-xs sm:text-sm font-medium text-[var(--bc-text-link)] hover:underline"
           >
             ← All modules
           </Link>
         }
       />
 
-      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2">
-        <p className="text-xs sm:text-sm font-mono text-gray-700 dark:text-gray-300 break-all flex-1 min-w-0">
+      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-card px-3 py-2">
+        <p className="text-xs sm:text-sm font-mono text-foreground break-all flex-1 min-w-0">
           {modSpec}
         </p>
         <CopyButton text={modSpec} label="Copy" className="text-sm px-1" />
@@ -254,8 +254,8 @@ export function Module() {
 
       {loading ? (
         <div className="space-y-3">
-          <div className="h-24 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/40 animate-pulse" />
-          <div className="h-40 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/40 animate-pulse" />
+          <div className="h-24 rounded-lg border border-border bg-muted/40 animate-pulse" />
+          <div className="h-40 rounded-lg border border-border bg-muted/40 animate-pulse" />
         </div>
       ) : null}
 
@@ -285,7 +285,7 @@ export function Module() {
             </InlineAlert>
           ) : null}
           <section>
-            <h2 className="mb-2 text-base sm:text-lg font-semibold dark:text-white">
+            <h2 className="mb-2 text-base sm:text-lg font-semibold text-foreground">
               On-chain meta
             </h2>
             <ModuleMeta record={record} fromIndex={fromIndex} />

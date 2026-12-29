@@ -70,7 +70,7 @@ describe('Navbar', () => {
 })
 
 describe('Drawer logout', () => {
-  it('Should remove every stored login setting', () => {
+  it('Should remove every stored login setting', async () => {
     for (const key of ['BIP_39_KEY', 'CHAIN', 'NETWORK', 'PATH', 'URL'])
       localStorage.setItem(key, 'x')
     const computer = {
@@ -82,7 +82,8 @@ describe('Drawer logout', () => {
       getPath: () => "m/44'/1'/0'",
     }
     render(<CustomDrawer id="drawer" computer={computer as unknown as Computer} />)
-    for (const button of screen.getAllByRole('button', { name: 'Log out', hidden: true }))
+    fireEvent.click(screen.getByRole('button', { name: 'Wallet' }))
+    for (const button of await screen.findAllByRole('button', { name: 'Log out' }))
       fireEvent.click(button)
     expect(Object.keys(localStorage)).toEqual([])
   })

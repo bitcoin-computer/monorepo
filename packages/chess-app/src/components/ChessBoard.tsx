@@ -29,6 +29,8 @@ import { Piece } from 'react-chessboard/dist/chessboard/types'
 import { CreateUserModal, creaetUserModal } from './CreateUser'
 import { ChallengeListWrapper } from './ChallengesListWrapper'
 import { Computer, SmartContract } from '@bitcoin-computer/lib'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
 import { ActiveTurnsList, GameListsProvider, MyGamesList } from './GamesListWrapper'
 
 const winnerModal = 'winner-modal'
@@ -77,14 +79,14 @@ function isFullyFunded(chessContract: SmartContract<typeof ChessContract>): bool
 
 function CanceledChallengePanel() {
   return (
-    <div className="w-full bg-white dark:bg-gray-800 rounded-lg border border-amber-200 dark:border-amber-800 p-8 text-center">
-      <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100 mb-3">
-        Challenge canceled
-      </h2>
-      <p className="text-sm text-gray-600 dark:text-gray-400">
-        This game was canceled before it started. The creator&apos;s wager has been refunded.
-      </p>
-    </div>
+    <Card className="w-full border border-[var(--bc-warning-500)]">
+      <CardContent className="p-8 text-center">
+        <h2 className="mb-3 text-xl font-bold">Challenge canceled</h2>
+        <p className="text-sm text-muted-foreground">
+          This game was canceled before it started. The creator&apos;s wager has been refunded.
+        </p>
+      </CardContent>
+    </Card>
   )
 }
 
@@ -106,61 +108,62 @@ function WaitingForOpponent({
   const isInvitedBlack = helper.computer.getPublicKey() === chessContract.publicKeyB
 
   return (
-    <div className="w-full bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-8 text-center">
-      <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100 mb-3">
-        Game not started yet
-      </h2>
-      {isInvitedBlack ? (
-        <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
-          Accept the challenge from the <strong>Challenges</strong> list and deposit your wager to
-          start the game.
-        </p>
-      ) : (
-        <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
-          Waiting for your opponent to accept the challenge and deposit their wager.
-        </p>
-      )}
-      <dl className="text-left text-sm space-y-2 text-gray-700 dark:text-gray-300 max-w-md mx-auto">
-        <div className="flex justify-between gap-4">
-          <dt className="text-gray-500 dark:text-gray-400">Wager</dt>
-          <dd className="font-semibold">{chessContract.wagerAmount.toString()} tokens each</dd>
-        </div>
-        {chessContract.nameW && (
-          <div className="flex justify-between gap-4">
-            <dt className="text-gray-500 dark:text-gray-400">White</dt>
-            <dd className="font-semibold">{chessContract.nameW}</dd>
-          </div>
+    <Card className="w-full">
+      <CardContent className="p-8 text-center">
+        <h2 className="mb-3 text-xl font-bold">Game not started yet</h2>
+        {isInvitedBlack ? (
+          <p className="mb-4 text-sm text-muted-foreground">
+            Accept the challenge from the <strong>Challenges</strong> list and deposit your wager to
+            start the game.
+          </p>
+        ) : (
+          <p className="mb-4 text-sm text-muted-foreground">
+            Waiting for your opponent to accept the challenge and deposit their wager.
+          </p>
         )}
-        {chessContract.publicKeyB && (
+        <dl className="mx-auto max-w-md space-y-2 text-left text-sm">
           <div className="flex justify-between gap-4">
-            <dt className="text-gray-500 dark:text-gray-400">Black</dt>
-            <dd
-              className="font-mono text-xs truncate max-w-[200px]"
-              title={chessContract.publicKeyB}
-            >
-              {chessContract.publicKeyB}
-            </dd>
+            <dt className="text-muted-foreground">Wager</dt>
+            <dd className="font-semibold">{chessContract.wagerAmount.toString()} tokens each</dd>
           </div>
+          {chessContract.nameW && (
+            <div className="flex justify-between gap-4">
+              <dt className="text-muted-foreground">White</dt>
+              <dd className="font-semibold">{chessContract.nameW}</dd>
+            </div>
+          )}
+          {chessContract.publicKeyB && (
+            <div className="flex justify-between gap-4">
+              <dt className="text-muted-foreground">Black</dt>
+              <dd
+                className="max-w-[200px] truncate font-mono text-xs"
+                title={chessContract.publicKeyB}
+              >
+                {chessContract.publicKeyB}
+              </dd>
+            </div>
+          )}
+        </dl>
+        {canCancel && (
+          <Button
+            type="button"
+            variant="destructive"
+            className="mt-6"
+            onClick={() => onCancel()}
+            disabled={isCancelling}
+          >
+            {isCancelling
+              ? 'Cancelling…'
+              : hasPendingRefund
+                ? 'Claim Refunded Wager'
+                : 'Cancel Challenge & Refund Wager'}
+          </Button>
         )}
-      </dl>
-      {canCancel && (
-        <button
-          type="button"
-          onClick={() => onCancel()}
-          disabled={isCancelling}
-          className="mt-6 text-white bg-red-600 hover:bg-red-700 focus:ring-4 focus:outline-none focus:ring-red-300 font-medium rounded-lg text-sm px-5 py-2.5 disabled:bg-gray-400 disabled:cursor-not-allowed"
-        >
-          {isCancelling
-            ? 'Cancelling…'
-            : hasPendingRefund
-              ? 'Claim Refunded Wager'
-              : 'Cancel Challenge & Refund Wager'}
-        </button>
-      )}
-      <p className="text-xs text-gray-500 dark:text-gray-400 mt-6">
-        The board will appear automatically once both players have deposited.
-      </p>
-    </div>
+        <p className="mt-6 text-xs text-muted-foreground">
+          The board will appear automatically once both players have deposited.
+        </p>
+      </CardContent>
+    </Card>
   )
 }
 
@@ -172,7 +175,7 @@ function ListLayout(props: { listOfMoves: string[] }) {
     const item2 = listOfMoves[i + 1]
     if (item1 && item2) {
       rows.push(
-        <div key={i} className="flex space-x-4 text-gray-900 dark:text-gray-200 font-semibold">
+        <div key={i} className="flex space-x-4 font-semibold text-foreground">
           <div className="w-4">{i / 2 + 1}.</div>
           <div className="w-1/2">{item1}</div>
           <div className="w-1/2">{item2}</div>
@@ -180,7 +183,7 @@ function ListLayout(props: { listOfMoves: string[] }) {
       )
     } else if (item1) {
       rows.push(
-        <div key={i} className="flex space-x-4 text-gray-900 dark:text-gray-200 font-semibold">
+        <div key={i} className="flex space-x-4 font-semibold text-foreground">
           <div className="w-4">{i / 2 + 1}.</div>
           <div className="w-full">{item1}</div>
         </div>,
@@ -202,57 +205,40 @@ function WinnerModal(data: {
       <div className="p-4">
         {data.isDraw ? (
           <div className="text-center">
-            <h2 className="text-2xl font-bold text-blue-500 dark:text-blue-400 mb-2">Draw!</h2>
-            <p className="text-sm text-gray-600 dark:text-gray-400">
+            <h2 className="mb-2 text-2xl font-bold text-primary">Draw!</h2>
+            <p className="text-sm text-muted-foreground">
               Each player can withdraw their {data.wagerAmount} tokens back.
             </p>
           </div>
         ) : isWinner ? (
           <div className="text-center">
-            <h2 className="text-3xl font-bold text-yellow-500 dark:text-yellow-400 mb-4">
-              🎉 Congratulations! 🎉
+            <h2 className="mb-4 text-3xl font-bold text-[var(--bc-warning-500)]">
+              Congratulations!
             </h2>
-            <p className="text-lg font-medium text-gray-900 dark:text-gray-100 mb-2">
-              You won the game!
-            </p>
-            <p className="text-2xl font-semibold text-green-600 dark:text-green-400">
+            <p className="mb-2 text-lg font-medium text-foreground">You won the game!</p>
+            <p className="text-2xl font-semibold text-[var(--bc-success-500)]">
               Prize: {data.wagerAmount} tokens
             </p>
-            <p className="text-sm text-gray-500 dark:text-gray-400 mt-2">
+            <p className="mt-2 text-sm text-muted-foreground">
               Click &quot;Withdraw Tokens&quot; on the board to collect your prize. Withdrawal waits
               until the final game transaction is confirmed on-chain.
             </p>
           </div>
         ) : (
           <div className="text-center">
-            <h2 className="text-2xl font-semibold text-gray-700 dark:text-gray-300 mb-2">
-              Sorry, you lost.
-            </h2>
-            <p className="text-sm text-gray-600 dark:text-gray-400">Better luck next time!</p>
+            <h2 className="mb-2 text-2xl font-semibold text-foreground">Sorry, you lost.</h2>
+            <p className="text-sm text-muted-foreground">Better luck next time!</p>
           </div>
         )}
       </div>
-      <div className="flex items-center p-6 border-t border-gray-200 rounded-b dark:border-gray-600">
-        <button
-          onClick={() => Modal.hideModal(winnerModal)}
-          className="text-white bg-blue-700 hover:bg-blue-800 focus:ring-4 focus:outline-none focus:ring-blue-300 font-medium rounded-lg text-sm px-5 py-2.5 text-center dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800"
-        >
+      <div className="flex items-center border-t border-border p-6">
+        <Button type="button" onClick={() => Modal.hideModal(winnerModal)}>
           Close
-        </button>
+        </Button>
       </div>
     </>
   )
 }
-
-const buttonStyles = `
-  mt-1 text-white bg-blue-700 hover:bg-blue-800 
-  focus:ring-4 focus:outline-none focus:ring-blue-300 
-  font-medium rounded-lg text-sm w-full sm:w-auto 
-  px-5 py-2.5 text-center dark:bg-blue-600 
-  dark:hover:bg-blue-700 dark:focus:ring-blue-800 
-  disabled:bg-gray-400 disabled:text-gray-100 
-  disabled:cursor-not-allowed disabled:hover:bg-gray-400
-`
 
 function ActionButtons({
   chessContract,
@@ -286,9 +272,9 @@ function ActionButtons({
     <div className="flex flex-col gap-2">
       {/* Resign: only for current player during an active game */}
       {!gameOver && isMyTurn && (
-        <button onClick={onResign} className={buttonStyles + ' bg-red-600 hover:bg-red-700'}>
+        <Button type="button" variant="destructive" className="w-full" onClick={onResign}>
           Resign
-        </button>
+        </Button>
       )}
 
       {/* Withdraw Tokens: shown when the chess contract declares a payout for my
@@ -296,13 +282,13 @@ function ActionButtons({
           tip to confirm before TBC777 withdraw (InnerComputer history must be
           confirmed). */}
       {isPayoutEligible && !hasWithdrawn && (
-        <button onClick={onWithdraw} className={buttonStyles}>
+        <Button type="button" className="w-full" onClick={onWithdraw}>
           Withdraw Tokens
-        </button>
+        </Button>
       )}
 
       {isPayoutEligible && hasWithdrawn && (
-        <p className="text-sm font-medium text-green-600 dark:text-green-400 mt-1">
+        <p className="mt-1 text-sm font-medium text-[var(--bc-success-500)]">
           Tokens withdrawn to your wallet.
         </p>
       )}
@@ -599,17 +585,13 @@ export function ChessBoard() {
     chessContract._owners[0] === computer.getPublicKey()
 
   const playNewGame = () => {
-    if (!Auth.isLoggedIn()) {
-      Modal.showModal(signInModal)
-    } else if (!user) {
-      Modal.showModal(creaetUserModal)
-    } else {
-      Modal.showModal(newGameModal)
-    }
+    const id = !Auth.isLoggedIn() ? signInModal : !user ? creaetUserModal : newGameModal
+    // Open on the next turn so this click is not treated as an outside press.
+    window.setTimeout(() => Modal.showModal(id), 0)
   }
 
   const createAccount = () => {
-    Modal.showModal(creaetUserModal)
+    window.setTimeout(() => Modal.showModal(creaetUserModal), 0)
   }
 
   const withdrawTokens = async () => {
@@ -678,16 +660,12 @@ export function ChessBoard() {
 
   return (
     <div className="w-full">
-      <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6 md:gap-8 lg:gap-12 dark:bg-gray-900">
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-3 md:gap-8 lg:grid-cols-4 lg:gap-12">
         {/* Left Column */}
-        <div className="space-y-4 text-gray-900 dark:text-gray-200 order-3 md:order-3 lg:order-1 md:col-span-1">
-          <button
-            onClick={playNewGame}
-            type="button"
-            className="w-full py-2.5 px-5 text-sm font-medium text-gray-900 focus:outline-none bg-white rounded-lg border border-gray-200 hover:bg-gray-100 hover:text-blue-700 focus:z-10 focus:ring-4 focus:ring-gray-100 dark:focus:ring-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:border-gray-600 dark:hover:text-white dark:hover:bg-gray-700"
-          >
+        <div className="order-3 space-y-4 text-foreground md:order-3 md:col-span-1 lg:order-1">
+          <Button type="button" variant="outline" className="w-full" onClick={playNewGame}>
             New Game
-          </button>
+          </Button>
           <GameListsProvider setUser={setUser}>
             <div>
               <ActiveTurnsList setGameId={setGameId} />
@@ -702,7 +680,7 @@ export function ChessBoard() {
         </div>
 
         {/* Chessboard Column */}
-        <div className="flex flex-col items-center space-y-2 px-4 order-1 md:order-1 lg:order-2 md:col-span-2 lg:col-span-2">
+        <div className="order-1 flex flex-col items-center space-y-2 px-4 md:order-1 md:col-span-2 lg:order-2 lg:col-span-2">
           {creatorRefunded ? (
             <CanceledChallengePanel />
           ) : chessContract && !helper.isGameStarted(chessContract) ? (
@@ -714,92 +692,70 @@ export function ChessBoard() {
             />
           ) : game ? (
             <>
-              <div className="bg-white dark:bg-gray-900 w-full">
-                <dl className="text-gray-900 dark:text-gray-200">
-                  <div className="flex justify-between">
-                    <dt className="text-lg font-bold text-gray-500 dark:text-gray-400">
-                      {orientation === 'white' ? chessContract!.nameB : chessContract!.nameW}
-                    </dt>
-                  </div>
-                </dl>
+              <div className="w-full">
+                <p className="text-lg font-bold text-muted-foreground">
+                  {orientation === 'white' ? chessContract!.nameB : chessContract!.nameW}
+                </p>
               </div>
 
-              <div className="bg-white dark:bg-gray-800 w-full">
+              <Card className="w-full overflow-visible py-0">
                 <Chessboard
                   position={game.fen()}
                   onPieceDrop={onDropSync}
                   boardOrientation={orientation}
                   arePiecesDraggable={canMove}
                 />
-              </div>
+              </Card>
 
-              <div className="bg-white dark:bg-gray-900 w-full">
-                <dl className="text-gray-900 dark:text-gray-200">
-                  <div className="flex justify-between">
-                    <dt className="text-lg font-bold text-gray-500 dark:text-gray-400">
-                      {orientation === 'white' ? chessContract!.nameW : chessContract!.nameB}
-                    </dt>
-                  </div>
-                </dl>
+              <div className="w-full">
+                <p className="text-lg font-bold text-muted-foreground">
+                  {orientation === 'white' ? chessContract!.nameW : chessContract!.nameB}
+                </p>
               </div>
             </>
           ) : (
-            <div className="bg-white dark:bg-gray-800 w-full">
+            <Card className="w-full overflow-visible py-0">
               <Chessboard />
-            </div>
+            </Card>
           )}
         </div>
 
         {/* Right Column: game info + actions */}
-        <div className="pt-4 order-2 md:order-2 lg:order-3 md:col-span-1">
-          <div className="bg-white dark:bg-gray-800 p-4 rounded-lg shadow-sm mb-4">
-            {user ? (
-              <div className="flex justify-center">
-                <h3 className="text-xl font-bold text-gray-500 dark:text-gray-400">{user.name}</h3>
-              </div>
-            ) : (
-              <div className="flex justify-center mt-4">
-                <button
-                  onClick={createAccount}
-                  type="button"
-                  className="w-full py-2.5 px-5 text-sm font-medium text-gray-900 focus:outline-none bg-white rounded-lg border border-gray-200 hover:bg-gray-100 hover:text-blue-700 focus:z-10 focus:ring-4 focus:ring-gray-100 dark:focus:ring-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:border-gray-600 dark:hover:text-white dark:hover:bg-gray-700"
-                >
+        <div className="order-2 pt-4 md:order-2 md:col-span-1 lg:order-3">
+          <Card className="mb-4">
+            <CardContent>
+              {user ? (
+                <h3 className="text-center text-xl font-bold text-muted-foreground">{user.name}</h3>
+              ) : (
+                <Button type="button" variant="outline" className="w-full" onClick={createAccount}>
                   Create Account
-                </button>
-              </div>
-            )}
-          </div>
+                </Button>
+              )}
+            </CardContent>
+          </Card>
 
           {chessContract && (
             <>
               {game && helper.isGameStarted(chessContract) && (
-                <div className="col-span-1 space-y-4 text-gray-900 dark:text-gray-200 mb-4">
-                  <div className="bg-white dark:bg-gray-800 p-4 rounded-lg shadow-sm">
-                    <dl className="divide-y divide-gray-200 dark:divide-gray-700">
+                <Card className="mb-4">
+                  <CardContent>
+                    <dl className="divide-y divide-border">
                       <div className="flex flex-col pb-3">
-                        <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">
-                          Current Player
-                        </dt>
+                        <dt className="text-sm font-medium text-muted-foreground">Current Player</dt>
                         <dd className="text-lg font-semibold">{currentPlayer(game.fen())}</dd>
                       </div>
-                      <div className="flex flex-col pt-3 pb-3">
-                        <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">
-                          State
-                        </dt>
+                      <div className="flex flex-col py-3">
+                        <dt className="text-sm font-medium text-muted-foreground">State</dt>
                         <dd className="text-lg font-semibold">{getGameState(chessContract)}</dd>
                       </div>
-                      <div className="flex flex-col pt-3 pb-3">
-                        <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">
-                          Wager
-                        </dt>
+                      <div className="flex flex-col py-3">
+                        <dt className="text-sm font-medium text-muted-foreground">Wager</dt>
                         <dd className="text-lg font-semibold">
                           {chessContract.wagerAmount?.toString() ?? '—'} tokens each
                         </dd>
                       </div>
-                      <div className="flex flex-col pt-3 pb-3">
-                        <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">
-                          Balance (LTC)
-                        </dt>
+                      <div className="flex flex-col py-3">
+                        <dt className="text-sm font-medium text-muted-foreground">Balance (LTC)</dt>
                         <dd className="text-lg font-semibold">
                           {bigIntToStr(balance)} {computer.getChain()}
                         </dd>
@@ -814,18 +770,18 @@ export function ChessBoard() {
                         />
                       </div>
                     </dl>
-                  </div>
-                </div>
+                  </CardContent>
+                </Card>
               )}
               {helper.isGameStarted(chessContract) && (
-                <div className="bg-white dark:bg-gray-800 p-4 rounded-lg shadow-sm">
-                  <div className="flex justify-center">
-                    <h3 className="text-xl font-bold text-gray-500 dark:text-gray-400">
+                <Card>
+                  <CardContent>
+                    <h3 className="mb-3 text-center text-xl font-bold text-muted-foreground">
                       Move History
                     </h3>
-                  </div>
-                  <ListLayout listOfMoves={chessContract.sans} />
-                </div>
+                    <ListLayout listOfMoves={chessContract.sans} />
+                  </CardContent>
+                </Card>
               )}
             </>
           )}

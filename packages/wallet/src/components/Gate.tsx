@@ -3,11 +3,11 @@ import { FormEvent, ReactNode, useEffect, useState } from 'react'
 import { UnlockError, openComputer, type Keystore, type Session } from '../keystore'
 import { passkeySupported } from '../passkey'
 import type { WalletConfig } from '../wallet-env'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 
-const field =
-  'mt-1 bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg block w-full p-2.5 dark:bg-gray-600 dark:border-gray-500 dark:text-white'
-const button =
-  'w-full text-white bg-blue-700 hover:bg-blue-800 font-medium rounded-lg text-sm px-5 py-2.5 disabled:opacity-50'
+const area =
+  'mt-1 block w-full rounded-lg border border-input bg-muted p-2.5 text-sm text-foreground'
 
 function wordsOf(phrase: string): string[] {
   return phrase.trim().split(/\s+/).filter(Boolean)
@@ -15,11 +15,9 @@ function wordsOf(phrase: string): string[] {
 
 function Shell({ config, children }: { config: WalletConfig; children: ReactNode }) {
   return (
-    <div className="p-8 mx-auto max-w-lg w-full dark:bg-gray-800 min-h-screen">
-      <h2 className="text-4xl mb-2 text-center font-bold dark:text-white">
-        Bitcoin Computer Wallet
-      </h2>
-      <p className="text-center text-sm text-gray-500 dark:text-gray-400 mb-8">
+    <div className="mx-auto min-h-screen w-full max-w-lg bg-background p-8 text-foreground">
+      <h2 className="mb-2 text-center text-4xl font-bold">Bitcoin Computer Wallet</h2>
+      <p className="mb-8 text-center text-sm text-muted-foreground">
         {config.chain} {config.network}
       </p>
       {children}
@@ -31,10 +29,10 @@ function Phrase({ phrase }: { phrase: string }) {
   return (
     <ol
       data-testid="recovery-phrase"
-      className="grid grid-cols-2 gap-2 mb-4 font-mono text-sm text-gray-900 dark:text-gray-100"
+      className="mb-4 grid grid-cols-2 gap-2 font-mono text-sm text-foreground"
     >
       {wordsOf(phrase).map((word, index) => (
-        <li key={`${index}-${word}`} className="bg-gray-50 dark:bg-gray-700 rounded px-2 py-1">
+        <li key={`${index}-${word}`} className="rounded bg-muted px-2 py-1">
           {index + 1}. {word}
         </li>
       ))}
@@ -251,32 +249,32 @@ export function Gate({
     return (
       <Shell config={config}>
         <form onSubmit={unlockPassword} className="space-y-4">
-          <label className="block text-sm font-medium text-gray-900 dark:text-white">
+          <label className="block text-sm font-medium text-foreground">
             Password
-            <input
+            <Input
               type="password"
               autoComplete="current-password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
-              className={field}
+              className="mt-1"
             />
           </label>
           {error && (
-            <p className="text-sm text-red-600 dark:text-red-400" role="alert">
+            <p className="text-sm text-destructive" role="alert">
               {error}
             </p>
           )}
-          <button type="submit" className={button} disabled={busy || password.length === 0}>
+          <Button className="w-full" type="submit" disabled={busy || password.length === 0}>
             Unlock
-          </button>
+          </Button>
           {hasPasskey && passkeyAvailable && (
-            <button type="button" className={button} disabled={busy} onClick={unlockPasskey}>
+            <Button className="w-full" type="button" disabled={busy} onClick={unlockPasskey}>
               Unlock with a passkey
-            </button>
+            </Button>
           )}
-          <button type="button" className={button} disabled={busy} onClick={forgetWallet}>
+          <Button className="w-full" type="button" disabled={busy} onClick={forgetWallet}>
             Forget this wallet on this device
-          </button>
+          </Button>
         </form>
       </Shell>
     )
@@ -285,13 +283,13 @@ export function Gate({
   if (step === 'create') {
     return (
       <Shell config={config}>
-        <p className="text-sm text-gray-700 dark:text-gray-300 mb-4">
+        <p className="mb-4 text-sm text-muted-foreground">
           Write this phrase down. It is the only backup. Anyone with it can spend the funds. It is
           shown only this once.
         </p>
         <Phrase phrase={phrase} />
         <form onSubmit={savePassword} className="space-y-4">
-          <label className="flex gap-2 items-start text-sm text-gray-900 dark:text-gray-200">
+          <label className="flex items-start gap-2 text-sm text-foreground">
             <input
               type="checkbox"
               className="mt-1"
@@ -300,47 +298,47 @@ export function Gate({
             />
             I have written down this phrase. It will not be shown again.
           </label>
-          <label className="block text-sm font-medium text-gray-900 dark:text-white">
+          <label className="block text-sm font-medium text-foreground">
             Password
-            <input
+            <Input
               type="password"
               autoComplete="new-password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
-              className={field}
+              className="mt-1"
             />
           </label>
-          <label className="block text-sm font-medium text-gray-900 dark:text-white">
+          <label className="block text-sm font-medium text-foreground">
             Confirm password
-            <input
+            <Input
               type="password"
               autoComplete="new-password"
               value={confirmPassword}
               onChange={(event) => setConfirmPassword(event.target.value)}
-              className={field}
+              className="mt-1"
             />
           </label>
           {error && (
-            <p className="text-sm text-red-600 dark:text-red-400" role="alert">
+            <p className="text-sm text-destructive" role="alert">
               {error}
             </p>
           )}
-          <button
+          <Button className="w-full"
             type="submit"
-            className={button}
+           
             disabled={!confirmed || busy || password.length === 0 || confirmPassword.length === 0}
           >
             Save wallet
-          </button>
+          </Button>
           {passkeyAvailable && (
-            <button
+            <Button className="w-full"
               type="button"
-              className={button}
+             
               disabled={!confirmed || busy || password.length === 0 || confirmPassword.length === 0}
               onClick={savePasskey}
             >
               Save with a passkey
-            </button>
+            </Button>
           )}
         </form>
       </Shell>
@@ -351,7 +349,7 @@ export function Gate({
     return (
       <Shell config={config}>
         <form onSubmit={(event) => restore(event)} className="space-y-4">
-          <label className="block text-sm font-medium text-gray-900 dark:text-white">
+          <label className="block text-sm font-medium text-foreground">
             Recovery phrase
             <textarea
               value={typed}
@@ -360,47 +358,47 @@ export function Gate({
               spellCheck={false}
               autoCapitalize="off"
               autoCorrect="off"
-              className={field}
+              className={area}
               rows={3}
             />
           </label>
-          <label className="block text-sm font-medium text-gray-900 dark:text-white">
+          <label className="block text-sm font-medium text-foreground">
             Password
-            <input
+            <Input
               type="password"
               autoComplete="new-password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
-              className={field}
+              className="mt-1"
             />
           </label>
-          <label className="block text-sm font-medium text-gray-900 dark:text-white">
+          <label className="block text-sm font-medium text-foreground">
             Confirm password
-            <input
+            <Input
               type="password"
               autoComplete="new-password"
               value={confirmPassword}
               onChange={(event) => setConfirmPassword(event.target.value)}
-              className={field}
+              className="mt-1"
             />
           </label>
           {error && (
-            <p className="text-sm text-red-600 dark:text-red-400" role="alert">
+            <p className="text-sm text-destructive" role="alert">
               {error}
             </p>
           )}
-          <button type="submit" className={button} disabled={busy || password.length === 0}>
+          <Button className="w-full" type="submit" disabled={busy || password.length === 0}>
             Restore wallet
-          </button>
+          </Button>
           {passkeyAvailable && (
-            <button
+            <Button className="w-full"
               type="button"
-              className={button}
+             
               disabled={busy || password.length === 0}
               onClick={() => restore(null, true)}
             >
               Save with a passkey
-            </button>
+            </Button>
           )}
         </form>
       </Shell>
@@ -410,14 +408,14 @@ export function Gate({
   return (
     <Shell config={config}>
       <div className="space-y-3">
-        <button type="button" className={button} onClick={startCreate}>
+        <Button className="w-full" type="button" onClick={startCreate}>
           Create a wallet
-        </button>
-        <button type="button" className={button} onClick={() => setStep('restore')}>
+        </Button>
+        <Button className="w-full" type="button" onClick={() => setStep('restore')}>
           Restore a wallet
-        </button>
+        </Button>
         {error && (
-          <p className="text-sm text-red-600 dark:text-red-400" role="alert">
+          <p className="text-sm text-destructive" role="alert">
             {error}
           </p>
         )}

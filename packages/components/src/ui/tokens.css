@@ -1,0 +1,78 @@
+/*
+  Bitcoin Computer semantic tokens for shared components.
+  Apps can import this file while they still ship their own Tailwind build.
+  Modal, drawer, and toast also use plain Tailwind utilities so they render
+  before an app imports this sheet.
+*/
+:root {
+  --bc-blue-50: #ebf0ff;
+  --bc-blue-100: #a7bfff;
+  --bc-blue-300: #6b93ff;
+  --bc-blue-500: #0046ff;
+  --bc-blue-700: #002a99;
+  --bc-blue-900: #000f38;
+  --bc-neutral-0: #ffffff;
+  --bc-neutral-50: #f7f7f7;
+  --bc-neutral-100: #f1f1f1;
+  --bc-neutral-200: #dfdfdf;
+  --bc-neutral-300: #d5d5d5;
+  --bc-neutral-400: #999999;
+  --bc-neutral-600: #787878;
+  --bc-neutral-700: #5c5c5c;
+  --bc-neutral-900: #393939;
+  --bc-success-100: #bef0d2;
+  --bc-success-500: #0cbf50;
+  --bc-success-900: #005f24;
+  --bc-warning-100: #ffeb9b;
+  --bc-warning-500: #ffa500;
+  --bc-warning-900: #7a3e00;
+  --bc-danger-100: #ffbeaf;
+  --bc-danger-500: #ff4b00;
+  --bc-danger-900: #a00e00;
+  --bc-shadow-overlay: 0 4px 16px rgba(0, 15, 56, 0.12);
+
+  --background: var(--bc-neutral-0);
+  --foreground: var(--bc-neutral-900);
+  --card: var(--bc-neutral-0);
+  --card-foreground: var(--bc-neutral-900);
+  --popover: var(--bc-neutral-0);
+  --popover-foreground: var(--bc-neutral-900);
+  --primary: var(--bc-blue-500);
+  --primary-foreground: var(--bc-neutral-0);
+  --secondary: var(--bc-neutral-50);
+  --secondary-foreground: var(--bc-neutral-900);
+  --muted: var(--bc-neutral-100);
+  --muted-foreground: var(--bc-neutral-700);
+  --accent: var(--bc-neutral-50);
+  --accent-foreground: var(--bc-neutral-900);
+  --destructive: var(--bc-danger-900);
+  --border: var(--bc-neutral-200);
+  --input: var(--bc-neutral-300);
+  --ring: var(--bc-blue-500);
+  --radius: 8px;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #111827;
+    --foreground: #f1f1f1;
+    --card: #1f2937;
+    --card-foreground: #f1f1f1;
+    --popover: #1f2937;
+    --popover-foreground: #f1f1f1;
+    --primary: var(--bc-blue-500);
+    --primary-foreground: #ffffff;
+    --secondary: #374151;
+    --secondary-foreground: #f1f1f1;
+    --muted: #374151;
+    --muted-foreground: #9ca3af;
+    --accent: #374151;
+    --accent-foreground: #f1f1f1;
+    --destructive: #ffbeaf;
+    --border: #374151;
+    --input: #4b5563;
+    --ring: var(--bc-blue-300);
+    color-scheme: dark;
+  }
+}

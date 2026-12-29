@@ -1,8 +1,8 @@
-import { Dispatch, RefObject, useEffect, useRef, useState } from "react";
+import { Dispatch, RefObject, useRef, useState } from "react";
 import { Computer } from "@bitcoin-computer/lib";
-import { initFlowbite } from "flowbite";
 import { HiRefresh } from "react-icons/hi";
 import { Modal } from "./Modal";
+import { Button } from "@/components/ui/button";
 import type { Chain, Network, ModuleStorageType } from "./common/types";
 import {
   asNonEmpty,
@@ -381,13 +381,9 @@ function LoginButton({
   };
 
   return (
-    <button
-      onClick={login}
-      type="submit"
-      className="w-full text-white bg-blue-700 hover:bg-blue-800 focus:ring-4 focus:outline-none focus:ring-blue-300 font-medium rounded-lg text-sm px-5 py-2.5 text-center dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800"
-    >
+    <Button onClick={login} type="submit" className="w-full">
       Log In
-    </button>
+    </Button>
   );
 }
 
@@ -404,10 +400,6 @@ function LoginForm() {
   const [url] = useState<string | undefined>(validUrl(getEnv("URL")));
   const urlInputRef = useRef<HTMLInputElement>(null);
   const [formError, setFormError] = useState<string | null>(null);
-
-  useEffect(() => {
-    initFlowbite();
-  }, []);
 
   return (
     <>

@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { initFlowbite } from 'flowbite'
 import { DrawerComponent, ShowDrawer } from '../src/Drawer'
 
 function panel() {
@@ -43,8 +42,7 @@ function expectOverlayGone(container: HTMLElement) {
   expect(document.querySelector('[drawer-backdrop]')).toBeNull()
   expect(document.body.classList.contains('overflow-hidden')).toBe(false)
   expect(document.body.style.overflow).not.toBe('hidden')
-  expect(panel().classList.contains('transform-none')).toBe(false)
-  expect(panel().classList.contains('translate-x-full')).toBe(true)
+  expect(document.getElementById('wallet-drawer')).toBeNull()
   expect(scrim(container).className).toContain('pointer-events-none')
   expect(scrim(container).className).toContain('opacity-0')
 }
@@ -57,9 +55,8 @@ describe('Wallet drawer scrim', () => {
     cleanup()
   })
 
-  it('Should open from the wallet button without a Flowbite backdrop', () => {
+  it('Should open from the wallet button without a backdrop', () => {
     const { container } = renderDrawer()
-    initFlowbite()
     const open = screen.getByRole('button', { name: 'Wallet' })
     expect(open.getAttribute('data-drawer-show')).toBeNull()
     expect(open.getAttribute('data-drawer-backdrop')).toBe('false')
@@ -72,7 +69,6 @@ describe('Wallet drawer scrim', () => {
 
   it('Should remove every overlay when the scrim, close button, or Escape is used', () => {
     const { container } = renderDrawer()
-    initFlowbite()
 
     openWallet()
     leaveFlowbiteOverlay()

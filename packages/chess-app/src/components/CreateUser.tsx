@@ -8,7 +8,10 @@ import {
 } from '@bitcoin-computer/components'
 import { Computer } from '@bitcoin-computer/lib'
 import { User, UserHelper } from '@bitcoin-computer/chess-contracts'
-import { HiRefresh } from 'react-icons/hi'
+import { RefreshCw } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { VITE_CHESS_USER_MOD_SPEC } from '../constants/modSpecs'
 
 export const creaetUserModal = 'create-user-modal'
@@ -36,15 +39,18 @@ export function CreateUserModalContent({
   const [balance, setBalance] = useState<bigint>(currentBalance)
   const [address, setAddress] = useState<string>('')
   const [formError, setFormError] = useState<string | null>(null)
+  const [submitting, setSubmitting] = useState(false)
 
   const onSubmit = async (e: React.SyntheticEvent) => {
     e.preventDefault()
+    if (submitting) return
     setFormError(null)
     if (!userName.trim()) {
       setFormError('Enter a name')
       return
     }
     try {
+      setSubmitting(true)
       showLoader(true)
       const userHelper = new UserHelper({ computer, mod: VITE_CHESS_USER_MOD_SPEC })
       const txId = await userHelper.createUser(userName)
@@ -53,9 +59,10 @@ export function CreateUserModalContent({
       setUser(user)
       setUserTxId(txId)
       setTitle('Account created!')
-      showLoader(false)
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Error occurred!')
+    } finally {
+      setSubmitting(false)
       showLoader(false)
     }
   }
@@ -75,58 +82,49 @@ export function CreateUserModalContent({
   }, [])
 
   return (
-    <div className="p-6 bg-white dark:bg-gray-700 rounded-lg shadow-md max-w-md mx-auto">
+    <div className="mx-auto max-w-md p-6">
       {userTxId ? (
         <div className="flex flex-col items-start">
-          <span className="text-gray-800 dark:text-gray-200">
-            Click on "New Game" to start playing.
-          </span>
+          <span className="text-foreground">Click on &quot;New Game&quot; to start playing.</span>
         </div>
       ) : (
         <div className="space-y-6">
-          {/* Balance Display */}
-          <div className="bg-gray-50 dark:bg-gray-700 rounded-lg py-2">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center space-x-2">
-                <span className="text-sm font-medium text-gray-500 dark:text-gray-400">
+          <div className="rounded-lg bg-muted py-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-medium text-muted-foreground">
                   Balance: {bigIntToStr(balance)} {computer.getChain()}
                 </span>
-                <HiRefresh
-                  onClick={refreshBalance}
-                  className="w-4 h-4 cursor-pointer text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-200 transition-colors"
-                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="Refresh balance"
+                  onClick={() => {
+                    void refreshBalance()
+                  }}
+                >
+                  <RefreshCw />
+                </Button>
               </div>
               {computer.getNetwork() === 'regtest' && (
-                <button
-                  id="fund-wallet"
-                  type="button"
-                  onClick={fund}
-                  className="px-4 py-2 text-sm font-medium text-blue-600 dark:text-blue-400 border border-blue-600 dark:border-blue-400 hover:bg-blue-600 hover:text-white dark:hover:bg-blue-500 dark:hover:text-white rounded-md transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400"
-                >
+                <Button id="fund-wallet" type="button" variant="outline" onClick={fund}>
                   Fund Wallet
-                </button>
+                </Button>
               )}
             </div>
             {computer.getNetwork() !== 'regtest' && (
               <div className="mt-4">
-                <label className="block mb-2 text-sm font-medium text-gray-500 dark:text-gray-400">
-                  Fund your address
-                </label>
-                <p className="text-sm text-gray-600 dark:text-gray-300 break-all">{address}</p>
+                <p className="mb-2 text-sm font-medium text-muted-foreground">Fund your address</p>
+                <p className="text-sm break-all text-foreground">{address}</p>
               </div>
             )}
           </div>
 
-          {/* Form */}
           <form onSubmit={onSubmit} className="space-y-6">
-            <div>
-              <label
-                htmlFor="userName"
-                className="block mb-2 text-sm font-medium text-gray-500 dark:text-gray-400"
-              >
-                Name
-              </label>
-              <input
+            <div className="grid gap-2">
+              <Label htmlFor="userName">Name</Label>
+              <Input
                 type="text"
                 id="userName"
                 value={userName}
@@ -134,22 +132,13 @@ export function CreateUserModalContent({
                   setUserName(e.target.value)
                   if (formError) setFormError(null)
                 }}
-                className="w-full px-4 py-2 text-sm bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white rounded-md focus:ring-blue-500 focus:border-blue-500 dark:focus:ring-blue-500 dark:focus:border-blue-500 transition-colors"
                 placeholder="Enter your name"
               />
               <FieldError>{formError}</FieldError>
             </div>
-            <button
-              type="submit"
-              disabled={balance === 0n}
-              className={`w-full px-4 py-2 text-sm font-medium text-white rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 transition-colors ${
-                balance === 0n
-                  ? 'bg-gray-400 cursor-not-allowed'
-                  : 'bg-blue-600 hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-700'
-              }`}
-            >
+            <Button type="submit" className="w-full" disabled={balance === 0n || submitting}>
               Create Account
-            </button>
+            </Button>
           </form>
         </div>
       )}

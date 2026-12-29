@@ -25,7 +25,7 @@ export function CodeEditor({
 }: Props) {
   return (
     <div
-      className="rounded-md border border-gray-200 dark:border-gray-600 overflow-auto bg-slate-50 dark:bg-gray-900 max-h-[min(70vh,520px)]"
+      className="rounded-md border border-input overflow-auto bg-muted max-h-[min(70vh,520px)]"
       onKeyDown={onKeyDown}
     >
       <Editor

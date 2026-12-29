@@ -1,4 +1,5 @@
 import { useContext, useMemo, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { TypeSelectionDropdown } from "./common/TypeSelectionDropdown";
 import { isValidRev, sleep } from "./common/utils";
 import { useUtilsComponents } from "./UtilsContext";
@@ -183,18 +184,17 @@ export const SmartObjectFunction = ({
               </div>
             </div>
           ))}
-          <button
+          <Button
             id={`${funcName}-call-function-button`}
+            type="button"
             disabled={isDisabled}
-            className={`text-white font-medium rounded-lg text-sm px-5 py-2.5 me-2 mb-2 focus:ring-4 focus:outline-none
-              ${isDisabled ? "bg-gray-400 cursor-not-allowed" : "bg-blue-700 hover:bg-blue-800 focus:ring-blue-300 dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800"}
-            `}
+            className="me-2 mb-2"
             onClick={(evt) =>
               handleMethodCall(evt, smartObject, funcName, parameterList)
             }
           >
             Call Function
-          </button>
+          </Button>
         </form>
       </div>
     </>

@@ -1,4 +1,5 @@
 import { ReactNode } from 'react'
+import { Card } from '@/components/ui/card'
 
 /**
  * Consistent page title strip used across explorer views.
@@ -21,32 +22,26 @@ export function PageHeader({
     <header className="mb-4 flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0 flex-1">
         {eyebrow ? (
-          <p className="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-0.5">
+          <p className="mb-0.5 text-xs font-medium tracking-wide text-muted-foreground uppercase">
             {eyebrow}
           </p>
         ) : null}
         <h1
-          className={`text-xl sm:text-2xl font-semibold text-gray-900 dark:text-white leading-snug ${
+          className={`text-xl leading-snug font-semibold text-foreground sm:text-2xl ${
             monoTitle ? 'font-mono break-all' : ''
           }`}
         >
           {title}
         </h1>
-        {subtitle ? (
-          <div className="mt-1 text-sm text-gray-500 dark:text-gray-400">{subtitle}</div>
-        ) : null}
+        {subtitle ? <div className="mt-1 text-sm text-muted-foreground">{subtitle}</div> : null}
       </div>
-      {actions ? <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div> : null}
+      {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
     </header>
   )
 }
 
 export function SectionTitle({ children }: { children: ReactNode }) {
-  return (
-    <h2 className="text-base sm:text-lg font-semibold text-gray-900 dark:text-white mb-2">
-      {children}
-    </h2>
-  )
+  return <h2 className="mb-2 text-base font-semibold text-foreground sm:text-lg">{children}</h2>
 }
 
 export function StatCard({
@@ -59,15 +54,9 @@ export function StatCard({
   className?: string
 }) {
   return (
-    <div
-      className={`rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2.5 shadow-sm ${className}`}
-    >
-      <p className="text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-0.5">
-        {label}
-      </p>
-      <div className="text-sm sm:text-base font-semibold text-gray-900 dark:text-white tabular-nums">
-        {children}
-      </div>
-    </div>
+    <Card size="sm" className={`gap-0.5 shadow-sm ${className}`}>
+      <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">{label}</p>
+      <div className="text-sm font-semibold text-foreground tabular-nums sm:text-base">{children}</div>
+    </Card>
   )
 }

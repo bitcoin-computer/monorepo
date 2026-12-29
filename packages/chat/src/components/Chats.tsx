@@ -1,12 +1,17 @@
 import { Auth, ComputerContext, Modal, UtilsContext } from '@bitcoin-computer/components'
 import { useContext, useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { HiPlusCircle } from 'react-icons/hi'
+import { Plus } from 'lucide-react'
 
 import { VITE_CHAT_MOD_SPEC } from '../constants/modSpecs'
 import { ChatSc } from '../contracts/chat'
 import { Chat } from './Chat'
 import { SmartContract } from '@bitcoin-computer/lib'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { ScrollArea } from '@/components/ui/scroll-area'
 
 const newChatModal = 'new-chat-modal'
 
@@ -45,36 +50,22 @@ function CreateNewChat() {
   }
 
   return (
-    <>
-      <div className="p-4 md:p-5">
-        <div className="max-w-sm mx-auto">
-          <div className="mb-5">
-            <label
-              htmlFor="user-address"
-              className="block mb-2 text-sm font-medium text-gray-900 dark:text-white"
-            >
-              Channel Name
-            </label>
-            <input
-              type="text"
-              id="name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500"
-              placeholder="Channel Name"
-              required
-            />
-          </div>
-          <button
-            onClick={onSubmit}
-            disabled={creating}
-            className="text-white bg-blue-700 hover:bg-blue-800 focus:ring-4 focus:outline-none focus:ring-blue-300 font-medium rounded-lg text-sm w-full sm:w-auto px-5 py-2.5 text-center dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800"
-          >
-            Create
-          </button>
-        </div>
+    <form onSubmit={onSubmit} className="grid gap-4 p-4 md:p-5">
+      <div className="grid gap-2">
+        <Label htmlFor="channel-name">Channel Name</Label>
+        <Input
+          type="text"
+          id="channel-name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="Channel Name"
+          required
+        />
       </div>
-    </>
+      <Button type="submit" disabled={creating}>
+        Create
+      </Button>
+    </form>
   )
 }
 
@@ -151,67 +142,58 @@ export function Chats() {
   }, [computer, publicKey])
 
   const newChat = () => {
-    Modal.showModal(newChatModal)
+    // Open on the next turn so this click is not treated as an outside press.
+    window.setTimeout(() => Modal.showModal(newChatModal), 0)
   }
 
   return (
     <>
-      <div
-        className="grid grid-cols-3 gap-4 w-full"
-        style={{ height: 'calc(100vh - 10vh)', maxHeight: 'calc(100vh - 10vh)' }}
-      >
-        <div className="max-w">
-          <div
-            className="relative overflow-x-auto overflow-y-auto max-h-screen shadow-md sm:rounded-lg"
-            style={{ maxHeight: 'calc(100vh - 10vh)' }}
-          >
-            <table className="w-full text-sm text-left rtl:text-right text-gray-500 dark:text-gray-400">
-              <thead className="text-xs text-gray-700 uppercase bg-gray-50 dark:bg-gray-700 dark:text-gray-400">
-                <tr>
-                  <th scope="col" className="px-6 py-3 flex items-center justify-between">
-                    My Chats
-                    <HiPlusCircle
-                      onClick={newChat}
-                      className="w-6 h-6 cursor-pointer hover:opacity-80 dark:hover:opacity-80"
-                      style={{ color: '#999999' }}
-                      title="Create new chat"
-                    />
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {chats.map((chat) => (
-                  <tr
-                    key={chat._id}
-                    className={`bg-white border-b dark:bg-gray-800 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600`}
-                  >
-                    <th
-                      scope="row"
-                      className={`px-6 py-4 font-medium cursor-pointer text-gray-900 whitespace-nowrap dark:text-white flex items-center justify-between ${chat._id === chatId ? 'bg-gray-50 dark:bg-gray-600' : ''}`}
+      <div className="grid h-[calc(100vh-10vh)] w-full grid-cols-1 grid-rows-2 gap-4 lg:grid-cols-3 lg:grid-rows-1">
+        <Card className="h-full min-h-0 gap-0 overflow-hidden py-0">
+          <div className="flex items-center justify-between border-b border-border px-4 py-3">
+            <h2 className="text-sm font-bold tracking-wide text-foreground uppercase">My Chats</h2>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={newChat}
+              title="Create new chat"
+              aria-label="Create new chat"
+            >
+              <Plus />
+            </Button>
+          </div>
+          <ScrollArea className="min-h-0 flex-1">
+            <ul>
+              {chats.map((chat) => {
+                const selected = chat._id === chatId
+                return (
+                  <li key={chat._id}>
+                    <button
+                      type="button"
+                      className={`flex w-full items-center px-4 py-3 text-left text-sm text-foreground hover:bg-muted ${selected ? 'bg-muted font-bold' : ''}`}
                       onClick={() => {
                         navigate(`/chats/${chat._id}`)
                         window.location.reload()
                       }}
                     >
-                      <span className={` ${chat._id === chatId ? 'font-bold' : ''}`}>
-                        {chat.channelName}
-                      </span>
-                    </th>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-        <div className="col-span-2" style={{ maxHeight: 'calc(100vh - 10vh)' }}>
+                      {chat.channelName}
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          </ScrollArea>
+        </Card>
+        <div className="min-h-0 lg:col-span-2">
           {chatId ? (
             <Chat chatId={chatId}></Chat>
           ) : (
-            <div>
-              <p className="mb-3 text-lg text-gray-500 md:text-xl dark:text-gray-400">
+            <Card className="flex h-full items-center justify-center p-6">
+              <p className="text-center text-lg text-muted-foreground md:text-xl">
                 Create new chat or select a existing existing one{' '}
               </p>
-            </div>
+            </Card>
           )}
         </div>
       </div>

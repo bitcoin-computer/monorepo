@@ -13,13 +13,19 @@
   "dependencies": {
     "@bitcoin-computer/components": "^0.28.0-beta.0",
     "@bitcoin-computer/lib": "^0.28.0-beta.0",
+    "class-variance-authority": "^0.7.1",
+    "cn": "^0.5.2",
     "dotenv": "^16.5.0",
-    "flowbite": "^2.3.0",
+    "lucide-react": "^1.96.0",
     "next": "^16.0.10",
+    "radix-ui": "^1.10.0",
     "react": "^19.0.0",
     "react-chessboard": "^4.7.3",
     "react-dom": "^19.0.0",
-    "react-icons": "^5.5.0"
+    "react-icons": "^5.5.0",
+    "shadcn": "^4.24.1",
+    "sonner": "^2.0.8",
+    "tw-animate-css": "^1.5.0"
   },
   "devDependencies": {
     "@eslint/eslintrc": "2.1.4",

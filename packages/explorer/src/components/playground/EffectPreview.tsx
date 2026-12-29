@@ -45,7 +45,7 @@ export function EffectPanel({
             {isPreview ? 'Dry-run' : 'On-chain'}
           </span>
         ) : (
-          <span className="text-[10px] font-medium uppercase tracking-wide rounded px-1.5 py-0.5 bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300">
+          <span className="rounded bg-secondary px-1.5 py-0.5 text-[10px] font-medium tracking-wide text-secondary-foreground uppercase">
             Not run
           </span>
         )
@@ -65,7 +65,7 @@ export function EffectPanel({
             <button
               type="button"
               onClick={onDismiss}
-              className="text-xs text-gray-500 hover:text-gray-800 dark:hover:text-gray-200 px-1.5 py-1"
+              className="text-xs text-muted-foreground hover:text-foreground px-1.5 py-1"
             >
               Dismiss
             </button>
@@ -74,14 +74,14 @@ export function EffectPanel({
       }
     >
       {!hasData ? (
-        <div className="text-sm text-gray-500 dark:text-gray-400">
+        <div className="text-sm text-muted-foreground">
           <p className="text-xs leading-relaxed">
             Run{' '}
-            <strong className="font-medium text-gray-700 dark:text-gray-300">Preview effect</strong>{' '}
+            <strong className="font-medium text-foreground">Preview effect</strong>{' '}
             to encode without broadcasting. New state from{' '}
             <code className="text-[11px]">effect.res</code> appears here.
           </p>
-          <p className="text-[11px] mt-2 text-gray-400 dark:text-gray-500 hidden sm:block">
+          <p className="text-[11px] mt-2 text-muted-foreground hidden sm:block">
             Shortcut: ⌘/Ctrl+Shift+Enter
           </p>
         </div>
@@ -99,10 +99,10 @@ function EffectBody({ data }: { data: EffectPreviewData }) {
     <>
       <PreSignView effect={{ res: data.res, env: data.env }} note={data.note} />
       {data.txId ? (
-        <p className="text-xs text-gray-600 dark:text-gray-400 font-mono break-all">txId {data.txId}</p>
+        <p className="text-xs text-muted-foreground font-mono break-all">txId {data.txId}</p>
       ) : null}
       {data.txHexLength != null ? (
-        <p className="text-xs text-gray-500 dark:text-gray-400">
+        <p className="text-xs text-muted-foreground">
           Encoded tx ~{data.txHexLength} hex chars
           {isPreview ? ' (unsigned / unfunded if dry-run)' : ''}
         </p>

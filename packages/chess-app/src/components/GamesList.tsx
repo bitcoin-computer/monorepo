@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { HiRefresh } from 'react-icons/hi'
+import { RefreshCw } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
 
 export type GameType = {
   gameId: string
@@ -69,46 +71,46 @@ export const InfiniteScroll = ({
   }, [fetchMoreItems])
 
   return (
-    <div className="w-full h-full overflow-hidden flex flex-col bg-white dark:bg-gray-800 border border-gray-300  dark:border-gray-700 rounded-lg">
-      <div className="flex justify-center mt-2 mb-2">
-        <h3 className="text-xl font-bold text-gray-500 dark:text-gray-400">
-          <span className="hover:text-gray-700 dark:hover:text-gray-200 font-extrabold cursor-pointer">
-            {title}
-          </span>{' '}
-          <HiRefresh
-            onClick={refreshGames}
-            className="w-4 h-4 ml-1 mb-1 inline cursor-pointer hover:text-slate-700 dark:hover:text-slate-100"
-          />
-        </h3>
+    <Card className="h-full gap-0 overflow-hidden py-0">
+      <div className="flex items-center justify-center gap-1 border-b border-border px-4 py-3">
+        <h3 className="text-base font-bold text-muted-foreground">{title}</h3>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label={`Refresh ${title}`}
+          onClick={() => {
+            void refreshGames()
+          }}
+        >
+          <RefreshCw />
+        </Button>
       </div>
       <div
         ref={scrollContainerRef}
-        className="overflow-auto flex-1   max-h-[calc(100vh-9rem)]"
-        // style={{ maxHeight: '500px' }}
+        className="max-h-[calc(100vh-9rem)] flex-1 overflow-auto"
         onScroll={handleScroll}
       >
         <ul className="space-y-2 p-4">
           {items.map((item, index) => (
             <li
               key={index}
-              className="relative p-2 bg-gray-100 dark:bg-gray-700 rounded shadow text-gray-800 dark:text-gray-200 cursor-pointer hover:bg-gray-200 dark:hover:bg-gray-600"
+              className="relative cursor-pointer rounded-md bg-muted p-2 text-sm text-foreground shadow-sm hover:bg-accent"
               title={item.gameId}
               onClick={() => {
                 navigate(`/game/${item.gameId}`)
                 setGameId(item.gameId)
               }}
             >
-              <span className="truncate block">{item.gameId}</span>
+              <span className="block truncate">{item.gameId}</span>
               {showNewBadge && item.new && (
-                <div className="absolute inline-flex w-3 h-3 bg-red-500 rounded-full top-0 right-0 -mt-1 -mr-1 z-10"></div>
+                <div className="absolute -top-1 -right-1 z-10 inline-flex size-3 rounded-full bg-[var(--bc-danger-500)]"></div>
               )}
             </li>
           ))}
         </ul>
-        {loading && (
-          <div className="text-center text-gray-500 dark:text-gray-400 p-4">Loading...</div>
-        )}
+        {loading && <div className="p-4 text-center text-muted-foreground">Loading...</div>}
       </div>
-    </div>
+    </Card>
   )
 }

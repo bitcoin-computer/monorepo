@@ -18,6 +18,10 @@ import {
 } from '../constants/modSpecs'
 import { Loader } from '../utils'
 import { parseListPrice } from '../utils/price'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Separator } from '@/components/ui/separator'
 
 const modalId = 'smart-object-bought-modal'
 
@@ -41,11 +45,11 @@ function ShowOwner({ computer, nft }: { computer: Computer; nft: SmartContract<t
   if (!nft) throw new Error('NFT not found')
 
   return (
-    <p className="my-3 text-gray-500 dark:text-gray-400">
+    <p className="my-3 text-muted-foreground">
       Owned by{' '}
       <Link
         to={`/?publicKey=${nft._owners[0]}`}
-        className="font-medium text-blue-600 dark:text-blue-500 hover:underline"
+        className="font-medium text-primary hover:underline"
         onClick={() => {
           Modal.hideModal(modalId)
         }}
@@ -120,10 +124,10 @@ const List = ({ computer, nft }: { computer: Computer; nft: NFT }) => {
 
   return (
     <>
-      <hr className="h-px my-4 bg-gray-200 border-0 dark:bg-gray-700" />
+      <Separator className="my-4" />
       <form onSubmit={onSubmit}>
         <div className="flex flex-row items-center">
-          <input
+          <Input
             type="number"
             id="list-for-sale"
             value={amount}
@@ -131,18 +135,14 @@ const List = ({ computer, nft }: { computer: Computer; nft: NFT }) => {
               setAmount(e.target.value)
               if (amountError) setAmountError(null)
             }}
-            className="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block flex-1 p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500"
+            className="flex-1"
             placeholder={`Amount in ${computer.getChain()}`}
             aria-invalid={Boolean(amountError)}
             required
           />
-          <button
-            type="submit"
-            className="ml-3 text-white bg-blue-700 hover:bg-blue-800 focus:ring-4 focus:outline-none focus:ring-blue-300 font-medium rounded-lg text-sm w-full sm:w-auto px-5 py-2.5 text-center dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800"
-            disabled={isLoading}
-          >
+          <Button type="submit" className="ml-3 w-full sm:w-auto" disabled={isLoading}>
             <ButtonLabel />
-          </button>
+          </Button>
         </div>
         <FieldError>{amountError}</FieldError>
       </form>
@@ -177,16 +177,10 @@ const UnList = ({ nft }: { nft: NFT }) => {
 
   return (
     <>
-      <hr className="h-px my-4 bg-gray-200 border-0 dark:bg-gray-700" />
-
-      <button
-        type="button"
-        onClick={onClick}
-        className="text-white bg-blue-700 hover:bg-blue-800 focus:ring-4 focus:outline-none focus:ring-blue-300 font-medium rounded-lg text-sm w-full sm:w-auto px-5 py-2.5 text-center dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800"
-        disabled={isLoading}
-      >
+      <Separator className="my-4" />
+      <Button type="button" onClick={onClick} disabled={isLoading}>
         <ButtonLabel />
-      </button>
+      </Button>
     </>
   )
 }
@@ -267,20 +261,15 @@ const Buy = ({
 
   return (
     <>
-      <hr className="h-px my-4 bg-gray-200 border-0 dark:bg-gray-700" />
+      <Separator className="my-4" />
       {priceError ? (
         <InlineAlert variant="error" className="mb-3">
           {priceError}
         </InlineAlert>
       ) : null}
-      <button
-        type="button"
-        onClick={onClick}
-        className="text-white bg-blue-700 hover:bg-blue-800 focus:ring-4 focus:outline-none focus:ring-blue-300 font-medium rounded-lg text-sm w-full sm:w-auto px-5 py-2.5 text-center dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800"
-        disabled={isBuying || Boolean(priceError)}
-      >
+      <Button type="button" onClick={onClick} disabled={isBuying || Boolean(priceError)}>
         <ButtonLabel />
-      </button>
+      </Button>
     </>
   )
 }
@@ -289,26 +278,23 @@ function BoughtNft(id: string) {
   return (
     <>
       <div className="p-4 md:p-5">
-        <div className="dark:text-gray-400">
+        <p className="text-muted-foreground">
           You bought this NFT{' '}
           <Link
             to={`/objects/${id}`}
-            className="font-medium text-blue-600 dark:text-blue-500 hover:underline"
+            className="font-medium text-primary hover:underline"
             onClick={() => {
               Modal.hideModal(modalId)
             }}
           >
             nft
           </Link>
-        </div>
+        </p>
       </div>
-      <div className="flex items-center p-4 md:p-5 border-t border-gray-200 rounded-b dark:border-gray-600">
-        <button
-          onClick={() => Modal.hideModal(modalId)}
-          className="text-white bg-blue-700 hover:bg-blue-800 focus:ring-4 focus:outline-none focus:ring-blue-300 font-medium rounded-lg text-sm px-5 py-2.5 text-center dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800"
-        >
+      <div className="flex items-center border-t border-border p-4 md:p-5">
+        <Button type="button" onClick={() => Modal.hideModal(modalId)}>
           Close
-        </button>
+        </Button>
       </div>
     </>
   )
@@ -318,15 +304,12 @@ function NewNFT() {
   return (
     <>
       <div className="p-4 md:p-5">
-        <div className="dark:text-gray-400">Congratulations! You minted an nft.</div>
+        <p className="text-muted-foreground">Congratulations! You minted an nft.</p>
       </div>
-      <div className="flex items-center p-4 md:p-5 border-t border-gray-200 rounded-b dark:border-gray-600">
-        <button
-          onClick={() => Modal.hideModal('new-modal')}
-          className="text-white bg-blue-700 hover:bg-blue-800 focus:ring-4 focus:outline-none focus:ring-blue-300 font-medium rounded-lg text-sm px-5 py-2.5 text-center dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800"
-        >
+      <div className="flex items-center border-t border-border p-4 md:p-5">
+        <Button type="button" onClick={() => Modal.hideModal('new-modal')}>
           Close
-        </button>
+        </Button>
       </div>
     </>
   )
@@ -370,23 +353,21 @@ function NftView() {
 
   if (isLoading) {
     return (
-      <div className="bg-white border border-gray-200 rounded-lg shadow dark:bg-gray-800 dark:border-gray-700 mb-4 animate-pulse">
-        <div className="max-w-screen-xl items-center justify-between mx-auto">
-          <div className="grid grid-cols-3 gap-4">
-            <div className="col-span-2 rounded-l-lg bg-gray-300 dark:bg-gray-700 h-96"></div>
-            <div className="col-span-1 py-4 pr-4">
-              <div className="h-10 bg-gray-200 rounded dark:bg-gray-700 w-3/4 mb-1"></div>
-              <div className="h-6 bg-gray-200 rounded dark:bg-gray-700 w-1/2 mb-3"></div>
-              <div className="h-5 bg-gray-200 rounded dark:bg-gray-700 w-2/3 mb-4"></div>
-              <hr className="h-px my-4 bg-gray-200 border-0 dark:bg-gray-700" />
-              <div className="flex flex-row items-center">
-                <div className="bg-gray-200 rounded-lg dark:bg-gray-700 border border-gray-300 dark:border-gray-600 flex-1 h-10"></div>
-                <div className="ml-3 bg-gray-200 rounded-lg dark:bg-gray-700 h-10 w-32"></div>
-              </div>
+      <Card className="mb-4 animate-pulse">
+        <div className="grid gap-4 lg:grid-cols-3">
+          <div className="h-96 rounded-l-lg bg-muted lg:col-span-2"></div>
+          <div className="px-4 py-4 lg:col-span-1 lg:pr-4">
+            <div className="mb-1 h-10 w-3/4 rounded bg-muted"></div>
+            <div className="mb-3 h-6 w-1/2 rounded bg-muted"></div>
+            <div className="mb-4 h-5 w-2/3 rounded bg-muted"></div>
+            <Separator className="my-4" />
+            <div className="flex flex-row items-center">
+              <div className="h-10 flex-1 rounded-lg bg-muted"></div>
+              <div className="ml-3 h-10 w-32 rounded-lg bg-muted"></div>
             </div>
           </div>
         </div>
-      </div>
+      </Card>
     )
   }
 
@@ -399,31 +380,27 @@ function NftView() {
   }
 
   return (
-    <div className="bg-white border border-gray-200 rounded-lg shadow dark:bg-gray-800 dark:border-gray-700 mb-4">
-      <div className="max-w-screen-xl items-center justify-between mx-auto">
-        <div className="grid grid-cols-3 gap-4">
-          <div className="col-span-2 rounded-lg">
-            <img
-              className="h-auto rounded-l-lg max-w-full w-full"
-              src={nft.url}
-              alt="Image Preview"
-              crossOrigin="anonymous"
-            />
-          </div>
-          <div className="col-span-1 py-4 pr-4">
-            <h2 className="text-4xl font-bold dark:text-white mb-1">{nft.name}</h2>
-            <p className="text-lg font-normal text-gray-500 lg:text-xl dark:text-gray-400">
-              By {nft.artist}
-            </p>
+    <Card className="mb-4">
+      <div className="grid gap-4 lg:grid-cols-3">
+        <div className="lg:col-span-2">
+          <img
+            className="h-auto w-full max-w-full rounded-l-lg"
+            src={nft.url}
+            alt="Image Preview"
+            crossOrigin="anonymous"
+          />
+        </div>
+        <div className="px-4 py-4 lg:col-span-1 lg:pr-4">
+          <h2 className="mb-1 text-4xl font-bold text-foreground">{nft.name}</h2>
+          <p className="text-lg font-normal text-muted-foreground lg:text-xl">By {nft.artist}</p>
 
-            <ShowOwner computer={computer} nft={nft}></ShowOwner>
+          <ShowOwner computer={computer} nft={nft}></ShowOwner>
 
-            {isMine(computer, nft) && !isListed(nft) && <List computer={computer} nft={nft} />}
-            {isMine(computer, nft) && isListed(nft) && <UnList nft={nft} />}
-            {!isMine(computer, nft) && isListed(nft) && (
-              <Buy computer={computer} nft={nft} setFunctionResult={setFunctionResult} />
-            )}
-          </div>
+          {isMine(computer, nft) && !isListed(nft) && <List computer={computer} nft={nft} />}
+          {isMine(computer, nft) && isListed(nft) && <UnList nft={nft} />}
+          {!isMine(computer, nft) && isListed(nft) && (
+            <Buy computer={computer} nft={nft} setFunctionResult={setFunctionResult} />
+          )}
         </div>
       </div>
 
@@ -435,7 +412,7 @@ function NftView() {
       />
 
       <Modal.Component title={'Success'} content={NewNFT} id={'new-modal'} />
-    </div>
+    </Card>
   )
 }
 

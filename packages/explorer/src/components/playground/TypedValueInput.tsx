@@ -67,10 +67,10 @@ export function TypedValueInput({
         aria-label={type ? `${type} value` : 'Value'}
       />
       {type === 'bigint' ? (
-        <span className="text-[10px] text-gray-400">BigInt — trailing n optional</span>
+        <span className="text-[10px] text-muted-foreground">BigInt — trailing n optional</span>
       ) : null}
       {type === 'object' ? (
-        <span className="text-[10px] text-gray-400">JSON object or string</span>
+        <span className="text-[10px] text-muted-foreground">JSON object or string</span>
       ) : null}
     </div>
   )

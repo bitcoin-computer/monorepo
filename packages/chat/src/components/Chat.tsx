@@ -1,10 +1,18 @@
 import { ComputerContext, Modal, sleep, UtilsContext } from '@bitcoin-computer/components'
 import { useContext, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { HiRefresh, HiUserAdd } from 'react-icons/hi'
+import { RefreshCw, UserPlus } from 'lucide-react'
 
 import { ChatSc } from '../contracts/chat'
 import { SmartContract } from '@bitcoin-computer/lib'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { ScrollArea } from '@/components/ui/scroll-area'
+import { Separator } from '@/components/ui/separator'
+
 const addUserModal = 'add-user-modal'
 
 interface messageI {
@@ -61,20 +69,24 @@ const formatTime = (str: string) => {
   return `${formattedDate} ${formattedTime}`
 }
 
+const Avatar = ({ publicKey }: { publicKey: string }) => {
+  return (
+    <div
+      className="flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold text-white"
+      style={{ backgroundColor: getColor(publicKey) }}
+    >
+      {getInitialsFromPublicKey(publicKey)}
+    </div>
+  )
+}
+
 const ReceivedMessage = ({ message }: { message: messageI }) => {
   return (
-    <div className="flex items-start gap-2 mb-2">
-      <div
-        className="flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-white text-sm font-semibold"
-        style={{ backgroundColor: getColor(message.publicKey) }}
-      >
-        {getInitialsFromPublicKey(message.publicKey)}
-      </div>
-      <div className="flex flex-col w-full max-w-[320px] leading-1.5 p-2 border-gray-200 bg-gray-100 rounded-e-xl rounded-es-xl dark:bg-gray-700">
-        <p className="text-sm font-normal py-1 text-gray-900 dark:text-white">{message.text}</p>
-        <span className="text-sm font-normal text-gray-500 dark:text-gray-400">
-          {formatTime(message.time)}
-        </span>
+    <div className="mb-2 flex items-start gap-2">
+      <Avatar publicKey={message.publicKey} />
+      <div className="flex w-full max-w-[320px] flex-col rounded-lg bg-muted p-2 leading-normal">
+        <p className="py-1 text-sm text-foreground">{message.text}</p>
+        <span className="text-xs text-muted-foreground">{formatTime(message.time)}</span>
       </div>
     </div>
   )
@@ -82,19 +94,12 @@ const ReceivedMessage = ({ message }: { message: messageI }) => {
 
 const SentMessage = ({ message }: { message: messageI }) => {
   return (
-    <div className="flex items-start justify-end gap-2 mb-2">
-      <div className="flex flex-col items-end w-full max-w-[320px] leading-1.5 p-2 border-gray-200 bg-blue-100 rounded-s-xl rounded-es-xl dark:bg-gray-700">
-        <p className="text-sm font-normal py-1 text-gray-900 dark:text-white">{message.text}</p>
-        <span className="text-sm font-normal text-gray-500 dark:text-gray-400">
-          {formatTime(message.time)}
-        </span>
+    <div className="mb-2 flex items-start justify-end gap-2">
+      <div className="flex w-full max-w-[320px] flex-col items-end rounded-lg bg-primary/15 p-2 leading-normal">
+        <p className="py-1 text-sm text-foreground">{message.text}</p>
+        <span className="text-xs text-muted-foreground">{formatTime(message.time)}</span>
       </div>
-      <div
-        className="flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-white text-sm font-semibold"
-        style={{ backgroundColor: getColor(message.publicKey) }}
-      >
-        {getInitialsFromPublicKey(message.publicKey)}
-      </div>
+      <Avatar publicKey={message.publicKey} />
     </div>
   )
 }
@@ -122,36 +127,22 @@ function AddUserToChat(chatObj: SmartContract<typeof ChatSc>) {
   }
 
   return (
-    <>
-      <div className="p-4 md:p-5">
-        <div className="max-w-sm mx-auto">
-          <div className="mb-5">
-            <label
-              htmlFor="user-address"
-              className="block mb-2 text-sm font-medium text-gray-900 dark:text-white"
-            >
-              Invite a User
-            </label>
-            <input
-              type="text"
-              id="name"
-              value={publicKey}
-              onChange={(e) => setPublicKey(e.target.value)}
-              className="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500"
-              placeholder="User Public Key"
-              required
-            />
-          </div>
-          <button
-            onClick={inviteUser}
-            disabled={creating}
-            className="text-white bg-blue-700 hover:bg-blue-800 focus:ring-4 focus:outline-none focus:ring-blue-300 font-medium rounded-lg text-sm w-full sm:w-auto px-5 py-2.5 text-center dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800"
-          >
-            Invite
-          </button>
-        </div>
+    <form onSubmit={inviteUser} className="grid gap-4 p-4 md:p-5">
+      <div className="grid gap-2">
+        <Label htmlFor="invite-public-key">Invite a User</Label>
+        <Input
+          type="text"
+          id="invite-public-key"
+          value={publicKey}
+          onChange={(e) => setPublicKey(e.target.value)}
+          placeholder="User Public Key"
+          required
+        />
       </div>
-    </>
+      <Button type="submit" disabled={creating}>
+        Invite
+      </Button>
+    </form>
   )
 }
 
@@ -168,37 +159,47 @@ const ChatHeader = ({
 
   const addUser = (chat: SmartContract<typeof ChatSc>) => {
     setAddUserToChat(chat)
-    Modal.showModal(addUserModal)
+    // Open on the next turn so this click is not treated as an outside press.
+    window.setTimeout(() => Modal.showModal(addUserModal), 0)
   }
 
   return (
-    <div className="flex items-center justify-between p-4 border-b border-gray-200 dark:border-gray-700">
-      <div className="flex items-center">
-        <div
-          className="flex-shrink-0 w-10 h-10 rounded-full flex items-center justify-center text-white text-lg font-semibold"
-          style={{ backgroundColor: '#0046FF' }}
-        >
-          {getInitials(channelName)}
+    <div>
+      <div className="flex items-center justify-between gap-3 p-4">
+        <div className="flex min-w-0 items-center">
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-lg font-semibold text-primary-foreground">
+            {getInitials(channelName)}
+          </div>
+          <div className="ml-3 min-w-0">
+            <h5 className="truncate text-lg font-semibold text-foreground">{channelName}</h5>
+            <Badge variant="secondary">Online</Badge>
+          </div>
         </div>
-        <div className="ml-3">
-          <h5 className="text-lg font-semibold text-gray-900 dark:text-white">{channelName}</h5>
-          <span className="text-sm text-gray-500 dark:text-gray-400">Online</span>
-        </div>
-      </div>
 
-      {/* Icon Group */}
-      <div className="flex space-x-2">
-        <HiRefresh
-          onClick={refreshChat}
-          className="w-6 h-6 cursor-pointer hover:opacity-80 dark:hover:opacity-80"
-          style={{ color: '#999999' }}
-        />
-        <HiUserAdd
-          onClick={() => addUser(chatObj)}
-          className="w-6 h-6 cursor-pointer hover:opacity-80 dark:hover:opacity-80"
-          style={{ color: '#999999' }}
-        />
+        <div className="flex items-center gap-1">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="text-muted-foreground"
+            onClick={refreshChat}
+            aria-label="Refresh chat"
+          >
+            <RefreshCw />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="text-muted-foreground"
+            onClick={() => addUser(chatObj)}
+            aria-label="Add user"
+          >
+            <UserPlus />
+          </Button>
+        </div>
       </div>
+      <Separator />
       <Modal.Component
         title={'Add new user to chat'}
         content={AddUserToChat}
@@ -246,35 +247,28 @@ const ChatInput = ({
     }
   }
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault()
-      sendMessage()
-    }
-  }
-
   return (
-    <div className="p-4 border-t border-gray-200 dark:border-gray-700">
-      <div className="flex items-center space-x-4">
-        <input
-          type="text"
-          className="flex-1 p-2.5 bg-gray-100 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white"
-          placeholder={disabled ? "You don't have access" : 'Type your message...'}
-          value={message}
-          onChange={(e) => setMessage(e.target.value)}
-          onKeyDown={handleKeyDown}
-          disabled={disabled}
-        />
-        <button
-          onClick={sendMessage}
-          type="button"
-          className={`p-2.5 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 focus:ring-4 focus:ring-blue-300 dark:bg-blue-500 dark:hover:bg-blue-600 dark:focus:ring-blue-800 ${sending ? 'opacity-50 cursor-not-allowed' : ''}`}
-          disabled={sending || disabled}
-        >
-          Send
-        </button>
-      </div>
-    </div>
+    <form
+      className="flex items-center gap-2 border-t border-border p-4"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (sending || disabled) return
+        sendMessage()
+      }}
+    >
+      <Input
+        type="text"
+        className="flex-1"
+        placeholder={disabled ? "You don't have access" : 'Type your message...'}
+        value={message}
+        onChange={(e) => setMessage(e.target.value)}
+        disabled={disabled}
+        aria-label="Message"
+      />
+      <Button type="submit" disabled={sending || disabled}>
+        Send
+      </Button>
+    </form>
   )
 }
 
@@ -335,46 +329,37 @@ export function Chat({ chatId }: { chatId: string }) {
   }, [id, computer])
 
   return (
-    <>
-      <div className="grid grid-cols-1 gap-4 max-w" style={{ maxHeight: 'calc(100vh - 10vh)' }}>
-        <div
-          className="flex flex-col bg-gray-50 dark:bg-gray-800 max-w"
-          style={{ minHeight: 'calc(100vh - 10vh)', maxHeight: 'calc(100vh - 10vh)' }}
-        >
-          {loadError && !chatObj ? (
-            <div className="p-4">
-              <p className="text-sm text-red-600 dark:text-red-400" role="alert">
-                {loadError}
-              </p>
-            </div>
-          ) : null}
-          {chatObj && (
-            <>
-              <ChatHeader
-                channelName={chatObj.channelName}
-                refreshChat={refreshChat}
-                chatObj={chatObj}
-              />
-
-              <div className="flex-1 p-4 overflow-y-auto">
-                {messages.map((data, index) =>
-                  data.publicKey === computer.getPublicKey() ? (
-                    <SentMessage message={data} key={`${chatObj?._id}_${index.toString()}`} />
-                  ) : (
-                    <ReceivedMessage message={data} key={`${chatObj?._id}_${index.toString()}`} />
-                  ),
-                )}
-              </div>
-
-              <ChatInput
-                chatId={id}
-                disabled={!chatObj?._owners.includes(computer.getPublicKey())}
-                refreshChat={refreshChat}
-              />
-            </>
-          )}
+    <Card className="h-full min-h-0 gap-0 overflow-hidden py-0">
+      {loadError && !chatObj ? (
+        <div className="p-4">
+          <p className="text-sm text-destructive" role="alert">
+            {loadError}
+          </p>
         </div>
-      </div>
-    </>
+      ) : null}
+      {chatObj && (
+        <div className="flex h-full min-h-0 flex-col">
+          <ChatHeader channelName={chatObj.channelName} refreshChat={refreshChat} chatObj={chatObj} />
+
+          <ScrollArea className="min-h-0 flex-1">
+            <div className="p-4">
+              {messages.map((data, index) =>
+                data.publicKey === computer.getPublicKey() ? (
+                  <SentMessage message={data} key={`${chatObj?._id}_${index.toString()}`} />
+                ) : (
+                  <ReceivedMessage message={data} key={`${chatObj?._id}_${index.toString()}`} />
+                ),
+              )}
+            </div>
+          </ScrollArea>
+
+          <ChatInput
+            chatId={id}
+            disabled={!chatObj?._owners.includes(computer.getPublicKey())}
+            refreshChat={refreshChat}
+          />
+        </div>
+      )}
+    </Card>
   )
 }

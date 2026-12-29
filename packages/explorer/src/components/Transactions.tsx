@@ -1,10 +1,11 @@
 import { useContext } from 'react'
 import { ComputerContext, InlineAlert } from '@bitcoin-computer/components'
+import { Button } from '@/components/ui/button'
 import { fetchBlockByHeight, formatTime, getTipHeight, txIdOf } from '../utils/rpc'
 import { useAsync } from '../hooks/useAsync'
 import { HexLink } from './ui/HexLink'
 import { PageHeader } from './ui/PageHeader'
-import { DataTable, TableRow, TableSkeleton, tdClass } from './ui/Table'
+import { DataTable, TableRow, TableSkeleton, tdClass } from './ui/data-list'
 
 type TxRow = {
   txid: string
@@ -61,14 +62,9 @@ export function Transactions() {
           tipHeight > 0 ? ` from the last ${RECENT_BLOCKS} blocks (tip #${tipHeight})` : ''
         }`}
         actions={
-          <button
-            type="button"
-            onClick={() => reload()}
-            disabled={loading}
-            className="text-sm font-medium text-blue-600 dark:text-blue-400 hover:underline disabled:opacity-50"
-          >
+          <Button type="button" variant="link" onClick={() => reload()} disabled={loading}>
             Refresh
-          </button>
+          </Button>
         }
       />
 
@@ -88,7 +84,7 @@ export function Transactions() {
           {rows.map((row) => (
             <TableRow
               key={`${row.blockHash}:${row.txid}`}
-              className="hover:bg-gray-50 dark:hover:bg-gray-800/50"
+              className="hover:bg-muted/50"
             >
               <td className={`${tdClass} font-mono text-xs`}>
                 <HexLink
@@ -110,7 +106,7 @@ export function Transactions() {
       )}
 
       {!loading && rows.length > 0 ? (
-        <p className="text-xs text-gray-500 dark:text-gray-400">
+        <p className="text-xs text-muted-foreground">
           Showing up to {MAX_ROWS} txs from the last {RECENT_BLOCKS} blocks. Open a block for its
           full transaction list.
         </p>

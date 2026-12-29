@@ -2,7 +2,7 @@ import { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { truncateHex, truncateRev } from '../../utils/rpc'
 
-export const explorerLinkClass = 'text-blue-600 dark:text-blue-400 hover:underline'
+export const explorerLinkClass = 'text-[var(--bc-text-link)] hover:underline'
 
 type Pair = readonly [number, number]
 
@@ -48,7 +48,7 @@ export function HexLink({
 export function RevLink({
   to,
   rev,
-  className = 'font-medium text-blue-600 dark:text-blue-500 hover:underline font-mono text-xs',
+  className = `font-mono text-xs font-medium ${explorerLinkClass}`,
 }: {
   to: string
   rev: string

@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 
 import { defineConfig, loadEnv, type Connect, type Plugin } from 'vite'
+import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { nodePolyfills } from 'vite-plugin-node-polyfills'
 import fs from 'node:fs'
@@ -116,6 +117,7 @@ export default defineConfig(({ mode }) => {
       cspPlugin(csp, frameCsp),
       sdnList(listFile),
       react(),
+      tailwindcss(),
       configScriptPlugin(publicConfigScript(config)),
       nodePolyfills({
         globals: {
@@ -126,9 +128,13 @@ export default defineConfig(({ mode }) => {
       }),
     ],
     resolve: {
-      alias: {
-        '@bitcoin-computer/lib': path.resolve(__dirname, '../lib/dist/bc-lib.browser.min.mjs'),
-      },
+      alias: [
+        {
+          find: '@bitcoin-computer/lib',
+          replacement: path.resolve(__dirname, '../lib/dist/bc-lib.browser.min.mjs'),
+        },
+        { find: /^@\//, replacement: `${path.resolve(__dirname, 'src')}/` },
+      ],
     },
     server: {
       host: 'localhost',
