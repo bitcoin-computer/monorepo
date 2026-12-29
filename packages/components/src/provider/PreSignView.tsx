@@ -3,24 +3,71 @@ export type PreSignEffect = {
   env?: unknown
 }
 
-function jsonReplacer(_key: string, item: unknown): unknown {
-  return typeof item === 'bigint' ? item.toString() : item
+function isData(
+  desc: PropertyDescriptor | undefined,
+): desc is PropertyDescriptor & { value: unknown } {
+  return !!desc && 'value' in desc
+}
+
+/**
+ * Enumerable own data as plain JSON.
+ * Does not call toJSON, methods, or getters. A bigint becomes a decimal string.
+ * A shared object is copied again. A cycle becomes null.
+ */
+function ownState(value: unknown, seen: WeakSet<object>): unknown {
+  if (typeof value === 'bigint') return value.toString()
+  if (value === null || typeof value !== 'object') {
+    if (typeof value === 'number' && !Number.isFinite(value)) return null
+    if (typeof value === 'function' || typeof value === 'symbol') return undefined
+    return value
+  }
+  if (seen.has(value)) return null
+  seen.add(value)
+  try {
+    if (Array.isArray(value)) {
+      const out: unknown[] = []
+      for (let index = 0; index < value.length; index += 1) {
+        const desc = Object.getOwnPropertyDescriptor(value, index)
+        if (!isData(desc)) {
+          out.push(null)
+          continue
+        }
+        const next = ownState(desc.value, seen)
+        out.push(next === undefined ? null : next)
+      }
+      return out
+    }
+    const out: Record<string, unknown> = {}
+    for (const key of Object.keys(value)) {
+      const desc = Object.getOwnPropertyDescriptor(value, key)
+      if (!isData(desc)) continue
+      const next = ownState(desc.value, seen)
+      if (next === undefined) continue
+      Object.defineProperty(out, key, {
+        value: next,
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      })
+    }
+    return out
+  } finally {
+    seen.delete(value)
+  }
 }
 
 export function formatEffect(value: unknown): string {
   try {
-    const text = JSON.stringify(value, jsonReplacer, 2)
+    const text = JSON.stringify(ownState(value, new WeakSet()), null, 2)
     return text ?? 'undefined'
   } catch {
     return String(value)
   }
 }
 
-/** A structured-clone copy. postMessage cannot send a smart object or a bigint. */
+/** A plain copy postMessage can send. A smart object and a bigint cannot travel as-is. */
 export function plainJson(value: unknown): unknown {
-  const text = JSON.stringify(value, jsonReplacer)
-  if (text === undefined) return undefined
-  return JSON.parse(text) as unknown
+  return ownState(value, new WeakSet())
 }
 
 /**

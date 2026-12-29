@@ -11,6 +11,34 @@ const view: TxView = {
 }
 
 describe('confirmation card', () => {
+  it('shows the contract own fields when toJSON hides them', () => {
+    class Payment {
+      balance = 'real-balance'
+      note = 'own-note'
+      toJSON() {
+        return {}
+      }
+    }
+    class Spoofed {
+      balance = 'real-balance'
+      toJSON() {
+        return { balance: 'spoofed-secret' }
+      }
+    }
+    render(
+      <ConfirmationCard
+        effect={{ res: new Payment(), env: new Spoofed() }}
+        view={view}
+        onConfirm={() => {}}
+        onDecline={() => {}}
+      />,
+    )
+    const card = screen.getByTestId('confirmation-card')
+    expect(card).toHaveTextContent('real-balance')
+    expect(card).toHaveTextContent('own-note')
+    expect(card).not.toHaveTextContent('spoofed-secret')
+  })
+
   it('shows the effect, the amounts, and declines without confirming', async () => {
     const user = userEvent.setup()
     let confirmed = false
