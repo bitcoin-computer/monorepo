@@ -18,7 +18,9 @@ To describe the behavior of `Contract` more precisely, let `obj` be an object of
 1. a property of `obj` is assigned outside of a method of `obj`,
 2. a property `_id`, `_rev`, and `_root` is assigned,
 3. `this` is assigned to in the constructor of `C`, or
-4. a method of `obj` is called with an argument that is not a primitive, a smart object, a mocked object or an array of those. A function would run as the method, and the fields of a plain object would be trusted like those of a smart object. Constructors are not affected.
+4. a method of `obj` is called with an argument that is not a primitive, a smart object, a mocked object or an array of those. An array may only hold elements: no other property, no getter, and no class of its own. A function would run as the method, and the fields of a plain object would be trusted like those of a smart object. Constructors are not affected.
+
+A method gets its own frozen copy of an array argument, so the caller cannot change it while the method runs, and a method that changes it throws an error. The smart objects in it are the same objects. To change the list, copy it first, and return it if the caller needs it: `list = obj.withMine(list)`. An array that a method stores (`this.items = list`) can be changed.
 
 To initialize objects without violating rule 3. an initialization object can be passed into `super` in a constructor:
 
