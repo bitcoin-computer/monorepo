@@ -90,8 +90,9 @@ export const getErrorMessage = (error) => {
         return down;
     if (isMissingOrSpentError(error))
         return OLD_REVISION_MESSAGE;
-    if (error?.response?.data?.error ===
-        'mandatory-script-verify-flag-failed (Operation not valid with the current stack size)')
+    if (error?.name === 'MissingSignatureError' ||
+        error?.response?.data?.error ===
+            'mandatory-script-verify-flag-failed (Operation not valid with the current stack size)')
         return 'You are not authorized to make changes to this smart object';
     if (error?.response?.data?.error)
         return error?.response?.data?.error;

@@ -530,7 +530,7 @@ describe.skip('Election', () => {
         )
         expect(true).to.eq(false)
       } catch (error) {
-        expect((error as Error).message.includes('mandatory-script-verify-flag-failed')).eq(true)
+        expect((error as Error).name).eq('MissingSignatureError')
       }
     })
 

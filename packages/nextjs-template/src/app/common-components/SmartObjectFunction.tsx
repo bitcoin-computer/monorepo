@@ -6,8 +6,9 @@ import { ComputerContext } from "./ComputerContext";
 
 export const getErrorMessage = (error: any): string => {
   if (
+    error?.name === "MissingSignatureError" ||
     error?.response?.data?.error ===
-    "mandatory-script-verify-flag-failed (Operation not valid with the current stack size)"
+      "mandatory-script-verify-flag-failed (Operation not valid with the current stack size)"
   )
     return "You are not authorized to make changes to this smart object";
   if (error?.response?.data?.error) return error?.response?.data?.error;

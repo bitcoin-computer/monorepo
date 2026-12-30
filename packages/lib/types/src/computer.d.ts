@@ -5,6 +5,7 @@ import { Transaction } from './transaction.js'
 import {
   SmartContract,
   EvaluatedEffect,
+  NewArguments,
   TransitionJSON,
   Address,
   RevString,
@@ -45,7 +46,7 @@ declare class Computer {
   brandMetadata<T>(value: T, seen?: WeakMap<object, any>): T
   new<T extends Class>(
     constructor: T,
-    args?: ConstructorParameters<T>,
+    args?: NewArguments<T>,
     mod?: string,
   ): Promise<SmartContract<T>>
   private _getTXOsFamily
@@ -100,6 +101,7 @@ declare class Computer {
   getAncestors(location: string, verbosity: 1): Promise<Map<string, string>>
   getAncestors(location: string, verbosity?: number): Promise<string[]>
   private wrappedEncode
+  private wrapEffect
   encode(json: Partial<TransitionJSON & FundOptions & SigOptions & MockOptions>): Promise<{
     tx: Transaction | null
     effect: EvaluatedEffect
@@ -110,13 +112,14 @@ declare class Computer {
     mod,
   }: {
     constructor: T
-    args: ConstructorParameters<T>
+    args: NewArguments<T>
     mod?: ModString
   }): Promise<{
     tx: Transaction | null
     effect: EvaluatedEffect
     db: Db
   }>
+  private newTransition
   private readonly classExportsByMod
   private bindsClass
   encodeCall<T extends Class, K extends keyof InstanceType<T>>({
