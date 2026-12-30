@@ -54,7 +54,7 @@
     "test": "mocha --config .mocharc.json",
     "test:ci": "mocha --config .mocharc.json --retries 3 --exit --timeout 40000",
     "test:rerun": "node ../../scripts/rerun-failed.js",
-    "up": "docker compose -f docker-compose.yml up",
+    "up": "node scripts/prepare-chain-mount.mjs && docker compose -f docker-compose.yml up",
     "up:regtest": "sh ./scripts/up-regtest.sh up"
   },
   "dependencies": {
