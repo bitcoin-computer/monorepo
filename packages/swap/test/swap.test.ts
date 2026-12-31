@@ -264,7 +264,7 @@ describe('checkSwapTx compares the swap with one it builds itself', () => {
     const tx = await offer()
     tx.updateInput(0, { txId: otherTxId, index: 0 })
     // decode reads the objects from the inputs, so it may refuse first.
-    await expectRefused(tx, /^(Unexpected inputs|Transaction metadata has no env\.)$/)
+    await expectRefused(tx, 'Invalid transaction ioMap.')
   })
 
   it('refuses a swap under another module', async () => {
