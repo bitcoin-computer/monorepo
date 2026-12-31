@@ -9,6 +9,7 @@ import {
   rmSync,
   statSync,
   symlinkSync,
+  unlinkSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -70,11 +71,11 @@ test('rejects symlinks and directories at the config target', (t) => {
   const { run, data, dest, src, root } = fixture(t)
   symlinkSync(root, data)
   run(false)
-  rmSync(data)
+  unlinkSync(data)
   mkdirSync(data)
   symlinkSync(src, dest)
   run(false)
-  rmSync(dest)
+  unlinkSync(dest)
   mkdirSync(dest)
   run(false)
   assert.equal(readFileSync(src, 'utf8'), 'unchanged')
