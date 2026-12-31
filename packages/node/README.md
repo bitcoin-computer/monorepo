@@ -57,7 +57,7 @@ npm run up
 
 `npm run up` stays in the foreground. Leave that terminal open. It starts Postgres, Litecoin, and the API. The API listens on http://127.0.0.1:1031. It mounts the `litecoin.conf` you copied. `BITCOIN_RPC_PASSWORD` in `.env` matches the `rpcauth` line in that file.
 
-On a fresh data directory, Docker Desktop can fail to mount the chain configuration. `npm run up` and `npm run up:regtest` prepare an empty mount target in the selected chain data directory if it is missing. Compose still mounts your selected configuration over it. Existing regular files are preserved.
+On a fresh data directory, Docker Desktop can fail to mount the chain configuration. `npm run up` and `npm run up:regtest` prepare an empty mount target in the selected chain data directory if it is missing. Compose still mounts your selected configuration over it. Existing regular files are preserved. On Linux, the coin daemon may restrict access to the data directory after startup. If your user cannot traverse that directory on a subsequent start, the helper warns and leaves the nested config mount to Docker. It never changes ownership or permissions.
 
 If you start Compose directly, first run `node scripts/prepare-chain-mount.mjs` from this package with the same project and environment options as Compose, for example `node scripts/prepare-chain-mount.mjs --env-file .env`. Repeat this after removing the chain data directory.
 

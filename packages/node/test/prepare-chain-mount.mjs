@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import {
+  chmodSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   realpathSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs'
@@ -39,6 +41,7 @@ function fixture(t) {
     })
     assert.ifError(result.error)
     assert.equal(result.status, success ? 0 : 1, result.stderr)
+    return result.stderr
   }
   return { root, data, src, dest, volumes, run }
 }
@@ -75,4 +78,36 @@ test('rejects symlinks and directories at the config target', (t) => {
   mkdirSync(dest)
   run(false)
   assert.equal(readFileSync(src, 'utf8'), 'unchanged')
+})
+
+const linuxUser = process.platform === 'linux' && process.getuid() !== 0
+
+test('restarts with a private chain directory on Linux', { skip: !linuxUser }, (t) => {
+  const { run, data, dest, src } = fixture(t)
+  run()
+  writeFileSync(dest, 'existing')
+  const before = statSync(dest)
+  chmodSync(data, 0o000)
+  try {
+    assert.match(run(), /Docker must resolve the config mount/)
+    assert.equal(statSync(data).mode & 0o777, 0)
+    rmSync(src)
+    run(false)
+  } finally {
+    chmodSync(data, 0o700)
+  }
+  assert.equal(statSync(dest).ino, before.ino)
+  assert.equal(readFileSync(dest, 'utf8'), 'existing')
+})
+
+test('rejects a missing target in a searchable read-only directory', { skip: !linuxUser }, (t) => {
+  const { run, data, dest } = fixture(t)
+  run()
+  rmSync(dest)
+  chmodSync(data, 0o500)
+  try {
+    assert.match(run(false), /EACCES/)
+  } finally {
+    chmodSync(data, 0o700)
+  }
 })

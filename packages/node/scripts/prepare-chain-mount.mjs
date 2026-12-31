@@ -1,7 +1,7 @@
 // Docker Desktop can reject the nested config bind when its target is absent.
 // Let Compose resolve the same env file, interpolation and paths used by up.
 import { execFileSync } from 'node:child_process'
-import { closeSync, lstatSync, mkdirSync, openSync, statSync } from 'node:fs'
+import { accessSync, closeSync, constants, lstatSync, mkdirSync, openSync, statSync } from 'node:fs'
 import { basename, dirname, join, relative, sep } from 'node:path'
 
 const model = JSON.parse(
@@ -27,11 +27,13 @@ if (
 }
 
 let directory = process.cwd()
+let created = false
 for (const part of parts) {
   directory = join(directory, part)
   if (part === 'blockchain-data') {
     try {
       mkdirSync(directory)
+      created = true
     } catch (error) {
       if (error.code !== 'EEXIST') throw error
     }
@@ -39,10 +41,26 @@ for (const part of parts) {
   if (!lstatSync(directory).isDirectory()) throw new Error('Unsafe chain directory ' + directory)
 }
 
-const target = join(directory, basename(conf.target))
-try {
-  closeSync(openSync(target, 'wx', 0o600))
-} catch (error) {
-  if (error.code !== 'EEXIST') throw error
-  if (!lstatSync(target).isFile()) throw new Error('Unsafe chain config target ' + target)
+function prepareTarget() {
+  // A Linux coin daemon can make its bind mount private after the first start.
+  // Only Docker can resolve the nested target then. Leave its permissions alone.
+  if (process.platform === 'linux' && !created) {
+    try {
+      accessSync(directory, constants.X_OK)
+    } catch (error) {
+      if (error.code !== 'EACCES') throw error
+      console.warn('Chain data directory is private. Docker must resolve the config mount.')
+      return
+    }
+  }
+
+  const target = join(directory, basename(conf.target))
+  try {
+    closeSync(openSync(target, 'wx', 0o600))
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error
+    if (!lstatSync(target).isFile()) throw new Error('Unsafe chain config target ' + target)
+  }
 }
+
+prepareTarget()
