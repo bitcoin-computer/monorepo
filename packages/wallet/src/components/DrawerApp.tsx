@@ -22,6 +22,7 @@ import { loadPrevout, prevoutAt, prevoutsForInputs } from '../provider/prevout'
 import { signerFromMnemonic, signListedInputs } from '../provider/sign'
 import { FRAME_CHANNEL, type FrameResponse } from '../frame/protocol'
 import { Button } from '@/components/ui/button'
+import { chainName, networkName } from './format'
 
 async function askFrame(
   frame: Window,
@@ -195,9 +196,14 @@ function DrawerHost({
   }, [controller, config.frameAncestors, inbox])
 
   return (
-    <div className="mx-auto min-h-screen max-w-lg bg-background p-4 text-foreground">
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <h2 className="text-2xl font-bold">Wallet</h2>
+    <div className="bc-canvas mx-auto flex min-h-screen max-w-lg flex-col p-4 text-foreground sm:p-5">
+      <div className="mb-5 flex items-center justify-between gap-3 border-b border-border pb-4">
+        <div className="min-w-0">
+          <h1 className="text-xl leading-7 font-bold tracking-[-0.01em]">Sign request</h1>
+          <p className="mt-1 text-sm leading-5 text-muted-foreground">
+            {chainName(config.chain)} {networkName(config.network).toLowerCase()}
+          </p>
+        </div>
         <Button
           type="button"
           variant="outline"
@@ -228,14 +234,19 @@ function DrawerHost({
           }}
         />
       ) : controller.hasRequest ? (
-        <div className="space-y-3">
-          <p className="text-sm text-muted-foreground">A request is being prepared.</p>
+        <div className="bc-panel space-y-4 p-5">
+          <p className="text-sm leading-5 text-muted-foreground">
+            Preparing the transaction. You can cancel before you sign.
+          </p>
           <Button type="button" variant="outline" onClick={() => controller.decline()}>
             Cancel
           </Button>
         </div>
       ) : (
-        <p className="text-sm text-muted-foreground">Waiting for a request.</p>
+        <p className="bc-panel p-5 text-sm leading-5 text-muted-foreground">
+          This wallet is unlocked. An app can ask you to sign. Nothing is signed until you press
+          Confirm.
+        </p>
       )}
     </div>
   )

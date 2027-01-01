@@ -172,6 +172,7 @@ function connectSrcList(config: { nodeUrl: string; dev: boolean; connectSrc?: st
  * unsafe-eval or sandbox, so the frame page has its own response header.
  *
  * frame-ancestors also drops the user-content origin. The wallet does not embed it.
+ * Formular is embedded in CSS as a data URL, so font-src allows data:.
  */
 export function contentSecurityPolicy(config: {
   nodeUrl: string
@@ -192,7 +193,7 @@ export function contentSecurityPolicy(config: {
     scriptSrc,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data:",
-    "font-src 'self'",
+    "font-src 'self' data:",
     `connect-src ${connectSrcList(config)}`,
     `frame-src ${frameSrc}`,
     `frame-ancestors ${ancestors}`,
@@ -247,7 +248,7 @@ export function frameContentSecurityPolicy(config: {
     scriptSrc,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data:",
-    "font-src 'self'",
+    "font-src 'self' data:",
     `connect-src ${connectSrcList(config)}`,
     `frame-ancestors ${framePageAncestors(config)}`,
     "base-uri 'none'",

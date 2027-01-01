@@ -1,6 +1,7 @@
 import { PreSignView, type EffectView } from '@bitcoin-computer/components'
 import type { TxView } from '../provider/decode'
 import { sighashNote } from '../provider/sign'
+import { Button } from '@/components/ui/button'
 
 function Rows({
   title,
@@ -10,21 +11,21 @@ function Rows({
   rows: { value: number | null; label: string; extra?: string }[]
 }) {
   return (
-    <div className="mb-4">
-      <h3 className="text-sm font-semibold mb-2 dark:text-white">{title}</h3>
-      <ul className="text-sm space-y-2">
+    <div className="py-1">
+      <h3 className="bc-kicker">{title}</h3>
+      <ul className="mt-3 space-y-3 text-sm leading-5">
         {rows.map((row, index) => (
-          <li key={`${title}-${index}`} className="break-all text-gray-800 dark:text-gray-100">
+          <li key={`${title}-${index}`} className="break-all text-foreground">
             {row.value === null ? (
               <span>{row.label}</span>
             ) : (
               <>
-                <span className="font-mono">{row.value} satoshis</span>
-                <span className="mx-2 text-gray-400">·</span>
+                <span className="bc-mono tabular-nums">{row.value} satoshis</span>
+                <span className="mx-2 text-muted-foreground">·</span>
                 <span>{row.label}</span>
               </>
             )}
-            {row.extra ? <span className="block text-xs text-gray-500">{row.extra}</span> : null}
+            {row.extra ? <span className="bc-mono-sm mt-0.5 block text-muted-foreground">{row.extra}</span> : null}
           </li>
         ))}
       </ul>
@@ -51,17 +52,24 @@ export function ConfirmationCard({
     return note ? [note] : []
   })
   return (
-    <section data-testid="confirmation-card" className="space-y-4" aria-label="Confirm transaction">
+    <section data-testid="confirmation-card" className="space-y-5" aria-label="Confirm transaction">
+      <div>
+        <h2 className="text-xl leading-7 font-bold tracking-[-0.01em]">Review before you sign</h2>
+        <p className="mt-2 text-sm leading-5 text-muted-foreground">
+          Nothing is signed until you press Confirm. You can decline and leave the funds where they
+          are.
+        </p>
+      </div>
       {effect ? (
-        <PreSignView effect={effect} note="Effect from the transaction builder." />
+        <div className="bc-inset p-3 sm:p-4">
+          <PreSignView effect={effect} note="Effect from the transaction builder." />
+        </div>
       ) : (
-        <p className="text-sm text-gray-500">
+        <p className="bc-banner bc-banner-info">
           No state preview was attached. The inputs and outputs below are what you sign.
         </p>
       )}
-      {view.partial ? (
-        <p className="text-sm dark:text-white">This transaction is partial.</p>
-      ) : null}
+      {view.partial ? <p className="bc-banner bc-banner-warning">This transaction is partial.</p> : null}
       <Rows
         title="Inputs"
         rows={view.inputs.map((input) => ({
@@ -71,39 +79,24 @@ export function ConfirmationCard({
         }))}
       />
       {notes.map((note) => (
-        <p key={note} className="text-sm dark:text-white">
+        <p key={note} className="bc-banner bc-banner-info">
           {note}
         </p>
       ))}
       <Rows title="Outputs" rows={view.outputs} />
       {view.partial || view.fee === null ? null : (
-        <>
-          <p className="text-sm dark:text-white">
-            BCDB's fee: <span className="font-mono">{view.bcdbFee ?? 0} satoshis</span>
+        <div className="bc-inset px-4 py-3">
+          <p className="text-sm leading-5 text-foreground">
+            BCDB's fee: <span className="bc-mono">{view.bcdbFee ?? 0} satoshis</span>
           </p>
-          <p className="text-sm dark:text-white">
-            Network fee:{' '}
-            <span className="font-mono">{view.fee} satoshis</span>
+          <p className="mt-1 text-sm leading-5 text-foreground">
+            Network fee: <span className="bc-mono">{view.fee} satoshis</span>
           </p>
-        </>
+        </div>
       )}
-      <div className="flex gap-2">
-        <button
-          type="button"
-          className="flex-1 text-white bg-blue-700 hover:bg-blue-800 font-medium rounded-lg text-sm px-5 py-2.5 disabled:opacity-50"
-          onClick={onConfirm}
-          disabled={busy}
-        >
-          Confirm
-        </button>
-        <button
-          type="button"
-          className="flex-1 text-gray-900 bg-white border border-gray-300 font-medium rounded-lg text-sm px-5 py-2.5"
-          onClick={onDecline}
-          disabled={busy}
-        >
-          Decline
-        </button>
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <Button type="button" variant="outline" className="flex-1" onClick={onDecline} disabled={busy}>Decline</Button>
+        <Button type="button" className="flex-1" onClick={onConfirm} disabled={busy}>Confirm</Button>
       </div>
     </section>
   )

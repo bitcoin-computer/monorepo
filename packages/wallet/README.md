@@ -23,10 +23,13 @@ Without a `.env` file the wallet uses Litecoin regtest, a private test chain whe
 
 ## Using the Wallet
 
-- **Create or restore.** Click **Create a wallet** and write down the 12 words. They are shown only once. Check **I have written down this phrase**, choose a password of at least 8 characters, and click **Save wallet**. **Restore a wallet** takes an existing 12-word phrase instead.
-- **Fund.** On regtest, click **Fund** in the sidebar to receive 1 LTC of test coins from the node. If that fails, copy **Address** and run `npm run fund ltc <address>` from `packages/node` (see [Fund the Wallet](../node/README.md#fund-the-wallet)).
-- **Send.** The **Send** page sends coins to an address. On mainnet it first checks the address against the OFAC sanctions list.
-- **Lock and unlock.** Click **Lock** in the sidebar when you are done. Reloading or closing the tab locks the wallet too. To unlock, enter your password, or click **Unlock with a passkey** if you saved one for this wallet.
+- **Create or restore.** Click **Create a wallet** and write down the 12 words. They are shown only once. Check **I have written down this phrase**, choose a password of at least 8 characters, and click **Save wallet**. **Restore a wallet** takes an existing 12-word phrase instead. The screen shows the chain and network before you start.
+- **Home.** After unlock, the wallet opens on your balance. **Send** and **Receive** are the primary actions. On regtest, **Fund** adds test coins.
+- **Receive.** The **Receive** page shows the address, a QR code, and which chain and network that address belongs to.
+- **Send.** **Send** asks for a recipient and an amount. The fee rate stays at 2 satoshis per byte unless you open **Fee rate**. **Send** then shows the amount, recipient, network, and fee rate. Coins move only after **Confirm send**. On mainnet the recipient is checked against the OFAC sanctions list before that review.
+- **Objects.** **Objects** lists the smart objects this wallet owns and, when you open one, its public fields. Updating an object happens in an app. The wallet shows the new state on the confirmation card before it signs.
+- **Fund.** On regtest, click **Fund** to receive 1 LTC of test coins from the node. If that fails, copy the address and run `npm run fund ltc <address>` from `packages/node` (see [Fund the Wallet](../node/README.md#fund-the-wallet)).
+- **Lock and unlock.** Click **Lock** in the sidebar when you are done. Reloading or closing the tab locks the wallet too. To unlock, enter your password, or click **Unlock with a passkey** if you saved one for this wallet. **Forget this wallet on this device** asks you to confirm, then removes the encrypted phrase from this browser.
 
 ## Connecting an App
 

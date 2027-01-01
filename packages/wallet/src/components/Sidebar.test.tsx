@@ -21,7 +21,11 @@ describe('SideBar', () => {
       </ComputerContext.Provider>,
     )
     expect(screen.queryByRole('link', { name: 'Assets', hidden: true })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Home', hidden: true })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Send', hidden: true })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Receive', hidden: true })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Objects', hidden: true })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Account', hidden: true })).toBeInTheDocument()
   })
 
   it('shows an error when the balance cannot be loaded', async () => {

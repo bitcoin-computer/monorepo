@@ -7,17 +7,32 @@ import {
   ComputerContext,
   ObjectLinks,
 } from '@bitcoin-computer/components'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Send } from './components/Send'
+import { Home } from './components/Home'
+import { Receive } from './components/Receive'
+import { Objects } from './components/Objects'
 import { WalletGate } from './components/WalletGate'
 import { Details } from './components/Details'
 import Transactions from './components/Transactions'
 import { SideBar } from './components/Sidebar'
+import { Mark } from './components/Mark'
 import { Gate } from './components/Gate'
 import { DrawerApp } from './components/DrawerApp'
 import { readConfig } from './config'
 import { openKeystore, type Keystore, type Session } from './keystore'
 import type { WalletConfig } from './wallet-env'
+
+function Boot({ children }: { children: ReactNode }) {
+  return (
+    <div className="bc-canvas flex min-h-screen items-center justify-center px-6 py-16 text-foreground">
+      <div className="w-full max-w-md text-center">
+        <Mark className="mx-auto mb-5 size-10" />
+        {children}
+      </div>
+    </div>
+  )
+}
 
 export default function App({
   config: configProp,
@@ -66,9 +81,11 @@ export default function App({
 
   if (!config || !keystore) {
     return (
-      <p className="bg-background p-8 text-sm text-destructive" role="alert">
-        {loaded.error || 'Invalid wallet configuration.'}
-      </p>
+      <Boot>
+        <p className="bc-alert text-left" role="alert">
+          {loaded.error || 'Invalid wallet configuration.'}
+        </p>
+      </Boot>
     )
   }
 
@@ -77,20 +94,21 @@ export default function App({
 
   if (phase === 'loading') {
     return (
-      <div className="mx-auto min-h-screen max-w-lg bg-background p-8 text-foreground">
-        <h2 className="text-center text-4xl font-bold">Bitcoin Computer Wallet</h2>
-      </div>
+      <Boot>
+        <h1 className="text-[32px] leading-10 font-bold tracking-[-0.01em]">Bitcoin Computer Wallet</h1>
+        <div className="bc-skeleton mx-auto mt-6 h-2 w-24" aria-hidden="true" />
+      </Boot>
     )
   }
 
   if (phase === 'error') {
     return (
-      <div className="mx-auto min-h-screen max-w-lg bg-background p-8 text-foreground">
-        <h2 className="mb-4 text-center text-4xl font-bold">Bitcoin Computer Wallet</h2>
-        <p className="text-sm text-destructive" role="alert">
+      <Boot>
+        <h1 className="text-[32px] leading-10 font-bold tracking-[-0.01em]">Bitcoin Computer Wallet</h1>
+        <p className="bc-alert mt-6 text-left" role="alert">
           This browser cannot store the wallet.
         </p>
-      </div>
+      </Boot>
     )
   }
 
@@ -136,12 +154,15 @@ export default function App({
         <UtilsContext.UtilsProvider>
           <ComputerContext.Provider value={computer}>
             <WalletGate computer={computer}>
-              <SideBar onLock={lock} />
-              <div className="bg-background p-4 text-foreground sm:ml-64">
-                <div className="min-h-screen max-w-7xl p-8">
+              <div className="min-h-screen bg-background text-foreground">
+                <SideBar onLock={lock} />
+                <div className="bc-canvas min-h-screen md:pl-64">
+                  <main className="w-full max-w-3xl px-4 py-6 md:px-8 md:py-10">
                   <Routes>
-                    <Route path="/" element={<Send />} />
+                    <Route path="/" element={<Home />} />
                     <Route path="/send" element={<Send />} />
+                    <Route path="/receive" element={<Receive />} />
+                    <Route path="/objects" element={<Objects />} />
                     <Route path="/transactions" element={<Transactions />} />
                     <Route
                       path="/transactions/:txn"
@@ -152,8 +173,10 @@ export default function App({
                       }
                     />
                     <Route path="/details" element={<Details />} />
+                    <Route path="/account" element={<Details />} />
                     <Route path="*" element={<Error404 />} />
                   </Routes>
+                  </main>
                 </div>
               </div>
             </WalletGate>
