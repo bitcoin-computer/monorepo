@@ -1,0 +1,11 @@
+[Unit]
+Description=Start the existing Bitcoin Computer sync container for Compose project %i
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/bcn-sync-start %i
+Restart=no
+
+[Install]
+WantedBy=docker.service

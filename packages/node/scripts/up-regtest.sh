@@ -341,6 +341,7 @@ for raw in $chain_list; do
   fi
 
   if [ "$action" = up ]; then
+    node scripts/prepare-chain-mount.mjs -p "$project" --env-file "$out"
     docker compose -p "$project" -f docker-compose.yml --env-file "$out" up -d
     record_stack "$chain"
     record_hosts "$chain" "$bcn_host" "$pg_host" "$zmq_host" "$rpc_host"

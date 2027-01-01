@@ -42,6 +42,9 @@ ON "Block"("height");
 CREATE INDEX "InputBlockHashIndex"
 ON "Input"("blockHash");
 
+CREATE INDEX IF NOT EXISTS idx_input_outputSpent
+ON "Input"("outputSpent");
+
 CREATE INDEX "OutputAddressIndex"
 ON "Output"("address");
 
@@ -98,6 +101,13 @@ ON "Module"("blockHeight");
 
 CREATE VIEW "Utxos" AS
 SELECT "rev", "address", "satoshis", "asm", "timestamp", "blockHash"
-FROM "Output" WHERE "isObject" = false AND NOT EXISTS
-(SELECT 1 FROM "Input" ip WHERE "ip"."outputSpent" = "Output"."rev")
+FROM "Output" WHERE "isObject" = false
+  AND ("blockHash" IS NOT NULL OR "staleSince" IS NULL)
+  AND NOT EXISTS
+(SELECT 1 FROM "Input" ip WHERE "ip"."outputSpent" = "Output"."rev"
+  AND (ip."blockHash" IS NOT NULL OR NOT EXISTS (
+    SELECT 1 FROM "Output" spender
+    WHERE split_part(spender.rev, ':', 1) = split_part(ip."spendingInput", ':', 1)
+      AND spender."blockHash" IS NULL AND spender."staleSince" IS NOT NULL
+  )))
 
