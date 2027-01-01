@@ -95,6 +95,56 @@ Postgres data lives in a Docker volume named `bcn-db-<chain>-<network>`. Litecoi
 
 After an upgrade, the index lives in the Docker volume. An old `chain-setup/<chain>/<network>/db-data` directory can be deleted. The node indexes the chain once into the new volume.
 
+### Upgrade an existing UTXO index
+
+A new database already has the live-output filter and the index on
+`Input.outputSpent`. Restarting PostgreSQL leaves existing views unchanged.
+With the old view, balances can count outputs of evicted transactions during
+the cleanup grace period.
+
+Use [001-live-utxos.sql](db/migrations/001-live-utxos.sql) on PostgreSQL 15
+databases created with the split API/writer schema from #624 or the earlier
+#628 builds. Older databases still require the fresh index described in #624.
+Keep the original volume and a verified backup until the upgrade is accepted.
+
+1. Schedule downtime. Creating the index can block reads and writes. Allow
+   space for the index, temporary files and WAL. The five-second timeout
+   limits lock acquisition, not the duration of the index build.
+2. From the deployed node directory, use the same Docker context, Compose
+   project, files and environment as the running stack. The examples below
+   assume the default Compose invocation. Check the project, chain, network,
+   mounted volume and target database before proceeding. Disable the optional
+   sync startup hook during maintenance. Stop the API, sync and other clients
+   while leaving the database running.
+3. Back up the stopped application's database using your normal procedure.
+   Verify the backup can be restored. Run the migration as the database owner
+   from the matching release checkout.
+
+```sh
+docker compose ps -a
+docker compose stop bcn sync
+docker compose exec -T db sh -ec 'psql -X -h /var/run/postgresql -p "${POSTGRES_PORT:-5432}" -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "\\conninfo"'
+```
+
+After confirming the database identity and backup, run this command once.
+
+```sh
+docker compose exec -T db sh -ec 'psql -X -h /var/run/postgresql -p "${POSTGRES_PORT:-5432}" -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
+  < db/migrations/001-live-utxos.sql
+```
+
+The migration checks the old view, replaces it in place if needed, verifies
+the index and commits both changes together. It is safe to rerun on the same
+supported schema. An error before commit rolls back both changes. If the
+outcome is uncertain, inspect the database and rerun the migration before
+starting clients. Investigate a rejected view or index without dropping it.
+
+After success, recreate the API and sync services using the matching image
+and Compose configuration. Check the balances, API health and worker cursors,
+then restore the previous startup policy. For a rollback after commit, stop
+clients and restore the verified backup and matching previous application
+version together. Never run `npm run clean` as part of this procedure.
+
 ## Running the synchronization service
 
 Use a matching node image with both `dist/bcn.supervise.mjs` and
