@@ -85,7 +85,7 @@ function ModuleMeta({ record, fromIndex }: { record: ModuleRecord; fromIndex: bo
           {record.blockHash ? (
             <Link
               to={`/block/${record.blockHash}`}
-              className="font-medium text-primary hover:underline"
+              className="font-medium text-[var(--bc-text-link)] hover:underline"
             >
               {record.blockHash}
             </Link>
@@ -106,7 +106,7 @@ function ModuleMeta({ record, fromIndex }: { record: ModuleRecord; fromIndex: bo
           {txId ? (
             <Link
               to={`/transactions/${txId}`}
-              className="font-medium text-primary hover:underline"
+              className="font-medium text-[var(--bc-text-link)] hover:underline"
             >
               {txId}
             </Link>
@@ -238,7 +238,7 @@ export function Module() {
         actions={
           <Link
             to="/modules"
-            className="text-xs sm:text-sm font-medium text-primary hover:underline"
+            className="text-xs sm:text-sm font-medium text-[var(--bc-text-link)] hover:underline"
           >
             ← All modules
           </Link>

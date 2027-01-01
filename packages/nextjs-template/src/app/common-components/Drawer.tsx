@@ -6,13 +6,26 @@ import { createOpenStore } from "./openStore";
 
 const drawers = createOpenStore();
 
-function ShowDrawer({ text, id }: { text: ReactNode; id: string }) {
+function ShowDrawer({
+  text,
+  id,
+  className,
+}: {
+  text: ReactNode;
+  id: string;
+  className?: string;
+}) {
   return (
     <button
       type="button"
       aria-controls={id}
       onClick={() => drawers.setOpen(id, true)}
-      className="m-0 cursor-pointer border-0 bg-transparent p-0 font-inherit text-inherit"
+      className={[
+        "m-0 block w-full cursor-pointer border-0 bg-transparent text-left font-inherit text-inherit md:w-auto",
+        className,
+      ]
+        .filter(Boolean)
+        .join(" ")}
     >
       {text}
     </button>

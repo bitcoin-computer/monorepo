@@ -64,11 +64,13 @@ export function StartGameModalContent({
   const computer = useContext(ComputerContext)
   const navigate = useNavigate()
   const { showLoader, toast } = UtilsContext.useUtilsComponents()
+  const [submitting, setSubmitting] = useState(false)
 
   const onSubmit = async (e: React.SyntheticEvent) => {
     e.preventDefault()
-    if (!challenge || !chess) return
+    if (submitting || !challenge || !chess) return
     try {
+      setSubmitting(true)
       showLoader(true)
 
       const helper = ChessContractHelper.fromModSpecs(
@@ -116,6 +118,7 @@ export function StartGameModalContent({
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Error occurred!')
     } finally {
+      setSubmitting(false)
       showLoader(false)
     }
   }
@@ -166,7 +169,7 @@ export function StartGameModalContent({
             This challenge has already been accepted.
           </div>
         )}
-        <Button disabled={accepted || canceled} type="submit">
+        <Button disabled={accepted || canceled || submitting} type="submit">
           Accept & Deposit
         </Button>
       </div>

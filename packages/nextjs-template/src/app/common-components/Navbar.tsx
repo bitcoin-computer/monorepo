@@ -96,7 +96,7 @@ function SignInItem({ onNavigate }: { onNavigate?: () => void }) {
         size="sm"
         onClick={() => {
           onNavigate?.();
-          // Opening on the same click is also an outside press on the mounted dialog.
+          // Open on the next turn so this click is not treated as an outside press.
           window.setTimeout(() => Modal.showModal(signInModal), 0);
         }}
       >
@@ -177,8 +177,8 @@ export function NotLoggedMenu({ onNavigate }: { onNavigate?: () => void }) {
 
 function WalletItem({ onNavigate }: { onNavigate?: () => void }) {
   return (
-    <li className={navLinkClass} onClickCapture={onNavigate}>
-      <Drawer.ShowDrawer text="Wallet" id="wallet-drawer" />
+    <li onClickCapture={onNavigate}>
+      <Drawer.ShowDrawer text="Wallet" id="wallet-drawer" className={navLinkClass} />
     </li>
   );
 }

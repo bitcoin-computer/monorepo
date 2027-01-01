@@ -76,8 +76,7 @@ function SignInItem({ onNavigate }: { onNavigate?: () => void }) {
         size="sm"
         onClick={() => {
           onNavigate?.()
-          // The shared sign-in dialog stays mounted, so Radix treats the trusted
-          // click that opens it as an outside press and closes it on the same turn.
+          // Open on the next turn so this click is not treated as an outside press.
           window.setTimeout(() => Modal.showModal(signInModal), 0)
         }}
       >
@@ -89,8 +88,8 @@ function SignInItem({ onNavigate }: { onNavigate?: () => void }) {
 
 function WalletItem({ onNavigate }: { onNavigate?: () => void }) {
   return (
-    <li className={navLinkClass} onClickCapture={onNavigate}>
-      <Drawer.ShowDrawer text="Wallet" id="wallet-drawer" />
+    <li onClickCapture={onNavigate}>
+      <Drawer.ShowDrawer text="Wallet" id="wallet-drawer" className={navLinkClass} />
     </li>
   )
 }

@@ -161,7 +161,7 @@ export function Block() {
                     <HexLink
                       to={`/transactions/${txid}`}
                       value={txid}
-                      className="font-medium text-primary hover:underline break-all"
+                      className="font-medium text-[var(--bc-text-link)] hover:underline break-all"
                       mobile={[12, 10]}
                       desktop="full"
                     />

@@ -35,11 +35,14 @@ function NewGameModalContent({
   const computer = useContext(ComputerContext)
   const { showLoader, toast } = UtilsContext.useUtilsComponents()
   const [formError, setFormError] = useState<string | null>(null)
+  const [submitting, setSubmitting] = useState(false)
 
   const onSubmit = async (e: React.SyntheticEvent) => {
     e.preventDefault()
+    if (submitting) return
     setFormError(null)
     try {
+      setSubmitting(true)
       showLoader(true)
 
       const wager = BigInt(wagerAmount)
@@ -94,6 +97,7 @@ function NewGameModalContent({
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Error occurred!')
     } finally {
+      setSubmitting(false)
       showLoader(false)
     }
   }
@@ -134,7 +138,9 @@ function NewGameModalContent({
         </div>
       </div>
       <div className="p-6">
-        <Button type="submit">Create Game</Button>
+        <Button type="submit" disabled={submitting}>
+          Create Game
+        </Button>
       </div>
     </form>
   )
