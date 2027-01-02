@@ -1,4 +1,4 @@
-import { ChatSc } from './chat'
+import { BARE_MULTISIG_LIMIT, ChatSc, MAX_WRITERS } from './chat'
 
 const alice = '02alice'
 const bob = '02bob'
@@ -10,6 +10,16 @@ function redeemScript(keys: string[]) {
 }
 
 describe('ChatSc', () => {
+  it('keeps the writer limits in the class source that deploy stores', () => {
+    const src = ChatSc.toString()
+    expect(src).not.toContain('MAX_WRITERS')
+    expect(src).not.toContain('BARE_MULTISIG_LIMIT')
+    expect(src).toContain('length >= 15')
+    expect(src).toContain('length <= 3')
+    expect(MAX_WRITERS).toBe(15)
+    expect(BARE_MULTISIG_LIMIT).toBe(3)
+  })
+
   it('sets owners and readers to the creator', () => {
     const chat = new ChatSc('room', alice)
     expect(chat.channelName).toBe('room')

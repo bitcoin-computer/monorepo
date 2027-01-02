@@ -67,7 +67,8 @@ export class ChatSc extends Contract {
     if (!publicKey) throw new Error('A public key is required.')
     this.ensureWriters()
     if (this.writers.includes(publicKey)) return
-    if (this.writers.length >= MAX_WRITERS) throw new Error('A chat can have at most 15 writers.')
+    // Deploy stores this class, not the constants above it.
+    if (this.writers.length >= 15) throw new Error('A chat can have at most 15 writers.')
     this.writers.push(publicKey)
     this.syncOwners()
   }
@@ -100,7 +101,8 @@ export class ChatSc extends Contract {
 
   /** Point `_owners` at the bare-multisig array, or at the P2SH redeem script. */
   syncOwners() {
-    if (this.writers.length <= BARE_MULTISIG_LIMIT) {
+    // Deploy stores this class, not the constants above it. Bare multisig stops at 3 keys.
+    if (this.writers.length <= 3) {
       this._owners = this.writers.slice()
       return
     }
