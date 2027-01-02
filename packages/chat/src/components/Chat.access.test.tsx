@@ -1,0 +1,102 @@
+import { render, screen } from '@testing-library/react'
+import { ComputerContext, UtilsContext } from '@bitcoin-computer/components'
+import type { Computer } from '@bitcoin-computer/lib'
+import { MemoryRouter } from 'react-router-dom'
+
+import { Chat } from './Chat'
+
+const alice = '02alice'
+const bob = '02bob'
+
+function renderChat(overrides: Partial<Computer>) {
+  const computer = {
+    getPublicKey: () => alice,
+    subscribe: async () => () => {},
+    ...overrides,
+  } as Computer
+
+  return render(
+    <UtilsContext.UtilsProvider>
+      <ComputerContext.Provider value={computer}>
+        <MemoryRouter>
+          <Chat chatId="chat-1" />
+        </MemoryRouter>
+      </ComputerContext.Provider>
+    </UtilsContext.UtilsProvider>,
+  )
+}
+
+describe('Chat access', () => {
+  it('shows a private state when sync cannot decrypt', async () => {
+    renderChat({
+      latest: async () => 'rev',
+      sync: async () => {
+        throw new Error('Decryption failure')
+      },
+    })
+
+    expect(await screen.findByRole('heading', { name: 'Private chat' })).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent("You don't have access to this conversation.")
+  })
+
+  it('shows a private state when the key is not a reader', async () => {
+    renderChat({
+      latest: async () => 'rev',
+      sync: async () =>
+        ({
+          channelName: 'Room',
+          messages: [],
+          _owners: [alice],
+          _readers: [bob],
+        }) as never,
+    })
+
+    expect(await screen.findByRole('heading', { name: 'Private chat' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Room' })).not.toBeInTheDocument()
+  })
+
+  it('shows the thread and the reader count when the key can read', async () => {
+    renderChat({
+      latest: async () => 'rev',
+      sync: async () =>
+        ({
+          channelName: 'Room',
+          messages: [JSON.stringify({ text: 'hi', publicKey: bob, time: '1' })],
+          _owners: [alice],
+          _readers: [alice, bob],
+        }) as never,
+    })
+
+    expect(await screen.findByRole('heading', { name: 'Room' })).toBeInTheDocument()
+    expect(screen.getByText('2 participants')).toBeInTheDocument()
+    expect(screen.getByText('hi')).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Message' })).toBeEnabled()
+  })
+
+  it('keeps a legacy public chat readable', async () => {
+    renderChat({
+      latest: async () => 'rev',
+      sync: async () =>
+        ({
+          channelName: 'Room',
+          messages: [],
+          _owners: [alice],
+        }) as never,
+    })
+
+    expect(await screen.findByRole('heading', { name: 'Room' })).toBeInTheDocument()
+    expect(screen.getByText('1 participant')).toBeInTheDocument()
+  })
+
+  it('shows an invalid state for other load errors', async () => {
+    renderChat({
+      latest: async () => {
+        throw new Error('missing')
+      },
+      sync: async () => ({}) as never,
+    })
+
+    expect(await screen.findByRole('heading', { name: 'Not a valid chat' })).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('Not a valid chat')
+  })
+})

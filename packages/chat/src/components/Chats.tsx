@@ -1,10 +1,11 @@
-import { Auth, ComputerContext, Modal, UtilsContext } from '@bitcoin-computer/components'
-import { useContext, useEffect, useState } from 'react'
+import { ComputerContext, Modal, UtilsContext } from '@bitcoin-computer/components'
+import { useContext, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Plus } from 'lucide-react'
 
 import { VITE_CHAT_MOD_SPEC } from '../constants/modSpecs'
 import { ChatSc } from '../contracts/chat'
+import { isDecryptionFailure, isListedChat } from '../lib/chat-access'
 import { Chat } from './Chat'
 import {
   channelInitials,
@@ -38,6 +39,7 @@ function CreateNewChat() {
     try {
       showLoader(true)
       setCreating(true)
+      // ChatSc sets _owners and _readers to the creator, so the chat starts private to them.
       const { tx, effect } = await computer.encode({
         exp: `new ChatSc("${name}", "${computer.getPublicKey()}")`,
         mod: VITE_CHAT_MOD_SPEC,
@@ -142,11 +144,13 @@ function ConversationRow({
 
 export function Chats() {
   const computer = useContext(ComputerContext)
-  const publicKey = Auth.getComputer().getPublicKey()
+  const publicKey = computer.getPublicKey()
   const params = useParams<MyRouteParams>()
   const navigate = useNavigate()
   const chatId = params.id ?? ''
   const [chats, setChats] = useState<ChatSc[]>([])
+  const chatsRef = useRef(chats)
+  chatsRef.current = chats
 
   useEffect(() => {
     onChatCreated = (chat) => {
@@ -184,6 +188,7 @@ export function Chats() {
               result.status === 'fulfilled',
           )
           .map((result) => result.value)
+          .filter((chat) => isListedChat(chat, publicKey))
 
         setChats(successfulChats)
       } catch (error) {
@@ -199,13 +204,38 @@ export function Chats() {
   useEffect(() => {
     let unsubscribe: (() => void) | undefined
     let cancelled = false
+    let recheckChain: Promise<void> = Promise.resolve()
+
+    // A stream event that we cannot decrypt has no chat id. Re-sync chats we already
+    // show and drop the ones that are no longer readable.
+    const forgetUnreadable = async () => {
+      const ids = chatsRef.current.map((chat) => chat._id)
+      if (ids.length === 0) return
+      const unreadable = new Set<string>()
+      for (const id of ids) {
+        try {
+          const latest = await computer.latest(id)
+          const synced = (await computer.sync<typeof ChatSc>(latest)) as SmartContract<typeof ChatSc>
+          if (!isListedChat(synced, publicKey)) unreadable.add(id)
+        } catch (err) {
+          if (isDecryptionFailure(err)) unreadable.add(id)
+        }
+      }
+      if (cancelled || unreadable.size === 0) return
+      setChats((prev) => prev.filter((chat) => !unreadable.has(chat._id)))
+    }
+
     const subscribeToNewChats = async () => {
       unsubscribe = await computer.streamTXOs(
         { mod: VITE_CHAT_MOD_SPEC },
         async ({ rev }) => {
-          const newChat = (await computer.sync<typeof ChatSc>(rev)) as SmartContract<typeof ChatSc>
-          if (cancelled) return
-          if (newChat._owners.includes(publicKey)) {
+          try {
+            const newChat = (await computer.sync<typeof ChatSc>(rev)) as SmartContract<typeof ChatSc>
+            if (cancelled) return
+            if (!isListedChat(newChat, publicKey)) {
+              setChats((prev) => prev.filter((chat) => chat._id !== newChat._id))
+              return
+            }
             setChats((prev) => {
               const exists = prev.findIndex((chat) => chat._id === newChat._id)
               if (exists !== -1) {
@@ -215,6 +245,14 @@ export function Chats() {
               }
               return [...prev, newChat]
             })
+          } catch (err) {
+            if (cancelled) return
+            if (isDecryptionFailure(err)) {
+              recheckChain = recheckChain.catch(() => undefined).then(() => forgetUnreadable())
+              await recheckChain
+              return
+            }
+            console.error('Chat list update error:', err)
           }
         },
         (error) => console.error('Chat list SSE error:', error),

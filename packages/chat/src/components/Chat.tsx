@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { ChevronLeft, RefreshCw, Send, UserPlus } from 'lucide-react'
 
 import { ChatSc } from '../contracts/chat'
+import { canReadChat, isDecryptionFailure, readerCount } from '../lib/chat-access'
 import {
   buildThread,
   channelInitials,
@@ -33,6 +34,7 @@ function AddUserToChat(chatObj: SmartContract<typeof ChatSc>) {
     e.preventDefault()
     try {
       setCreating(true)
+      // invite() adds the key to _owners and _readers.
       await chatObj.invite(publicKey.trim())
       setPublicKey('')
       toast.success('User added to the chat')
@@ -129,7 +131,7 @@ const ChatHeader = ({
         className="text-muted-foreground"
         onClick={() => addUser(chatObj)}
         aria-label="Add user"
-        title={canInvite ? 'Invite someone' : 'Only participants can invite'}
+        title={canInvite ? 'Invite someone' : 'Only owners can invite'}
         disabled={!canInvite}
       >
         <UserPlus />
@@ -332,11 +334,68 @@ function MessagePane({
   )
 }
 
+function AccessState({
+  title,
+  body,
+  alert,
+  refreshing,
+  onRefresh,
+}: {
+  title: string
+  body?: string
+  alert?: boolean
+  refreshing: boolean
+  onRefresh: () => Promise<void>
+}) {
+  const navigate = useNavigate()
+
+  return (
+    <div className="flex h-full min-h-0 flex-col bg-card">
+      <header className="flex h-16 shrink-0 items-center gap-1 border-b border-border bg-card px-2 sm:px-3">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="text-muted-foreground lg:hidden"
+          onClick={() => navigate('/chats')}
+          aria-label="Back to chats"
+        >
+          <ChevronLeft />
+        </Button>
+        <div className="min-w-0 flex-1 px-1">
+          <h2 className="truncate text-base font-semibold text-foreground">{title}</h2>
+        </div>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="text-muted-foreground"
+          onClick={() => void onRefresh()}
+          aria-label="Refresh chat"
+          disabled={refreshing}
+        >
+          <RefreshCw className={refreshing ? 'animate-spin' : undefined} />
+        </Button>
+      </header>
+      <div className="flex flex-1 items-center justify-center bg-muted p-6 text-center dark:bg-background">
+        <p
+          className={alert ? 'text-sm text-destructive' : 'max-w-xs text-sm text-muted-foreground'}
+          role={alert ? 'alert' : 'status'}
+        >
+          {body ?? title}
+        </p>
+      </div>
+    </div>
+  )
+}
+
+type ChatAccessState = 'loading' | 'open' | 'private' | 'invalid'
+
 export function Chat({ chatId }: { chatId: string }) {
   const computer = useContext(ComputerContext)
   const [chatObj, setChatObj] = useState<SmartContract<typeof ChatSc> | null>(null)
   const [messages, setMessages] = useState<ChatMessage[]>([])
-  const [loadError, setLoadError] = useState<string | null>(null)
+  const [access, setAccess] = useState<ChatAccessState>('loading')
   const [refreshing, setRefreshing] = useState(false)
   const stickRef = useRef(true)
   const hasChat = useRef(false)
@@ -344,16 +403,32 @@ export function Chat({ chatId }: { chatId: string }) {
 
   const refreshChat = useCallback(async () => {
     try {
-      const latesRev = await computer.latest(chatId)
-      const synced = await computer.sync<typeof ChatSc>(latesRev)
+      const latestRev = await computer.latest(chatId)
+      const synced = await computer.sync<typeof ChatSc>(latestRev)
       if (!mounted.current) return
+      if (!canReadChat(synced, computer.getPublicKey())) {
+        hasChat.current = false
+        setChatObj(null)
+        setMessages([])
+        setAccess('private')
+        return
+      }
       hasChat.current = true
-      setLoadError(null)
+      setAccess('open')
       setChatObj(synced)
       setMessages(readMessages(synced.messages))
-    } catch {
+    } catch (err) {
       if (!mounted.current) return
-      if (!hasChat.current) setLoadError('Not a valid chat')
+      if (isDecryptionFailure(err)) {
+        hasChat.current = false
+        setChatObj(null)
+        setMessages([])
+        setAccess('private')
+        return
+      }
+      if (!hasChat.current) {
+        setAccess((current) => (current === 'private' ? current : 'invalid'))
+      }
     }
   }, [chatId, computer])
 
@@ -406,25 +481,39 @@ export function Chat({ chatId }: { chatId: string }) {
   const selfKey = computer.getPublicKey()
   const canPost = Boolean(chatObj?._owners.includes(selfKey))
 
+  if (access === 'private') {
+    return (
+      <AccessState
+        title="Private chat"
+        body="You don't have access to this conversation."
+        refreshing={refreshing}
+        onRefresh={refreshFromHeader}
+      />
+    )
+  }
+
+  if (access === 'invalid') {
+    return (
+      <AccessState
+        title="Not a valid chat"
+        alert
+        refreshing={refreshing}
+        onRefresh={refreshFromHeader}
+      />
+    )
+  }
+
   return (
     <div className="flex h-full min-h-0 flex-col bg-card">
-      {loadError && !chatObj ? (
-        <div className="flex flex-1 items-center justify-center bg-muted p-6 dark:bg-background">
-          <p className="text-sm text-destructive" role="alert">
-            {loadError}
-          </p>
-        </div>
-      ) : null}
-      {!loadError && !chatObj ? (
+      {access === 'loading' || !chatObj ? (
         <div className="flex flex-1 items-center justify-center bg-muted dark:bg-background">
           <p className="text-sm text-muted-foreground">Loading chat…</p>
         </div>
-      ) : null}
-      {chatObj ? (
+      ) : (
         <>
           <ChatHeader
             channelName={chatObj.channelName}
-            participantCount={chatObj._owners?.length ?? 0}
+            participantCount={readerCount(chatObj)}
             canInvite={canPost}
             refreshing={refreshing}
             refreshChat={refreshFromHeader}
@@ -438,7 +527,7 @@ export function Chat({ chatId }: { chatId: string }) {
             onWillSend={followLatest}
           />
         </>
-      ) : null}
+      )}
     </div>
   )
 }
