@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { ComputerContext, UtilsContext } from '@bitcoin-computer/components'
 import type { Computer } from '@bitcoin-computer/lib'
 import { MemoryRouter } from 'react-router-dom'
@@ -36,7 +37,9 @@ describe('Chat access', () => {
     })
 
     expect(await screen.findByRole('heading', { name: 'Private chat' })).toBeInTheDocument()
-    expect(screen.getByRole('status')).toHaveTextContent("You don't have access to this conversation.")
+    expect(screen.getByRole('status')).toHaveTextContent(
+      "You don't have access to this conversation.",
+    )
   })
 
   it('shows a private state when the key is not a reader', async () => {
@@ -86,6 +89,26 @@ describe('Chat access', () => {
 
     expect(await screen.findByRole('heading', { name: 'Room' })).toBeInTheDocument()
     expect(screen.getByText('1 participant')).toBeInTheDocument()
+  })
+
+  it('shows an error in the invite dialog when the chat already has 15 writers', async () => {
+    const writers = [alice, ...Array.from({ length: 14 }, (_, index) => `02writer${index}`)]
+    renderChat({
+      latest: async () => 'rev',
+      sync: async () =>
+        ({
+          channelName: 'Room',
+          messages: [],
+          writers,
+          _owners: `OP_1 ${writers.join(' ')} OP_15 OP_CHECKMULTISIG`,
+          _readers: [alice],
+        }) as never,
+    })
+
+    expect(await screen.findByRole('heading', { name: 'Room' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Add user' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('This chat already has 15 writers.')
+    expect(screen.getByRole('button', { name: 'Invite' })).toBeDisabled()
   })
 
   it('shows an invalid state for other load errors', async () => {

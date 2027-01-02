@@ -1,7 +1,14 @@
+import { BARE_MULTISIG_LIMIT, MAX_WRITERS } from '../contracts/chat'
+
 /** `computer.sync` rejects with this message when the wallet key is not a reader. */
 export const DECRYPTION_FAILURE = 'Decryption failure'
 
+export { BARE_MULTISIG_LIMIT, MAX_WRITERS }
+
+const COMPRESSED_PUBLIC_KEY = /^0[23][0-9a-fA-F]{64}$/
+
 export type ChatAccess = {
+  writers?: readonly string[] | null
   _readers?: readonly string[] | null
   _owners?: string | readonly string[] | null
 }
@@ -16,10 +23,22 @@ export function isDecryptionFailure(err: unknown): boolean {
   return errorMessage(err) === DECRYPTION_FAILURE
 }
 
-function ownerKeys(owners: ChatAccess['_owners']): string[] {
+function isScript(owners: string): boolean {
+  return owners.includes('OP_CHECKMULTISIG')
+}
+
+/** Public keys from an owner array, a single key, or a 1-of-n redeem-script ASM. */
+export function ownerKeys(owners: ChatAccess['_owners']): string[] {
   if (Array.isArray(owners)) return [...owners]
-  if (typeof owners === 'string' && owners) return [owners]
-  return []
+  if (typeof owners !== 'string' || !owners) return []
+  if (!isScript(owners)) return [owners]
+  return owners.split(/\s+/).filter((part) => COMPRESSED_PUBLIC_KEY.test(part))
+}
+
+/** Writer keys. `writers` is preferred because `_owners` may be a P2SH script. */
+export function writerKeys(chat: ChatAccess): string[] {
+  if (Array.isArray(chat.writers)) return [...chat.writers]
+  return ownerKeys(chat._owners)
 }
 
 /**
@@ -42,8 +61,15 @@ export function isListedChat(chat: ChatAccess, publicKey: string): boolean {
   return ownerKeys(chat._owners).includes(publicKey)
 }
 
-/** Participant count from `_readers`, or from `_owners` when the chat has no reader list. */
+/**
+ * People in the chat: the union of readers and writers.
+ * Writer keys still count when `_owners` is a P2SH script.
+ */
 export function readerCount(chat: ChatAccess): number {
-  if (Array.isArray(chat._readers)) return chat._readers.length
+  const people = new Set<string>([...writerKeys(chat)])
+  if (Array.isArray(chat._readers)) {
+    for (const key of chat._readers) people.add(key)
+  }
+  if (people.size > 0) return people.size
   return ownerKeys(chat._owners).length
 }

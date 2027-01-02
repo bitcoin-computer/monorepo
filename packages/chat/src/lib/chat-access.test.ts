@@ -3,6 +3,7 @@ import {
   isDecryptionFailure,
   isListedChat,
   readerCount,
+  writerKeys,
 } from './chat-access'
 
 const alice = '02alice'
@@ -36,5 +37,17 @@ describe('chat access', () => {
     expect(readerCount({ _owners: [alice, bob] })).toBe(2)
     expect(readerCount({ _owners: alice })).toBe(1)
     expect(readerCount({})).toBe(0)
+  })
+
+  it('reads writer keys from the writers list or from a P2SH script', () => {
+    const carol = `02${'ab'.repeat(32)}`
+    const dave = `03${'cd'.repeat(32)}`
+    const script = `OP_1 ${carol} ${dave} OP_2 OP_CHECKMULTISIG`
+    expect(writerKeys({ writers: [alice], _owners: script })).toEqual([alice])
+    expect(writerKeys({ _owners: script })).toEqual([carol, dave])
+    expect(readerCount({ _owners: script })).toBe(2)
+    expect(readerCount({ _readers: [alice], writers: [carol, dave] })).toBe(3)
+    expect(isListedChat({ _owners: script }, carol)).toBe(true)
+    expect(isListedChat({ _owners: script }, alice)).toBe(false)
   })
 })

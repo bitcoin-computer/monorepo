@@ -4,7 +4,13 @@ import { useNavigate } from 'react-router-dom'
 import { ChevronLeft, RefreshCw, Send, UserPlus } from 'lucide-react'
 
 import { ChatSc } from '../contracts/chat'
-import { canReadChat, isDecryptionFailure, readerCount } from '../lib/chat-access'
+import {
+  canReadChat,
+  isDecryptionFailure,
+  MAX_WRITERS,
+  readerCount,
+  writerKeys,
+} from '../lib/chat-access'
 import {
   buildThread,
   channelInitials,
@@ -25,16 +31,23 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 
 const addUserModal = 'add-user-modal'
 
-function AddUserToChat(chatObj: SmartContract<typeof ChatSc>) {
+function AddUserToChat(chatObj?: SmartContract<typeof ChatSc>) {
   const [publicKey, setPublicKey] = useState('')
   const [creating, setCreating] = useState(false)
   const { toast } = UtilsContext.useUtilsComponents()
+  const writerTotal = chatObj ? writerKeys(chatObj).length : 0
+  const atWriterLimit = writerTotal >= MAX_WRITERS
 
   const inviteUser = async (e: React.SyntheticEvent) => {
     e.preventDefault()
+    if (!chatObj) return
+    if (atWriterLimit) {
+      toast.error('A chat can have at most 15 writers.')
+      return
+    }
     try {
       setCreating(true)
-      // invite() adds the key to _owners and _readers.
+      // invite() adds a writer and a reader, and refreshes the owner script.
       await chatObj.invite(publicKey.trim())
       setPublicKey('')
       toast.success('User added to the chat')
@@ -63,8 +76,16 @@ function AddUserToChat(chatObj: SmartContract<typeof ChatSc>) {
           spellCheck={false}
           required
         />
+        <p className="text-xs text-muted-foreground">
+          {writerTotal} of {MAX_WRITERS} writers. Invited people can read and post.
+        </p>
+        {atWriterLimit ? (
+          <p className="text-sm text-destructive" role="alert">
+            This chat already has 15 writers.
+          </p>
+        ) : null}
       </div>
-      <Button type="submit" disabled={creating || publicKey.trim() === ''}>
+      <Button type="submit" disabled={creating || publicKey.trim() === '' || atWriterLimit}>
         Invite
       </Button>
     </form>
@@ -111,7 +132,9 @@ const ChatHeader = ({
       <ChatAvatar label={channelInitials(name)} size="md" />
       <div className="min-w-0 flex-1 px-1">
         <h2 className="truncate text-base font-semibold text-foreground">{name}</h2>
-        <p className="truncate text-xs text-muted-foreground">{participantLabel(participantCount)}</p>
+        <p className="truncate text-xs text-muted-foreground">
+          {participantLabel(participantCount)}
+        </p>
       </div>
       <Button
         type="button"
@@ -261,7 +284,10 @@ function MessagePane({
   }, [contentKey, stickRef])
 
   return (
-    <div ref={scrollerRef} className="chat-scroll relative min-h-0 flex-1 bg-muted dark:bg-background">
+    <div
+      ref={scrollerRef}
+      className="chat-scroll relative min-h-0 flex-1 bg-muted dark:bg-background"
+    >
       {messages.length === 0 ? (
         <div className="absolute inset-0 flex items-center justify-center p-6">
           <p className="text-center text-sm text-muted-foreground">No messages yet. Say hello.</p>
@@ -285,7 +311,11 @@ function MessagePane({
               return (
                 <div
                   key={item.key}
-                  className={cn('flex items-end gap-2', item.mine ? 'justify-end' : 'justify-start', item.grouped ? 'mt-0.5' : 'mt-2')}
+                  className={cn(
+                    'flex items-end gap-2',
+                    item.mine ? 'justify-end' : 'justify-start',
+                    item.grouped ? 'mt-0.5' : 'mt-2',
+                  )}
                 >
                   {!item.mine ? (
                     <div className="w-8 shrink-0">
@@ -479,7 +509,7 @@ export function Chat({ chatId }: { chatId: string }) {
   }, [])
 
   const selfKey = computer.getPublicKey()
-  const canPost = Boolean(chatObj?._owners.includes(selfKey))
+  const canPost = Boolean(chatObj && writerKeys(chatObj).includes(selfKey))
 
   if (access === 'private') {
     return (
