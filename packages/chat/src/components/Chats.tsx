@@ -6,21 +6,32 @@ import { Plus } from 'lucide-react'
 import { VITE_CHAT_MOD_SPEC } from '../constants/modSpecs'
 import { ChatSc } from '../contracts/chat'
 import { Chat } from './Chat'
+import {
+  channelInitials,
+  compareChats,
+  formatListTime,
+  lastMessage,
+  previewText,
+  timeDateTime,
+} from '../lib/chat-display'
 import { SmartContract } from '@bitcoin-computer/lib'
+import { ChatAvatar } from './ChatAvatar'
+import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ScrollArea } from '@/components/ui/scroll-area'
 
 const newChatModal = 'new-chat-modal'
 
+// Modal renders content(contentData) as a function, so the list registers a handler the form can call.
+let onChatCreated: ((chat: SmartContract<typeof ChatSc>) => void) | null = null
+
 function CreateNewChat() {
   const computer = useContext(ComputerContext)
   const [name, setName] = useState('')
   const [creating, setCreating] = useState(false)
   const { toast, showLoader } = UtilsContext.useUtilsComponents()
-  const navigate = useNavigate()
 
   const onSubmit = async (e: React.SyntheticEvent) => {
     e.preventDefault()
@@ -32,12 +43,12 @@ function CreateNewChat() {
         mod: VITE_CHAT_MOD_SPEC,
       })
       await computer.broadcast(tx)
-      setName('')
-      if (typeof effect.res === 'object' && !Array.isArray(effect.res)) {
-        showLoader(false)
+      if (typeof effect.res === 'object' && effect.res && !Array.isArray(effect.res)) {
+        const created = effect.res as SmartContract<typeof ChatSc>
+        setName('')
+        Modal.hideModal(newChatModal)
         toast.success('You created a new chat')
-        navigate(`/chats/${(effect.res as SmartContract<typeof ChatSc>)._id}`)
-        window.location.reload()
+        onChatCreated?.(created)
       }
     } catch (err) {
       if (err instanceof Error) {
@@ -58,11 +69,11 @@ function CreateNewChat() {
           id="channel-name"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="Channel Name"
+          placeholder="Channel name"
           required
         />
       </div>
-      <Button type="submit" disabled={creating}>
+      <Button type="submit" disabled={creating || name.trim() === ''}>
         Create
       </Button>
     </form>
@@ -73,25 +84,100 @@ type MyRouteParams = {
   id?: string
 }
 
+function ConversationRow({
+  chat,
+  selected,
+  selfKey,
+  onSelect,
+}: {
+  chat: ChatSc
+  selected: boolean
+  selfKey: string
+  onSelect: () => void
+}) {
+  const name = chat.channelName?.trim() || 'Chat'
+  const last = lastMessage(chat.messages)
+  const stamp = last ? formatListTime(last.time) : ''
+
+  return (
+    <li className="border-b border-border">
+      <button
+        type="button"
+        className={cn(
+          'relative flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors',
+          'focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset focus-visible:outline-none',
+          selected ? 'bg-primary/10' : 'hover:bg-accent',
+        )}
+        onClick={onSelect}
+        aria-current={selected ? 'true' : undefined}
+      >
+        <span
+          className={cn('absolute inset-y-0 left-0 w-1', selected ? 'bg-primary' : 'bg-transparent')}
+          aria-hidden
+        />
+        <ChatAvatar label={channelInitials(name)} />
+        <span className="min-w-0 flex-1">
+          <span className="flex items-baseline gap-2">
+            <span className="truncate text-sm font-semibold text-foreground">{name}</span>
+            {stamp ? (
+              <time
+                className={cn(
+                  'ml-auto shrink-0 text-xs',
+                  selected ? 'text-primary' : 'text-muted-foreground',
+                )}
+                dateTime={last ? timeDateTime(last.time) : undefined}
+              >
+                {stamp}
+              </time>
+            ) : null}
+          </span>
+          <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+            {previewText(chat.messages, selfKey)}
+          </span>
+        </span>
+      </button>
+    </li>
+  )
+}
+
 export function Chats() {
   const computer = useContext(ComputerContext)
   const publicKey = Auth.getComputer().getPublicKey()
   const params = useParams<MyRouteParams>()
   const navigate = useNavigate()
-  const [chatId] = useState(params.id || '')
+  const chatId = params.id ?? ''
   const [chats, setChats] = useState<ChatSc[]>([])
 
   useEffect(() => {
-    const fetch = async () => {
-      const result = await computer.getOUTXOs({ mod: VITE_CHAT_MOD_SPEC, publicKey })
-      const chatsPromise: Promise<SmartContract<typeof ChatSc>>[] = []
-      result.forEach((rev: string) => {
-        chatsPromise.push(
-          computer.sync<typeof ChatSc>(rev) as Promise<SmartContract<typeof ChatSc>>,
-        )
+    onChatCreated = (chat) => {
+      setChats((prev) => {
+        const index = prev.findIndex((item) => item._id === chat._id)
+        if (index === -1) return [chat, ...prev]
+        const next = [...prev]
+        next[index] = chat
+        return next
       })
+      navigate(`/chats/${chat._id}`)
+    }
+    return () => {
+      onChatCreated = null
+    }
+  }, [navigate])
 
-      Promise.allSettled(chatsPromise).then((results) => {
+  useEffect(() => {
+    let cancelled = false
+    const fetchChats = async () => {
+      try {
+        const result = await computer.getOUTXOs({ mod: VITE_CHAT_MOD_SPEC, publicKey })
+        const chatsPromise: Promise<SmartContract<typeof ChatSc>>[] = []
+        result.forEach((rev: string) => {
+          chatsPromise.push(
+            computer.sync<typeof ChatSc>(rev) as Promise<SmartContract<typeof ChatSc>>,
+          )
+        })
+
+        const results = await Promise.allSettled(chatsPromise)
+        if (cancelled) return
         const successfulChats = results
           .filter(
             (result): result is PromiseFulfilledResult<SmartContract<typeof ChatSc>> =>
@@ -100,43 +186,44 @@ export function Chats() {
           .map((result) => result.value)
 
         setChats(successfulChats)
-      })
+      } catch (error) {
+        console.error('Chat list load error:', error)
+      }
     }
-    fetch()
-  }, [computer, location, navigate])
+    void fetchChats()
+    return () => {
+      cancelled = true
+    }
+  }, [computer, publicKey])
 
   useEffect(() => {
-    let unsubscribe: () => void
+    let unsubscribe: (() => void) | undefined
+    let cancelled = false
     const subscribeToNewChats = async () => {
-      // Stream all new chats with same mod for now
       unsubscribe = await computer.streamTXOs(
         { mod: VITE_CHAT_MOD_SPEC },
         async ({ rev }) => {
           const newChat = (await computer.sync<typeof ChatSc>(rev)) as SmartContract<typeof ChatSc>
-          // Filter by ownership
+          if (cancelled) return
           if (newChat._owners.includes(publicKey)) {
             setChats((prev) => {
-              // We receive notifications for any updates of mod
-              // We need to check if is this a creation or an update of an existing chat
               const exists = prev.findIndex((chat) => chat._id === newChat._id)
               if (exists !== -1) {
-                // Update existing chat with latest data
                 const updated = [...prev]
                 updated[exists] = newChat
                 return updated
-              } else {
-                // Append if truly new
-                return [...prev, newChat]
               }
+              return [...prev, newChat]
             })
           }
         },
         (error) => console.error('Chat list SSE error:', error),
       )
     }
-    subscribeToNewChats()
+    void subscribeToNewChats()
 
     return () => {
+      cancelled = true
       if (unsubscribe) unsubscribe()
     }
   }, [computer, publicKey])
@@ -146,58 +233,77 @@ export function Chats() {
     window.setTimeout(() => Modal.showModal(newChatModal), 0)
   }
 
+  const ordered = [...chats].sort(compareChats)
+
   return (
-    <>
-      <div className="grid h-[calc(100vh-10vh)] w-full grid-cols-1 grid-rows-2 gap-4 lg:grid-cols-3 lg:grid-rows-1">
-        <Card className="h-full min-h-0 gap-0 overflow-hidden py-0">
-          <div className="flex items-center justify-between border-b border-border px-4 py-3">
-            <h2 className="text-sm font-bold tracking-wide text-foreground uppercase">My Chats</h2>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={newChat}
-              title="Create new chat"
-              aria-label="Create new chat"
-            >
-              <Plus />
-            </Button>
-          </div>
-          <ScrollArea className="min-h-0 flex-1">
-            <ul>
-              {chats.map((chat) => {
-                const selected = chat._id === chatId
-                return (
-                  <li key={chat._id}>
-                    <button
-                      type="button"
-                      className={`flex w-full items-center px-4 py-3 text-left text-sm text-foreground hover:bg-muted ${selected ? 'bg-muted font-bold' : ''}`}
-                      onClick={() => {
-                        navigate(`/chats/${chat._id}`)
-                        window.location.reload()
-                      }}
-                    >
-                      {chat.channelName}
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
-          </ScrollArea>
-        </Card>
-        <div className="min-h-0 lg:col-span-2">
-          {chatId ? (
-            <Chat chatId={chatId}></Chat>
-          ) : (
-            <Card className="flex h-full items-center justify-center p-6">
-              <p className="text-center text-lg text-muted-foreground md:text-xl">
-                Create new chat or select a existing existing one{' '}
-              </p>
-            </Card>
-          )}
+    <div className="flex min-h-0 flex-1">
+      <aside
+        className={cn(
+          'h-full min-h-0 w-full flex-col bg-sidebar lg:flex lg:w-[340px] lg:shrink-0 lg:border-r lg:border-border',
+          chatId ? 'hidden lg:flex' : 'flex',
+        )}
+      >
+        <div className="flex h-16 shrink-0 items-center justify-between border-b border-border px-4">
+          <h1 className="text-base font-semibold text-foreground">Chats</h1>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={newChat}
+            title="Create new chat"
+            aria-label="Create new chat"
+          >
+            <Plus />
+          </Button>
         </div>
-      </div>
+        <div className="chat-scroll relative min-h-0 flex-1">
+          <ScrollArea className="absolute inset-0">
+            {ordered.length === 0 ? (
+              <div className="px-6 py-10 text-center">
+                <p className="text-sm font-semibold text-foreground">No chats yet</p>
+                <p className="mt-1 text-sm text-muted-foreground">Create one to start a conversation.</p>
+                <Button type="button" className="mt-4" onClick={newChat}>
+                  New chat
+                </Button>
+              </div>
+            ) : (
+              <ul aria-label="Conversations">
+                {ordered.map((chat) => (
+                  <ConversationRow
+                    key={chat._id}
+                    chat={chat}
+                    selected={chat._id === chatId}
+                    selfKey={computer.getPublicKey()}
+                    onSelect={() => {
+                      if (chat._id !== chatId) navigate(`/chats/${chat._id}`)
+                    }}
+                  />
+                ))}
+              </ul>
+            )}
+          </ScrollArea>
+        </div>
+      </aside>
+
+      <section
+        className={cn(
+          'h-full min-h-0 min-w-0 flex-1 flex-col',
+          chatId ? 'flex' : 'hidden lg:flex',
+        )}
+      >
+        {chatId ? (
+          <Chat key={chatId} chatId={chatId} />
+        ) : (
+          <div className="flex h-full flex-col items-center justify-center gap-2 bg-muted px-6 text-center dark:bg-background">
+            <p className="text-base font-semibold text-foreground">Select a chat</p>
+            <p className="max-w-xs text-sm text-muted-foreground">
+              Choose a conversation from the list, or create a new one.
+            </p>
+          </div>
+        )}
+      </section>
+
       <Modal.Component title={'Create a New Chat'} content={CreateNewChat} id={newChatModal} />
-    </>
+    </div>
   )
 }

@@ -233,7 +233,7 @@ export function Navbar() {
       {Auth.isLoggedIn() ? null : (
         <Modal.Component title={modalTitle} content={ModalContent} id={modalId} />
       )}
-      <nav className="sticky top-0 z-40 border-b border-border bg-background">
+      <nav className="sticky top-0 z-40 shrink-0 border-b border-border bg-background">
         <div className="mx-auto flex max-w-screen-xl flex-wrap items-center justify-between gap-3 p-4">
           <Logo />
 

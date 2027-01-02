@@ -1,108 +1,28 @@
 import { ComputerContext, Modal, sleep, UtilsContext } from '@bitcoin-computer/components'
-import { useContext, useEffect, useState } from 'react'
+import { useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { RefreshCw, UserPlus } from 'lucide-react'
+import { ChevronLeft, RefreshCw, Send, UserPlus } from 'lucide-react'
 
 import { ChatSc } from '../contracts/chat'
+import {
+  buildThread,
+  channelInitials,
+  formatClock,
+  messageInitials,
+  participantLabel,
+  readMessages,
+  timeDateTime,
+  type ChatMessage,
+} from '../lib/chat-display'
 import { SmartContract } from '@bitcoin-computer/lib'
-import { Badge } from '@/components/ui/badge'
+import { ChatAvatar } from './ChatAvatar'
+import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import { Separator } from '@/components/ui/separator'
 
 const addUserModal = 'add-user-modal'
-
-interface messageI {
-  text: string
-  publicKey: string
-  time: string
-}
-const getInitials = (name: string | undefined) => {
-  if (!name) {
-    return ''
-  }
-  const names = name.trim().split(' ')
-  if (names.length === 1) return names[0].charAt(0).toUpperCase()
-  return (names[0].charAt(0) + names[1].charAt(0)).toUpperCase()
-}
-
-const getColor = (publicKey: string) => {
-  return `#${publicKey.slice(0, 6)}`
-}
-
-const getInitialsFromPublicKey = (publicKey: string) => {
-  return (publicKey[0].charAt(0) + publicKey[3].charAt(0)).toUpperCase()
-}
-
-const formatTime = (str: string) => {
-  const date = new Date(parseInt(str))
-  const hours = date.getHours()
-  const minutes = date.getMinutes()
-
-  // Format time
-  const formattedTime = `${hours < 10 ? '0' + hours : hours}:${minutes < 10 ? '0' + minutes : minutes}`
-
-  // Format date as dd mmm yy
-  const day = date.getDate()
-  const monthNames = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ]
-  const month = monthNames[date.getMonth()]
-  const year = date.getFullYear().toString().slice(-2)
-
-  const formattedDate = `${day < 10 ? '0' + day : day} ${month}'${year}`
-
-  return `${formattedDate} ${formattedTime}`
-}
-
-const Avatar = ({ publicKey }: { publicKey: string }) => {
-  return (
-    <div
-      className="flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold text-white"
-      style={{ backgroundColor: getColor(publicKey) }}
-    >
-      {getInitialsFromPublicKey(publicKey)}
-    </div>
-  )
-}
-
-const ReceivedMessage = ({ message }: { message: messageI }) => {
-  return (
-    <div className="mb-2 flex items-start gap-2">
-      <Avatar publicKey={message.publicKey} />
-      <div className="flex w-full max-w-[320px] flex-col rounded-lg bg-muted p-2 leading-normal">
-        <p className="py-1 text-sm text-foreground">{message.text}</p>
-        <span className="text-xs text-muted-foreground">{formatTime(message.time)}</span>
-      </div>
-    </div>
-  )
-}
-
-const SentMessage = ({ message }: { message: messageI }) => {
-  return (
-    <div className="mb-2 flex items-start justify-end gap-2">
-      <div className="flex w-full max-w-[320px] flex-col items-end rounded-lg bg-primary/15 p-2 leading-normal">
-        <p className="py-1 text-sm text-foreground">{message.text}</p>
-        <span className="text-xs text-muted-foreground">{formatTime(message.time)}</span>
-      </div>
-      <Avatar publicKey={message.publicKey} />
-    </div>
-  )
-}
 
 function AddUserToChat(chatObj: SmartContract<typeof ChatSc>) {
   const [publicKey, setPublicKey] = useState('')
@@ -113,7 +33,7 @@ function AddUserToChat(chatObj: SmartContract<typeof ChatSc>) {
     e.preventDefault()
     try {
       setCreating(true)
-      await chatObj.invite(publicKey)
+      await chatObj.invite(publicKey.trim())
       setPublicKey('')
       toast.success('User added to the chat')
       Modal.hideModal(addUserModal)
@@ -133,13 +53,16 @@ function AddUserToChat(chatObj: SmartContract<typeof ChatSc>) {
         <Input
           type="text"
           id="invite-public-key"
+          className="font-mono"
           value={publicKey}
           onChange={(e) => setPublicKey(e.target.value)}
-          placeholder="User Public Key"
+          placeholder="Public key"
+          autoComplete="off"
+          spellCheck={false}
           required
         />
       </div>
-      <Button type="submit" disabled={creating}>
+      <Button type="submit" disabled={creating || publicKey.trim() === ''}>
         Invite
       </Button>
     </form>
@@ -148,14 +71,22 @@ function AddUserToChat(chatObj: SmartContract<typeof ChatSc>) {
 
 const ChatHeader = ({
   channelName,
+  participantCount,
+  canInvite,
+  refreshing,
   refreshChat,
   chatObj,
 }: {
   channelName?: string
+  participantCount: number
+  canInvite: boolean
+  refreshing: boolean
   refreshChat: () => Promise<void>
   chatObj: SmartContract<typeof ChatSc>
 }) => {
+  const navigate = useNavigate()
   const [addUserToChat, setAddUserToChat] = useState<SmartContract<typeof ChatSc>>()
+  const name = channelName?.trim() || 'Chat'
 
   const addUser = (chat: SmartContract<typeof ChatSc>) => {
     setAddUserToChat(chat)
@@ -164,49 +95,52 @@ const ChatHeader = ({
   }
 
   return (
-    <div>
-      <div className="flex items-center justify-between gap-3 p-4">
-        <div className="flex min-w-0 items-center">
-          <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-lg font-semibold text-primary-foreground">
-            {getInitials(channelName)}
-          </div>
-          <div className="ml-3 min-w-0">
-            <h5 className="truncate text-lg font-semibold text-foreground">{channelName}</h5>
-            <Badge variant="secondary">Online</Badge>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-1">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="text-muted-foreground"
-            onClick={refreshChat}
-            aria-label="Refresh chat"
-          >
-            <RefreshCw />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="text-muted-foreground"
-            onClick={() => addUser(chatObj)}
-            aria-label="Add user"
-          >
-            <UserPlus />
-          </Button>
-        </div>
+    <header className="flex h-16 shrink-0 items-center gap-1 border-b border-border bg-card px-2 sm:gap-2 sm:px-3">
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        className="text-muted-foreground lg:hidden"
+        onClick={() => navigate('/chats')}
+        aria-label="Back to chats"
+      >
+        <ChevronLeft />
+      </Button>
+      <ChatAvatar label={channelInitials(name)} size="md" />
+      <div className="min-w-0 flex-1 px-1">
+        <h2 className="truncate text-base font-semibold text-foreground">{name}</h2>
+        <p className="truncate text-xs text-muted-foreground">{participantLabel(participantCount)}</p>
       </div>
-      <Separator />
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        className="text-muted-foreground"
+        onClick={() => void refreshChat()}
+        aria-label="Refresh chat"
+        disabled={refreshing}
+      >
+        <RefreshCw className={refreshing ? 'animate-spin' : undefined} />
+      </Button>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        className="text-muted-foreground"
+        onClick={() => addUser(chatObj)}
+        aria-label="Add user"
+        title={canInvite ? 'Invite someone' : 'Only participants can invite'}
+        disabled={!canInvite}
+      >
+        <UserPlus />
+      </Button>
       <Modal.Component
         title={'Add new user to chat'}
         content={AddUserToChat}
         id={addUserModal}
         contentData={addUserToChat}
       />
-    </div>
+    </header>
   )
 }
 
@@ -214,22 +148,27 @@ const ChatInput = ({
   disabled,
   refreshChat,
   chatId,
+  onWillSend,
 }: {
   chatId: string
   disabled: boolean
   refreshChat: () => Promise<void>
+  onWillSend: () => void
 }) => {
   const computer = useContext(ComputerContext)
-  const [message, setMessage] = useState<string>('')
+  const [message, setMessage] = useState('')
   const [sending, setSending] = useState(false)
   const { toast, showLoader } = UtilsContext.useUtilsComponents()
+  const trimmed = message.trim()
 
   const sendMessage = async () => {
+    if (!trimmed || sending || disabled) return
     try {
       setSending(true)
+      onWillSend()
       showLoader(true)
-      const messageData: messageI = {
-        text: message,
+      const messageData: ChatMessage = {
+        text: trimmed,
         publicKey: computer.getPublicKey(),
         time: Date.now().toString(),
       }
@@ -249,117 +188,257 @@ const ChatInput = ({
 
   return (
     <form
-      className="flex items-center gap-2 border-t border-border p-4"
+      className="shrink-0 border-t border-border bg-card px-3 py-2.5 [padding-bottom:max(0.625rem,env(safe-area-inset-bottom))]"
       onSubmit={(e) => {
         e.preventDefault()
-        if (sending || disabled) return
-        sendMessage()
+        void sendMessage()
       }}
     >
-      <Input
-        type="text"
-        className="flex-1"
-        placeholder={disabled ? "You don't have access" : 'Type your message...'}
-        value={message}
-        onChange={(e) => setMessage(e.target.value)}
-        disabled={disabled}
-        aria-label="Message"
-      />
-      <Button type="submit" disabled={sending || disabled}>
-        Send
-      </Button>
+      <div className="mx-auto flex w-full max-w-3xl items-center gap-2">
+        <Input
+          type="text"
+          className="h-9 flex-1 rounded-full px-4"
+          placeholder={disabled ? "You don't have access" : 'Message'}
+          value={message}
+          onChange={(e) => setMessage(e.target.value)}
+          disabled={disabled || sending}
+          aria-label="Message"
+          enterKeyHint="send"
+          autoComplete="off"
+        />
+        <Button
+          type="submit"
+          size="icon-lg"
+          className="rounded-full"
+          disabled={sending || disabled || trimmed === ''}
+          aria-label="Send message"
+        >
+          <Send />
+        </Button>
+      </div>
     </form>
+  )
+}
+
+function MessagePane({
+  messages,
+  selfKey,
+  stickRef,
+}: {
+  messages: ChatMessage[]
+  selfKey: string
+  stickRef: { current: boolean }
+}) {
+  const scrollerRef = useRef<HTMLDivElement>(null)
+  const last = messages[messages.length - 1]
+  const contentKey = `${messages.length}:${last?.time ?? ''}:${last?.text ?? ''}`
+  const items = buildThread(messages, selfKey)
+
+  useEffect(() => {
+    const root = scrollerRef.current
+    const viewport = root?.querySelector<HTMLElement>('[data-slot="scroll-area-viewport"]')
+    if (!viewport) return
+
+    const onScroll = () => {
+      const distance = viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight
+      stickRef.current = distance < 80
+    }
+    viewport.addEventListener('scroll', onScroll, { passive: true })
+
+    let frame = 0
+    if (stickRef.current) {
+      frame = requestAnimationFrame(() => {
+        viewport.scrollTop = viewport.scrollHeight
+      })
+    }
+
+    return () => {
+      viewport.removeEventListener('scroll', onScroll)
+      cancelAnimationFrame(frame)
+    }
+  }, [contentKey, stickRef])
+
+  return (
+    <div ref={scrollerRef} className="chat-scroll relative min-h-0 flex-1 bg-muted dark:bg-background">
+      {messages.length === 0 ? (
+        <div className="absolute inset-0 flex items-center justify-center p-6">
+          <p className="text-center text-sm text-muted-foreground">No messages yet. Say hello.</p>
+        </div>
+      ) : (
+        <ScrollArea className="absolute inset-0">
+          <div className="flex flex-col px-3 py-2" role="log" aria-label="Messages">
+            {items.map((item) => {
+              if (item.kind === 'day') {
+                return (
+                  <div key={item.key} className="my-3 flex justify-center">
+                    <span className="rounded-full border border-border bg-card px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+                      {item.label}
+                    </span>
+                  </div>
+                )
+              }
+
+              const clock = formatClock(item.message.time)
+              const dateTime = timeDateTime(item.message.time)
+              return (
+                <div
+                  key={item.key}
+                  className={cn('flex items-end gap-2', item.mine ? 'justify-end' : 'justify-start', item.grouped ? 'mt-0.5' : 'mt-2')}
+                >
+                  {!item.mine ? (
+                    <div className="w-8 shrink-0">
+                      {item.showAvatar ? (
+                        <ChatAvatar
+                          label={messageInitials(item.message.publicKey)}
+                          seed={item.message.publicKey || item.message.text}
+                          size="sm"
+                          title={item.message.publicKey || undefined}
+                        />
+                      ) : null}
+                    </div>
+                  ) : null}
+                  <div
+                    className={cn(
+                      'max-w-[min(78%,28rem)] rounded-lg px-3 py-1.5',
+                      item.mine
+                        ? 'bg-primary text-primary-foreground'
+                        : 'border border-border bg-card text-card-foreground',
+                      item.tail && item.mine && 'rounded-br-sm',
+                      item.tail && !item.mine && 'rounded-bl-sm',
+                    )}
+                  >
+                    <p className="text-sm leading-snug whitespace-pre-wrap [overflow-wrap:anywhere]">
+                      {item.message.text}
+                    </p>
+                    {clock ? (
+                      <time
+                        className={cn(
+                          'mt-1 block text-right text-xs leading-none',
+                          item.mine ? 'text-primary-foreground/75' : 'text-muted-foreground',
+                        )}
+                        dateTime={dateTime}
+                      >
+                        {clock}
+                      </time>
+                    ) : null}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </ScrollArea>
+      )}
+    </div>
   )
 }
 
 export function Chat({ chatId }: { chatId: string }) {
   const computer = useContext(ComputerContext)
-  const { showLoader } = UtilsContext.useUtilsComponents()
-  const navigate = useNavigate()
-  const [id] = useState(chatId || '')
   const [chatObj, setChatObj] = useState<SmartContract<typeof ChatSc> | null>(null)
-  const [messages, setMessages] = useState<messageI[]>([])
+  const [messages, setMessages] = useState<ChatMessage[]>([])
   const [loadError, setLoadError] = useState<string | null>(null)
+  const [refreshing, setRefreshing] = useState(false)
+  const stickRef = useRef(true)
+  const hasChat = useRef(false)
+  const mounted = useRef(true)
 
-  const refreshChat = async () => {
+  const refreshChat = useCallback(async () => {
     try {
-      showLoader(true)
-      setLoadError(null)
-      const latesRev = await computer.latest(id)
+      const latesRev = await computer.latest(chatId)
       const synced = await computer.sync<typeof ChatSc>(latesRev)
+      if (!mounted.current) return
+      hasChat.current = true
+      setLoadError(null)
       setChatObj(synced)
-      const messagesData: messageI[] = []
-      synced.messages.forEach((message) => {
-        messagesData.push(JSON.parse(message))
-      })
-      setMessages(messagesData)
+      setMessages(readMessages(synced.messages))
     } catch {
-      setLoadError('Not a valid chat')
-    } finally {
-      showLoader(false)
+      if (!mounted.current) return
+      if (!hasChat.current) setLoadError('Not a valid chat')
     }
-  }
+  }, [chatId, computer])
 
-  useEffect(() => {
-    const fetch = async () => {
+  const refreshFromHeader = useCallback(async () => {
+    setRefreshing(true)
+    try {
       await refreshChat()
+    } finally {
+      if (mounted.current) setRefreshing(false)
     }
-    fetch()
-  }, [computer, id, chatId, location, navigate])
+  }, [refreshChat])
 
   useEffect(() => {
-    let unsubscribe: () => void
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
+
+  useEffect(() => {
+    void refreshChat()
+  }, [refreshChat])
+
+  useEffect(() => {
+    let unsubscribe: (() => void) | undefined
+    let cancelled = false
+
     const subscribeToChatUpdates = async () => {
-      if (!id) return
+      if (!chatId) return
       unsubscribe = await computer.subscribe(
-        id, // Subscribe to this chat's ID (gets updates to its lineage)
-        // eslint-disable-next-line no-empty-pattern
-        async ({}) => {
-          // If new post, refresh the chat for now
-          await refreshChat()
+        chatId,
+        async () => {
+          if (!cancelled) await refreshChat()
         },
         (error) => console.error('Chat SSE error:', error),
       )
     }
-    subscribeToChatUpdates()
+    void subscribeToChatUpdates()
 
     return () => {
+      cancelled = true
       if (unsubscribe) unsubscribe()
     }
-  }, [id, computer])
+  }, [chatId, computer, refreshChat])
+
+  const followLatest = useCallback(() => {
+    stickRef.current = true
+  }, [])
+
+  const selfKey = computer.getPublicKey()
+  const canPost = Boolean(chatObj?._owners.includes(selfKey))
 
   return (
-    <Card className="h-full min-h-0 gap-0 overflow-hidden py-0">
+    <div className="flex h-full min-h-0 flex-col bg-card">
       {loadError && !chatObj ? (
-        <div className="p-4">
+        <div className="flex flex-1 items-center justify-center bg-muted p-6 dark:bg-background">
           <p className="text-sm text-destructive" role="alert">
             {loadError}
           </p>
         </div>
       ) : null}
-      {chatObj && (
-        <div className="flex h-full min-h-0 flex-col">
-          <ChatHeader channelName={chatObj.channelName} refreshChat={refreshChat} chatObj={chatObj} />
-
-          <ScrollArea className="min-h-0 flex-1">
-            <div className="p-4">
-              {messages.map((data, index) =>
-                data.publicKey === computer.getPublicKey() ? (
-                  <SentMessage message={data} key={`${chatObj?._id}_${index.toString()}`} />
-                ) : (
-                  <ReceivedMessage message={data} key={`${chatObj?._id}_${index.toString()}`} />
-                ),
-              )}
-            </div>
-          </ScrollArea>
-
-          <ChatInput
-            chatId={id}
-            disabled={!chatObj?._owners.includes(computer.getPublicKey())}
-            refreshChat={refreshChat}
-          />
+      {!loadError && !chatObj ? (
+        <div className="flex flex-1 items-center justify-center bg-muted dark:bg-background">
+          <p className="text-sm text-muted-foreground">Loading chat…</p>
         </div>
-      )}
-    </Card>
+      ) : null}
+      {chatObj ? (
+        <>
+          <ChatHeader
+            channelName={chatObj.channelName}
+            participantCount={chatObj._owners?.length ?? 0}
+            canInvite={canPost}
+            refreshing={refreshing}
+            refreshChat={refreshFromHeader}
+            chatObj={chatObj}
+          />
+          <MessagePane messages={messages} selfKey={selfKey} stickRef={stickRef} />
+          <ChatInput
+            chatId={chatId}
+            disabled={!canPost}
+            refreshChat={refreshChat}
+            onWillSend={followLatest}
+          />
+        </>
+      ) : null}
+    </div>
   )
 }

@@ -316,3 +316,18 @@
 [data-slot="dialog-title"] {
   font-weight: 700;
 }
+
+/*
+  Radix ScrollArea sizes its content with an inline display:table, which makes
+  message text and conversation previews grow sideways instead of wrapping.
+  The table layout has to lose to this rule.
+*/
+.chat-scroll [data-slot="scroll-area-viewport"] > div {
+  display: block !important;
+  width: 100%;
+  min-width: 0 !important;
+}
+
+.chat-scroll [data-slot="scroll-area-viewport"] {
+  overscroll-behavior: contain;
+}

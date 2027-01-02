@@ -15,6 +15,14 @@ import { Chats } from './components/Chats'
 import { Navbar } from './components/Navbar'
 import { ThemeProvider } from './components/theme-provider'
 
+function PageFrame({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="min-h-0 flex-1 overflow-auto">
+      <div className="mx-auto w-full max-w-screen-xl px-4">{children}</div>
+    </div>
+  )
+}
+
 export default function App() {
   const [computer] = useState(Auth.getComputer())
 
@@ -50,18 +58,27 @@ export default function App() {
           <ComputerContext.Provider value={computer}>
             <Auth.LoginModal />
             <Wallet />
-            <Navbar />
-            <div className="mx-auto w-full max-w-screen-xl px-4">
-              <Routes>
-                <Route path="/" element={<Chats />} />
-                <Route path="/new-chat" element={<Mint />} />
-                <Route path="/objects/:rev" element={<SmartObject.Component />} />
-                <Route path="/chats" element={<Chats />} />
-                <Route path="/chats/:id" element={<Chats />} />
-                <Route path="/transactions/:txn" element={<Transaction.Component />} />
-                <Route path="*" element={<Navigate to="/" replace={true} />} />
-                <Route path="*" element={<Error404 />} />
-              </Routes>
+            <div className="flex h-dvh min-h-0 flex-col overflow-hidden bg-background">
+              <Navbar />
+              <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+                <Routes>
+                  <Route path="/" element={<Chats />} />
+                  <Route path="/new-chat" element={<PageFrame><Mint /></PageFrame>} />
+                  <Route path="/objects/:rev" element={<PageFrame><SmartObject.Component /></PageFrame>} />
+                  <Route path="/chats" element={<Chats />} />
+                  <Route path="/chats/:id" element={<Chats />} />
+                  <Route
+                    path="/transactions/:txn"
+                    element={
+                      <PageFrame>
+                        <Transaction.Component />
+                      </PageFrame>
+                    }
+                  />
+                  <Route path="*" element={<Navigate to="/" replace={true} />} />
+                  <Route path="*" element={<Error404 />} />
+                </Routes>
+              </div>
             </div>
           </ComputerContext.Provider>
         </UtilsContext.UtilsProvider>
