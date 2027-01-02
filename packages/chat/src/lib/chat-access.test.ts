@@ -3,6 +3,7 @@ import {
   isDecryptionFailure,
   isListedChat,
   readerCount,
+  visibleChats,
   writerKeys,
 } from './chat-access'
 
@@ -37,6 +38,14 @@ describe('chat access', () => {
     expect(readerCount({ _owners: [alice, bob] })).toBe(2)
     expect(readerCount({ _owners: alice })).toBe(1)
     expect(readerCount({})).toBe(0)
+  })
+
+  it('hides a segment that a newer segment continues', () => {
+    const older = { _id: 'old', _rev: 'rev-old' }
+    const newer = { _id: 'new', _rev: 'rev-new', prev: 'rev-old' }
+    const fork = { _id: 'fork', _rev: 'rev-fork' }
+    expect(visibleChats([older, newer, fork])).toEqual([newer, fork])
+    expect(visibleChats([fork])).toEqual([fork])
   })
 
   it('reads writer keys from the writers list or from a P2SH script', () => {

@@ -5,7 +5,7 @@ import { Plus } from 'lucide-react'
 
 import { VITE_CHAT_MOD_SPEC } from '../constants/modSpecs'
 import { ChatSc } from '../contracts/chat'
-import { isDecryptionFailure, isListedChat } from '../lib/chat-access'
+import { isDecryptionFailure, isListedChat, visibleChats } from '../lib/chat-access'
 import { Chat } from './Chat'
 import {
   channelInitials,
@@ -92,7 +92,7 @@ function ConversationRow({
   selfKey,
   onSelect,
 }: {
-  chat: ChatSc
+  chat: SmartContract<typeof ChatSc>
   selected: boolean
   selfKey: string
   onSelect: () => void
@@ -148,7 +148,7 @@ export function Chats() {
   const params = useParams<MyRouteParams>()
   const navigate = useNavigate()
   const chatId = params.id ?? ''
-  const [chats, setChats] = useState<ChatSc[]>([])
+  const [chats, setChats] = useState<SmartContract<typeof ChatSc>[]>([])
   const chatsRef = useRef(chats)
   chatsRef.current = chats
 
@@ -266,12 +266,43 @@ export function Chats() {
     }
   }, [computer, publicKey])
 
+  useEffect(() => {
+    if (!chatId || !chats.some((chat) => chat.prev)) return
+    let cancelled = false
+
+    // A newer segment points at this head. Follow it so the next post does not fork.
+    const followHead = async () => {
+      let openLatest: string
+      try {
+        openLatest = await computer.latest(chatId)
+      } catch {
+        return
+      }
+      for (const chat of chats) {
+        if (!chat.prev || chat._id === chatId) continue
+        try {
+          const prevLatest = await computer.latest(chat.prev)
+          if (!cancelled && prevLatest === openLatest && chat._id) {
+            navigate(`/chats/${chat._id}`)
+            return
+          }
+        } catch {
+          // An unreadable previous segment stays where it is.
+        }
+      }
+    }
+    void followHead()
+    return () => {
+      cancelled = true
+    }
+  }, [chatId, chats, computer, navigate])
+
   const newChat = () => {
     // Open on the next turn so this click is not treated as an outside press.
     window.setTimeout(() => Modal.showModal(newChatModal), 0)
   }
 
-  const ordered = [...chats].sort(compareChats)
+  const ordered = visibleChats([...chats].sort(compareChats))
 
   return (
     <div className="flex min-h-0 flex-1">

@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { ComputerContext, UtilsContext } from '@bitcoin-computer/components'
+import { ComputerContext, Modal, UtilsContext } from '@bitcoin-computer/components'
 import type { Computer } from '@bitcoin-computer/lib'
 import { MemoryRouter } from 'react-router-dom'
 
@@ -28,6 +28,11 @@ function renderChat(overrides: Partial<Computer>) {
 }
 
 describe('Chat access', () => {
+  afterEach(() => {
+    // The invite dialog lives in a module store. Close it before the next render.
+    Modal.hideModal('add-user-modal')
+  })
+
   it('shows a private state when sync cannot decrypt', async () => {
     renderChat({
       latest: async () => 'rev',
@@ -109,6 +114,45 @@ describe('Chat access', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add user' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('This chat already has 15 writers.')
     expect(screen.getByRole('button', { name: 'Invite' })).toBeDisabled()
+    await userEvent.click(screen.getByRole('button', { name: 'Close modal' }))
+  })
+
+  it('loads the previous segment when Load more is pressed', async () => {
+    const synced: string[] = []
+    const sync = async (rev: string) => {
+      synced.push(rev)
+      if (rev === 'older') {
+        return {
+          _id: 'older-chat',
+          _rev: 'older',
+          channelName: 'Room',
+          messages: ['first'],
+          _owners: [alice],
+          _readers: [alice],
+        } as never
+      }
+      return {
+        _id: 'chat-1',
+        _rev: 'head',
+        channelName: 'Room',
+        messages: ['second'],
+        prev: 'older',
+        _owners: [alice],
+        _readers: [alice],
+      } as never
+    }
+
+    renderChat({
+      latest: async () => 'head',
+      sync,
+    })
+
+    expect(await screen.findByText('second')).toBeInTheDocument()
+    expect(screen.queryByText('first')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Load more' }))
+    expect(await screen.findByText('first')).toBeInTheDocument()
+    expect(screen.getByText('second')).toBeInTheDocument()
+    expect(synced).toContain('older')
   })
 
   it('shows an invalid state for other load errors', async () => {

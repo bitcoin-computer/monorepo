@@ -7,44 +7,111 @@ export const BARE_MULTISIG_LIMIT = 3
 export const MAX_WRITERS = 15
 
 /**
- * Chat stored on Bitcoin Computer.
+ * Soft cap on messages in one segment.
+ * `post` inlines this number. `computer.deploy` stores the class, not this constant.
+ */
+export const MESSAGE_CAP = 50
+
+/** State of a segment after the previous head. `prev` is that head's revision. */
+export type ChatSegmentState = {
+  channelName: string
+  messages: string[]
+  owners: string | string[]
+  readers?: string[]
+}
+
+/**
+ * One segment of a chat.
  *
- * `messages` are JSON strings `{ text, publicKey, time }`.
- * `writers` is the list of public keys that can broadcast updates.
- * `_readers` can sync the chat. Anyone else gets "Decryption failure".
- * A key can be a reader without being a writer, and the other way around.
+ * `messages` are the text of this segment only. Sender, time, and identity are
+ * the signer, block time, and revision of the update that appended the text.
+ * `prev` is the revision of the previous segment's head. A segment is a new
+ * object, so it has its own root. The first segment leaves `prev` unset.
  *
- * `_owners` is derived from `writers`. Up to 3 keys it is that array, which
- * Bitcoin Computer spends as a 1-of-n bare multisig. Bare multisig is standard
- * only up to 3 keys. From 4 through 15 keys, `_owners` is the ASM of a 1-of-n
- * P2SH redeem script (`OP_1 <keys> OP_n OP_CHECKMULTISIG`). A compressed-key
- * redeem script fits 15 keys. This is not a threshold signature.
- * Sync the object, then call these methods.
+ * Writers are the keys in `_owners`. Readers are `_readers` when that list is
+ * set. There is no second participant list. A stored `writers` array that
+ * disagrees with `_owners` is a sync error.
+ *
+ * `_owners` is an array for 1–3 keys (bare multisig) and the ASM of a 1-of-n
+ * P2SH redeem script from 4 through 15 keys (`OP_1 <keys> OP_n OP_CHECKMULTISIG`).
+ * This is not a threshold signature.
  */
 export class ChatSc extends Contract {
   messages!: string[]
   channelName!: string
-  writers!: string[]
+  prev?: string
   _owners!: string | string[]
-  _readers!: string[]
+  _readers?: string[]
 
-  constructor(channelName: string, publicKey: string) {
+  constructor(channelName: string, publicKey: string)
+  constructor(prev: string, state: ChatSegmentState)
+  constructor(channelNameOrPrev: string, publicKeyOrState: string | ChatSegmentState) {
+    if (publicKeyOrState !== null && typeof publicKeyOrState === 'object') {
+      const state = publicKeyOrState
+      const owners = state.owners
+      const fields: Record<string, unknown> = {
+        channelName: state.channelName,
+        messages: Array.isArray(state.messages) ? state.messages.slice() : [],
+        _owners: Array.isArray(owners) ? owners.slice() : owners,
+      }
+      if (typeof channelNameOrPrev === 'string' && channelNameOrPrev) fields.prev = channelNameOrPrev
+      if (Array.isArray(state.readers)) fields._readers = state.readers.slice()
+      super(fields)
+      return
+    }
+
     super({
       messages: [],
-      channelName,
-      writers: [publicKey],
-      _readers: [publicKey],
-      _owners: [publicKey],
+      channelName: channelNameOrPrev,
+      _readers: [publicKeyOrState],
+      _owners: [publicKeyOrState],
     })
   }
 
-  /** Append one JSON message string. */
-  post(message: string) {
+  /**
+   * Append one message.
+   * At the cap, return a new segment that holds only the new message.
+   * The app broadcasts that segment with `new ChatSc`, so this object stays the previous head.
+   */
+  post(message: string): ChatSc | undefined {
+    this.guardWriters()
+    if (!Array.isArray(this.messages)) this.messages = []
+    if (this.messages.length >= 50) {
+      const owners = this._owners
+      const readers = Array.isArray(this._readers) ? this._readers.slice() : undefined
+      return new ChatSc(this._rev, {
+        channelName: this.channelName,
+        messages: [message],
+        owners: Array.isArray(owners) ? owners.slice() : owners,
+        ...(readers ? { readers } : {}),
+      })
+    }
     this.messages.push(message)
   }
 
-  /** Add a public key as a writer and a reader, so they can post and sync. */
-  invite(publicKey: string) {
+  /**
+   * Add a public key as a writer and a reader.
+   * On a private chat, a new reader is a new segment with empty messages.
+   * The previous segment stays encrypted for the previous readers.
+   */
+  invite(publicKey: string): ChatSc | undefined {
+    if (!publicKey) throw new Error('A public key is required.')
+    this.guardWriters()
+    const readers = Array.isArray(this._readers) ? this._readers.slice() : undefined
+    if (readers && !readers.includes(publicKey)) {
+      const keys = this.writerKeys()
+      if (!keys.includes(publicKey)) {
+        if (keys.length >= 15) throw new Error('A chat can have at most 15 writers.')
+        keys.push(publicKey)
+      }
+      readers.push(publicKey)
+      return new ChatSc(this._rev, {
+        channelName: this.channelName,
+        messages: [],
+        owners: this.ownerValue(keys),
+        readers,
+      })
+    }
     this.addWriter(publicKey)
     this.addReader(publicKey)
   }
@@ -52,62 +119,78 @@ export class ChatSc extends Contract {
   /** Let a public key sync the chat without granting a write. */
   addReader(publicKey: string) {
     if (!publicKey) throw new Error('A public key is required.')
-    this.ensureWriters()
+    this.guardWriters()
     if (!Array.isArray(this._readers)) {
-      this._readers = Array.isArray(this._owners) ? this._owners.slice() : this.writers.slice()
+      const owners = this._owners
+      this._readers = Array.isArray(owners) ? owners.slice() : this.writerKeys().slice()
     }
     if (!this._readers.includes(publicKey)) this._readers.push(publicKey)
   }
 
   /**
    * Grant a write without granting read access.
-   * At most 15 writers. The 4th writer switches `_owners` to a P2SH script.
+   * The 4th writer switches `_owners` to a P2SH script. At most 15 writers.
    */
   addWriter(publicKey: string) {
     if (!publicKey) throw new Error('A public key is required.')
-    this.ensureWriters()
-    if (this.writers.includes(publicKey)) return
-    // Deploy stores this class, not the constants above it.
-    if (this.writers.length >= 15) throw new Error('A chat can have at most 15 writers.')
-    this.writers.push(publicKey)
-    this.syncOwners()
+    this.guardWriters()
+    const keys = this.writerKeys()
+    if (keys.includes(publicKey)) return
+    if (keys.length >= 15) throw new Error('A chat can have at most 15 writers.')
+    keys.push(publicKey)
+    this.applyOwners(keys)
   }
 
   /**
-   * Drop a public key from `writers` and `_readers`.
+   * Drop a public key from writers and readers.
    * Later revisions stay encrypted for the remaining readers.
-   * Only a writer key can broadcast this update.
    */
   remove(publicKey: string) {
-    this.ensureWriters()
-    const isWriter = this.writers.includes(publicKey)
-    const isReader = Array.isArray(this._readers) && this._readers.includes(publicKey)
+    this.guardWriters()
+    const keys = this.writerKeys()
+    const readers = Array.isArray(this._readers) ? this._readers.slice() : undefined
+    const isWriter = keys.includes(publicKey)
+    const isReader = readers?.includes(publicKey) ?? false
     if (!isWriter && !isReader) return
-    if (isWriter && this.writers.length === 1) throw new Error('A chat needs a writer.')
-    const keep = (key: string) => key !== publicKey
-    this.writers = this.writers.filter(keep)
-    if (Array.isArray(this._readers)) this._readers = this._readers.filter(keep)
-    this.syncOwners()
+    if (isWriter && keys.length === 1) throw new Error('A chat needs a writer.')
+    if (isWriter) this.applyOwners(keys.filter((key) => key !== publicKey))
+    if (readers) this._readers = readers.filter((key) => key !== publicKey)
   }
 
-  /**
-   * Older chats stored writers only in `_owners`.
-   * Copy that array the first time the writer list changes.
-   */
-  ensureWriters() {
-    if (Array.isArray(this.writers)) return
-    this.writers = Array.isArray(this._owners) ? this._owners.slice() : []
+  /** Keys that can write. Read from `_owners`, which is an array or a redeem script. */
+  writerKeys(): string[] {
+    const owners = this._owners
+    if (Array.isArray(owners)) return owners.slice()
+    if (typeof owners !== 'string' || owners === '') return []
+    if (!owners.includes(' ')) return [owners]
+    return owners.split(' ').filter((part) => part !== '' && !part.startsWith('OP_'))
   }
 
-  /** Point `_owners` at the bare-multisig array, or at the P2SH redeem script. */
-  syncOwners() {
-    // Deploy stores this class, not the constants above it. Bare multisig stops at 3 keys.
-    if (this.writers.length <= 3) {
-      this._owners = this.writers.slice()
-      return
-    }
-    this._owners = ['OP_1', ...this.writers, `OP_${this.writers.length}`, 'OP_CHECKMULTISIG'].join(
-      ' ',
-    )
+  /** Bare-multisig array, or the 1-of-n redeem script once there are more than 3 keys. */
+  ownerValue(keys: string[]): string | string[] {
+    if (keys.length <= 3) return keys.slice()
+    return ['OP_1', ...keys, `OP_${keys.length}`, 'OP_CHECKMULTISIG'].join(' ')
   }
+
+  /** A stored writer list that does not match `_owners` cannot be updated. */
+  guardWriters() {
+    const legacy = this as { writers?: string[] }
+    if (!Array.isArray(legacy.writers)) return
+    const keys = this.writerKeys()
+    const same =
+      legacy.writers.length === keys.length && legacy.writers.every((key, index) => key === keys[index])
+    if (!same) throw new Error('Writers and owners disagree.')
+  }
+
+  applyOwners(keys: string[]) {
+    const legacy = this as { writers?: string[] }
+    if (Array.isArray(legacy.writers)) delete legacy.writers
+    this._owners = this.ownerValue(keys)
+  }
+}
+
+/** Same owner script as `ChatSc.ownerValue`. The UI cannot call the method on a synced object. */
+export function ownersForKeys(keys: string[]): string | string[] {
+  if (keys.length <= BARE_MULTISIG_LIMIT) return keys.slice()
+  return ['OP_1', ...keys, `OP_${keys.length}`, 'OP_CHECKMULTISIG'].join(' ')
 }

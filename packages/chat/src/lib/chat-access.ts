@@ -62,6 +62,20 @@ export function isListedChat(chat: ChatAccess, publicKey: string): boolean {
 }
 
 /**
+ * Segments whose revision is another segment's `prev` are earlier heads.
+ * The list shows the segment nothing else continues.
+ */
+export function visibleChats<T extends { _rev?: string | null; prev?: string | null }>(
+  chats: readonly T[],
+): T[] {
+  const continued = new Set<string>()
+  for (const chat of chats) {
+    if (typeof chat.prev === 'string' && chat.prev !== '') continued.add(chat.prev)
+  }
+  return chats.filter((chat) => typeof chat._rev !== 'string' || !continued.has(chat._rev))
+}
+
+/**
  * People in the chat: the union of readers and writers.
  * Writer keys still count when `_owners` is a P2SH script.
  */

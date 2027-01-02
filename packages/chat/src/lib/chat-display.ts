@@ -171,7 +171,7 @@ export function participantLabel(count: number): string {
 
 function sameGroup(a: ChatMessage | undefined, b: ChatMessage | undefined, now: number): boolean {
   if (!a || !b) return false
-  if (a.publicKey !== b.publicKey) return false
+  if (!a.publicKey || a.publicKey !== b.publicKey) return false
   return formatDayLabel(a.time, now) === formatDayLabel(b.time, now)
 }
 
