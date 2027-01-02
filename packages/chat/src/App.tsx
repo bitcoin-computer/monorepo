@@ -1,11 +1,10 @@
 import './App.css'
-import { useEffect, useState } from 'react'
+import { useContext, useEffect } from 'react'
 import { BrowserRouter, Route, Routes, Navigate } from 'react-router-dom'
 import {
-  Auth,
+  AppProviders,
   Error404,
   UtilsContext,
-  Wallet,
   SmartObject,
   Transaction,
   ComputerContext,
@@ -15,8 +14,16 @@ import { Chats } from './components/Chats'
 import { Navbar } from './components/Navbar'
 import { ThemeProvider } from './components/theme-provider'
 
-export default function App() {
-  const [computer] = useState(Auth.getComputer())
+function PageFrame({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="min-h-0 flex-1 overflow-auto">
+      <div className="mx-auto w-full max-w-screen-xl px-4">{children}</div>
+    </div>
+  )
+}
+
+function ChatShell() {
+  const computer = useContext(ComputerContext)
 
   useEffect(() => {
     let close: (() => void) | undefined
@@ -44,26 +51,39 @@ export default function App() {
   }, [computer])
 
   return (
+    <div className="flex h-dvh min-h-0 flex-col overflow-hidden bg-background">
+      <Navbar />
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <Routes>
+          <Route path="/" element={<Chats />} />
+          <Route path="/new-chat" element={<PageFrame><Mint /></PageFrame>} />
+          <Route path="/objects/:rev" element={<PageFrame><SmartObject.Component /></PageFrame>} />
+          <Route path="/chats" element={<Chats />} />
+          <Route path="/chats/:id" element={<Chats />} />
+          <Route
+            path="/transactions/:txn"
+            element={
+              <PageFrame>
+                <Transaction.Component />
+              </PageFrame>
+            }
+          />
+          <Route path="*" element={<Navigate to="/" replace={true} />} />
+          <Route path="*" element={<Error404 />} />
+        </Routes>
+      </div>
+    </div>
+  )
+}
+
+export default function App() {
+  return (
     <BrowserRouter>
       <ThemeProvider>
         <UtilsContext.UtilsProvider>
-          <ComputerContext.Provider value={computer}>
-            <Auth.LoginModal />
-            <Wallet />
-            <Navbar />
-            <div className="mx-auto w-full max-w-screen-xl px-4">
-              <Routes>
-                <Route path="/" element={<Chats />} />
-                <Route path="/new-chat" element={<Mint />} />
-                <Route path="/objects/:rev" element={<SmartObject.Component />} />
-                <Route path="/chats" element={<Chats />} />
-                <Route path="/chats/:id" element={<Chats />} />
-                <Route path="/transactions/:txn" element={<Transaction.Component />} />
-                <Route path="*" element={<Navigate to="/" replace={true} />} />
-                <Route path="*" element={<Error404 />} />
-              </Routes>
-            </div>
-          </ComputerContext.Provider>
+          <AppProviders>
+            <ChatShell />
+          </AppProviders>
         </UtilsContext.UtilsProvider>
       </ThemeProvider>
     </BrowserRouter>

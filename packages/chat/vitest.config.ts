@@ -58,7 +58,7 @@ export default defineConfig(({ mode }) => {
     },
     test: {
       globals: true,
-      include: ['src/**/*.test.tsx'],
+      include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
       environment: './src/testEnvironment.ts',
       setupFiles: ['./src/setupTests.ts'],
     },
