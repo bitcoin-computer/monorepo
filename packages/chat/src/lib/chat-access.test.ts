@@ -1,5 +1,7 @@
+import { ChatSc } from '../contracts/chat'
 import {
   canReadChat,
+  isChatSc,
   isDecryptionFailure,
   isListedChat,
   isPrivateChat,
@@ -31,6 +33,14 @@ describe('chat access', () => {
     expect(isPrivateChat({ _readers: [] })).toBe(true)
     expect(isPrivateChat({ _owners: [alice] })).toBe(false)
     expect(isPrivateChat({})).toBe(false)
+  })
+
+  it('recognizes a chat by its class or by a channel and string messages', () => {
+    expect(isChatSc(new ChatSc('room', alice, false))).toBe(true)
+    expect(isChatSc({ channelName: 'room', messages: ['hi'] })).toBe(true)
+    expect(isChatSc({ channelName: 'room', messages: [1] })).toBe(false)
+    expect(isChatSc({ n: 1 })).toBe(false)
+    expect(isChatSc(null)).toBe(false)
   })
 
   it('lists private chats for readers and legacy chats for owners', () => {

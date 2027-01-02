@@ -5,7 +5,14 @@ import { Plus } from 'lucide-react'
 
 import { VITE_CHAT_MOD_SPEC } from '../constants/modSpecs'
 import { ChatSc, createChatExpression } from '../contracts/chat'
-import { isDecryptionFailure, isListedChat, isPrivateChat, visibleChats } from '../lib/chat-access'
+import {
+  isChatSc,
+  isDecryptionFailure,
+  isListedChat,
+  isPrivateChat,
+  ownerKeys,
+  visibleChats,
+} from '../lib/chat-access'
 import { ChatVisibilityField, PrivateChatMark, type ChatVisibility } from './ChatPrivacy'
 import { Chat } from './Chat'
 import {
@@ -98,6 +105,57 @@ function CreateNewChat() {
 
 type MyRouteParams = {
   id?: string
+}
+
+function OpenChat({ onOpen }: { onOpen: (revision: string) => Promise<void> }) {
+  const [revision, setRevision] = useState('')
+  const [opening, setOpening] = useState(false)
+  const [error, setError] = useState('')
+
+  const submit = async (e: React.SyntheticEvent) => {
+    e.preventDefault()
+    const rev = revision.trim()
+    if (!rev || opening) return
+    setOpening(true)
+    setError('')
+    try {
+      await onOpen(rev)
+      setRevision('')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No chat found for that revision.')
+    } finally {
+      setOpening(false)
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="shrink-0 border-b border-border px-3 py-2">
+      <div className="flex items-center gap-2">
+        <Label htmlFor="open-revision" className="sr-only">
+          Public chat revision
+        </Label>
+        <Input
+          id="open-revision"
+          value={revision}
+          onChange={(e) => setRevision(e.target.value)}
+          placeholder="Revision"
+          spellCheck={false}
+          autoComplete="off"
+          className="font-mono"
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? 'open-revision-error' : undefined}
+        />
+        <Button type="submit" className="shrink-0" disabled={opening || revision.trim() === ''}>
+          Open
+        </Button>
+      </div>
+      {error ? (
+        <p id="open-revision-error" role="alert" className="pt-2 text-xs text-destructive">
+          {error}
+        </p>
+      ) : null}
+    </form>
+  )
 }
 
 function ConversationRow({
@@ -207,7 +265,18 @@ export function Chats() {
           .map((result) => result.value)
           .filter((chat) => isListedChat(chat, publicKey))
 
-        setChats(successfulChats)
+        // getOUTXOs only returns chats this key owns. Keep a public chat opened by revision.
+        setChats((prev) => {
+          const ids = new Set(successfulChats.map((chat) => chat._id))
+          const opened = prev.filter(
+            (chat) =>
+              Boolean(chat._id) &&
+              !ids.has(chat._id) &&
+              !isPrivateChat(chat) &&
+              !ownerKeys(chat._owners).includes(publicKey),
+          )
+          return [...successfulChats, ...opened]
+        })
       } catch (error) {
         console.error('Chat list load error:', error)
       }
@@ -233,7 +302,8 @@ export function Chats() {
         try {
           const latest = await computer.latest(id)
           const synced = (await computer.sync<typeof ChatSc>(latest)) as SmartContract<typeof ChatSc>
-          if (!isListedChat(synced, publicKey)) unreadable.add(id)
+          // A public chat stays. Only a private chat this key cannot read is dropped.
+          if (isPrivateChat(synced) && !isListedChat(synced, publicKey)) unreadable.add(id)
         } catch (err) {
           if (isDecryptionFailure(err)) unreadable.add(id)
         }
@@ -250,6 +320,17 @@ export function Chats() {
             const newChat = (await computer.sync<typeof ChatSc>(rev)) as SmartContract<typeof ChatSc>
             if (cancelled) return
             if (!isListedChat(newChat, publicKey)) {
+              // Keep a public chat opened by revision. Do not add every public chat the stream sees.
+              if (!isPrivateChat(newChat)) {
+                setChats((prev) => {
+                  const index = prev.findIndex((chat) => chat._id === newChat._id)
+                  if (index === -1) return prev
+                  const next = [...prev]
+                  next[index] = newChat
+                  return next
+                })
+                return
+              }
               setChats((prev) => prev.filter((chat) => chat._id !== newChat._id))
               return
             }
@@ -320,6 +401,27 @@ export function Chats() {
     window.setTimeout(() => Modal.showModal(newChatModal), 0)
   }
 
+  const openRevision = async (revision: string) => {
+    let synced: unknown
+    try {
+      synced = await computer.sync(revision)
+    } catch (err) {
+      if (isDecryptionFailure(err)) throw new Error('That chat is private.')
+      throw new Error('No chat found for that revision.')
+    }
+    if (!isChatSc(synced) || !synced._id) throw new Error('That revision is not a chat.')
+    if (isPrivateChat(synced)) throw new Error('That chat is private.')
+    const opened = synced as SmartContract<typeof ChatSc>
+    setChats((prev) => {
+      const index = prev.findIndex((chat) => chat._id === opened._id)
+      if (index === -1) return [opened, ...prev]
+      const next = [...prev]
+      next[index] = opened
+      return next
+    })
+    navigate(`/chats/${opened._id}`)
+  }
+
   const ordered = visibleChats([...chats].sort(compareChats))
 
   return (
@@ -343,12 +445,15 @@ export function Chats() {
             <Plus />
           </Button>
         </div>
+        <OpenChat onOpen={openRevision} />
         <div className="chat-scroll relative min-h-0 flex-1">
           <ScrollArea className="absolute inset-0">
             {ordered.length === 0 ? (
               <div className="px-6 py-10 text-center">
                 <p className="text-sm font-semibold text-foreground">No chats yet</p>
-                <p className="mt-1 text-sm text-muted-foreground">Create one to start a conversation.</p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Create one, or open a public chat with its revision.
+                </p>
                 <Button type="button" className="mt-4" onClick={newChat}>
                   New chat
                 </Button>

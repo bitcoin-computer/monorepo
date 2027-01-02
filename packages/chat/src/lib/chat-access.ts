@@ -56,6 +56,29 @@ export function isPrivateChat(chat: ChatAccess): boolean {
 }
 
 /**
+ * A synced chat has the ChatSc name or ChatSc's shape: a channel name and
+ * string messages. There is no extra type field.
+ */
+export function isChatSc(value: unknown): value is ChatAccess & {
+  _id?: string
+  channelName?: string
+  messages?: string[]
+} {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const chat = value as {
+    constructor?: { name?: string }
+    channelName?: unknown
+    messages?: unknown
+  }
+  if (chat.constructor?.name === 'ChatSc') return true
+  return (
+    typeof chat.channelName === 'string' &&
+    Array.isArray(chat.messages) &&
+    chat.messages.every((entry) => typeof entry === 'string')
+  )
+}
+
+/**
  * Chats to show in the list.
  * Private chats (those with `_readers`) appear only for a reader.
  * Older public chats stay listed for an owner, as before.
