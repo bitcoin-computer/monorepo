@@ -1,4 +1,4 @@
-import { ComputerContext, Modal, sleep, UtilsContext } from '@bitcoin-computer/components'
+import { ComputerContext, Modal, sleep, UtilsContext, useWalletSession } from '@bitcoin-computer/components'
 import { useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ChevronLeft, RefreshCw, Send, UserPlus } from 'lucide-react'
@@ -14,6 +14,7 @@ import {
   writerKeys,
 } from '../lib/chat-access'
 import { PrivateChatMark } from './ChatPrivacy'
+import { chatErrorMessage, ensureWallet } from '../lib/chat-error'
 import { publishSegment } from '../lib/chat-segment'
 import {
   buildThread,
@@ -40,6 +41,7 @@ let onSegmentCreated: ((id: string) => void) | null = null
 
 function AddUserToChat(chatObj?: SmartContract<typeof ChatSc>) {
   const computer = useContext(ComputerContext)
+  const session = useWalletSession()
   const [publicKey, setPublicKey] = useState('')
   const [creating, setCreating] = useState(false)
   const { toast } = UtilsContext.useUtilsComponents()
@@ -55,6 +57,7 @@ function AddUserToChat(chatObj?: SmartContract<typeof ChatSc>) {
     }
     try {
       setCreating(true)
+      ensureWallet(session)
       const key = publicKey.trim()
       const readers = chatObj._readers
       const writers = writerKeys(chatObj)
@@ -82,9 +85,7 @@ function AddUserToChat(chatObj?: SmartContract<typeof ChatSc>) {
       toast.success('User added to the chat')
       Modal.hideModal(addUserModal)
     } catch (err) {
-      if (err instanceof Error) {
-        toast.error(err.message)
-      }
+      toast.error(chatErrorMessage(err))
     } finally {
       setCreating(false)
     }
@@ -215,6 +216,7 @@ const ChatInput = ({
   onSegment: (id: string) => void
 }) => {
   const computer = useContext(ComputerContext)
+  const session = useWalletSession()
   const [message, setMessage] = useState('')
   const [sending, setSending] = useState(false)
   const { toast, showLoader } = UtilsContext.useUtilsComponents()
@@ -226,6 +228,7 @@ const ChatInput = ({
       setSending(true)
       onWillSend()
       showLoader(true)
+      ensureWallet(session)
       const latestRev = await computer.latest(chatId)
       const chatObj = await computer.sync<typeof ChatSc>(latestRev)
       if ((chatObj.messages?.length ?? 0) >= MESSAGE_CAP) {
@@ -244,7 +247,7 @@ const ChatInput = ({
       await refreshChat()
       setMessage('')
     } catch (error) {
-      if (error instanceof Error) toast.error(error.message)
+      toast.error(chatErrorMessage(error))
     } finally {
       showLoader(false)
       setSending(false)

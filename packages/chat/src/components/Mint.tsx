@@ -1,9 +1,9 @@
 import { useContext, useState } from 'react'
-import { ComputerContext, Modal } from '@bitcoin-computer/components'
+import { ComputerContext, Modal, useWalletSession } from '@bitcoin-computer/components'
 import { Link } from 'react-router-dom'
 import { VITE_CHAT_MOD_SPEC } from '../constants/modSpecs'
-import { SmartContract } from '@bitcoin-computer/lib'
-import { ChatSc, createChatExpression } from '../contracts/chat'
+import { chatErrorMessage, ensureWallet } from '../lib/chat-error'
+import { publishChat } from '../lib/chat-segment'
 import { ChatVisibilityField, type ChatVisibility } from './ChatPrivacy'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -62,6 +62,7 @@ function ErrorContent(msg: string) {
 
 export default function Mint() {
   const computer = useContext(ComputerContext)
+  const session = useWalletSession()
   const [successRev, setSuccessRev] = useState('')
   const [errorMsg, setErrorMsg] = useState('')
   const [name, setName] = useState('')
@@ -70,23 +71,19 @@ export default function Mint() {
   const onSubmit = async (e: React.SyntheticEvent) => {
     e.preventDefault()
     try {
-      const { tx, effect } = await computer.encode({
-        exp: createChatExpression(name, computer.getPublicKey(), visibility === 'private'),
-        mod: VITE_CHAT_MOD_SPEC,
-      })
-      await computer.broadcast(tx)
-      if (typeof effect.res === 'object' && !Array.isArray(effect.res)) {
-        setSuccessRev((effect.res as SmartContract<typeof ChatSc>)._id as string)
-        Modal.showModal('success-modal')
-      } else {
-        setErrorMsg('Error occurred while creating chat')
-        Modal.showModal('error-modal')
-      }
+      ensureWallet(session)
+      const created = await publishChat(
+        computer,
+        VITE_CHAT_MOD_SPEC,
+        name,
+        computer.getPublicKey(),
+        visibility === 'private',
+      )
+      setSuccessRev(created._id)
+      Modal.showModal('success-modal')
     } catch (err) {
-      if (err instanceof Error) {
-        setErrorMsg(err.message)
-        Modal.showModal('error-modal')
-      }
+      setErrorMsg(chatErrorMessage(err))
+      Modal.showModal('error-modal')
     }
   }
 

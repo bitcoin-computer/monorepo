@@ -1,10 +1,12 @@
-import { ComputerContext, Modal, UtilsContext } from '@bitcoin-computer/components'
+import { ComputerContext, Modal, UtilsContext, useWalletSession } from '@bitcoin-computer/components'
 import { useContext, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Plus } from 'lucide-react'
 
 import { VITE_CHAT_MOD_SPEC } from '../constants/modSpecs'
-import { ChatSc, createChatExpression } from '../contracts/chat'
+import { ChatSc } from '../contracts/chat'
+import { chatErrorMessage, ensureWallet } from '../lib/chat-error'
+import { publishChat } from '../lib/chat-segment'
 import {
   isChatSc,
   isDecryptionFailure,
@@ -39,6 +41,7 @@ let resetCreateForm: (() => void) | null = null
 
 function CreateNewChat() {
   const computer = useContext(ComputerContext)
+  const session = useWalletSession()
   const [name, setName] = useState('')
   const [visibility, setVisibility] = useState<ChatVisibility>('private')
   const [creating, setCreating] = useState(false)
@@ -59,23 +62,21 @@ function CreateNewChat() {
     try {
       showLoader(true)
       setCreating(true)
-      const { tx, effect } = await computer.encode({
-        exp: createChatExpression(name, computer.getPublicKey(), visibility === 'private'),
-        mod: VITE_CHAT_MOD_SPEC,
-      })
-      await computer.broadcast(tx)
-      if (typeof effect.res === 'object' && effect.res && !Array.isArray(effect.res)) {
-        const created = effect.res as SmartContract<typeof ChatSc>
-        setName('')
-        setVisibility('private')
-        Modal.hideModal(newChatModal)
-        toast.success('You created a new chat')
-        onChatCreated?.(created)
-      }
+      ensureWallet(session)
+      const created = await publishChat(
+        computer,
+        VITE_CHAT_MOD_SPEC,
+        name,
+        computer.getPublicKey(),
+        visibility === 'private',
+      )
+      setName('')
+      setVisibility('private')
+      Modal.hideModal(newChatModal)
+      toast.success('You created a new chat')
+      onChatCreated?.(created)
     } catch (err) {
-      if (err instanceof Error) {
-        toast.error(err.message)
-      }
+      toast.error(chatErrorMessage(err))
     } finally {
       setCreating(false)
       showLoader(false)
@@ -219,6 +220,7 @@ function ConversationRow({
 
 export function Chats() {
   const computer = useContext(ComputerContext)
+  const session = useWalletSession()
   const publicKey = computer.getPublicKey()
   const params = useParams<MyRouteParams>()
   const navigate = useNavigate()
@@ -450,13 +452,25 @@ export function Chats() {
           <ScrollArea className="absolute inset-0">
             {ordered.length === 0 ? (
               <div className="px-6 py-10 text-center">
-                <p className="text-sm font-semibold text-foreground">No chats yet</p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Create one, or open a public chat with its revision.
-                </p>
-                <Button type="button" className="mt-4" onClick={newChat}>
-                  New chat
-                </Button>
+                {session && !session.connected ? (
+                  <>
+                    <p className="text-sm font-semibold text-foreground">Connect the wallet</p>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      Your chats are on the connected key. A public chat can still be opened by
+                      revision.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-sm font-semibold text-foreground">No chats yet</p>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      Create one, or open a public chat with its revision.
+                    </p>
+                    <Button type="button" className="mt-4" onClick={newChat}>
+                      New chat
+                    </Button>
+                  </>
+                )}
               </div>
             ) : (
               <ul aria-label="Conversations">

@@ -3,8 +3,8 @@ import userEvent from '@testing-library/user-event'
 import { ComputerContext, Modal, UtilsContext } from '@bitcoin-computer/components'
 import type { Computer } from '@bitcoin-computer/lib'
 import { MemoryRouter } from 'react-router-dom'
+import { toast } from 'sonner'
 
-import { createChatExpression } from '../contracts/chat'
 import { Chats } from './Chats'
 
 const alice = '02alice'
@@ -31,6 +31,7 @@ function renderChats(overrides: object = {}) {
 describe('chat visibility', () => {
   afterEach(() => {
     Modal.hideModal('new-chat-modal')
+    toast.dismiss()
   })
 
   it('marks only private chats in the list', async () => {
@@ -64,16 +65,17 @@ describe('chat visibility', () => {
   })
 
   it('defaults the create dialog to private and can create a public chat', async () => {
-    const encoded: string[] = []
+    const created: unknown[][] = []
+    const broadcast = vi.fn()
     renderChats({
-      encode: async ({ exp }: { exp: string }) => {
-        encoded.push(exp)
-        return {
-          tx: { id: 'tx' },
-          effect: { res: { _id: 'created', channelName: 'Room', messages: [], _owners: [alice] } },
-        } as never
+      new: async (_ctor: unknown, args: unknown[]) => {
+        created.push(args)
+        return { _id: 'created', channelName: 'Room', messages: [], _owners: [alice] } as never
       },
-      broadcast: async () => {},
+      encode: async () => {
+        throw new Error('encode should not broadcast a chat')
+      },
+      broadcast,
     })
 
     await userEvent.click(screen.getByRole('button', { name: 'Create new chat' }))
@@ -92,19 +94,40 @@ describe('chat visibility', () => {
     await userEvent.type(screen.getByLabelText('Channel Name'), 'Room')
     await userEvent.click(screen.getByRole('button', { name: 'Create' }))
     await waitFor(() => {
-      expect(encoded).toEqual([createChatExpression('Room', alice, true)])
+      expect(created).toEqual([['Room', alice, true]])
     })
+    expect(broadcast).not.toHaveBeenCalled()
 
     await userEvent.click(screen.getByRole('button', { name: 'Create new chat' }))
     await userEvent.type(screen.getByLabelText('Channel Name'), 'say "hi"')
     await userEvent.click(await screen.findByRole('radio', { name: 'Public' }))
     await userEvent.click(screen.getByRole('button', { name: 'Create' }))
     await waitFor(() => {
-      expect(encoded).toEqual([
-        createChatExpression('Room', alice, true),
-        createChatExpression('say "hi"', alice, false),
+      expect(created).toEqual([
+        ['Room', alice, true],
+        ['say "hi"', alice, false],
       ])
     })
+  })
+
+  it('shows a readable error when the chat module is not on this chain', async () => {
+    renderChats({
+      new: async () => {
+        throw Object.assign(new Error('Request failed with status code 500'), {
+          response: { data: { error: 'No such mempool or blockchain transaction' } },
+        })
+      },
+    })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Create new chat' }))
+    await userEvent.type(screen.getByLabelText('Channel Name'), 'Room')
+    await userEvent.click(screen.getByRole('button', { name: 'Create' }))
+    expect(
+      await screen.findByText(
+        'Chat module not found on this node. Redeploy the ChatSc contract or update VITE_CHAT_MOD_SPEC.',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/No such mempool/)).not.toBeInTheDocument()
   })
 })
 
