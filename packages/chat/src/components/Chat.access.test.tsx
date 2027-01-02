@@ -76,6 +76,7 @@ describe('Chat access', () => {
     })
 
     expect(await screen.findByRole('heading', { name: 'Room' })).toBeInTheDocument()
+    expect(screen.getByText('Private')).toBeInTheDocument()
     expect(screen.getByText('2 participants')).toBeInTheDocument()
     expect(screen.getByText('hi')).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: 'Message' })).toBeEnabled()
@@ -94,6 +95,7 @@ describe('Chat access', () => {
 
     expect(await screen.findByRole('heading', { name: 'Room' })).toBeInTheDocument()
     expect(screen.getByText('1 participant')).toBeInTheDocument()
+    expect(screen.queryByText('Private')).not.toBeInTheDocument()
   })
 
   it('shows an error in the invite dialog when the chat already has 15 writers', async () => {

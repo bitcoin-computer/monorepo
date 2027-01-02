@@ -50,6 +50,11 @@ export function canReadChat(chat: ChatAccess, publicKey: string): boolean {
   return chat._readers.includes(publicKey)
 }
 
+/** Private when `_readers` is set. Public chats do not store a separate flag. */
+export function isPrivateChat(chat: ChatAccess): boolean {
+  return Array.isArray(chat._readers)
+}
+
 /**
  * Chats to show in the list.
  * Private chats (those with `_readers`) appear only for a reader.

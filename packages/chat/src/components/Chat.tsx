@@ -8,10 +8,12 @@ import { ChatSc, MESSAGE_CAP, ownersForKeys } from '../contracts/chat'
 import {
   canReadChat,
   isDecryptionFailure,
+  isPrivateChat,
   MAX_WRITERS,
   readerCount,
   writerKeys,
 } from '../lib/chat-access'
+import { PrivateChatMark } from './ChatPrivacy'
 import { publishSegment } from '../lib/chat-segment'
 import {
   buildThread,
@@ -158,7 +160,10 @@ const ChatHeader = ({
       </Button>
       <ChatAvatar label={channelInitials(name)} size="md" />
       <div className="min-w-0 flex-1 px-1">
-        <h2 className="truncate text-base font-semibold text-foreground">{name}</h2>
+        <div className="flex min-w-0 items-center gap-1.5">
+          <h2 className="truncate text-base font-semibold text-foreground">{name}</h2>
+          {isPrivateChat(chatObj) ? <PrivateChatMark /> : null}
+        </div>
         <p className="truncate text-xs text-muted-foreground">
           {participantLabel(participantCount)}
         </p>

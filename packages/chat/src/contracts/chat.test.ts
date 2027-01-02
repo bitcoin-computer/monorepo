@@ -1,4 +1,11 @@
-import { BARE_MULTISIG_LIMIT, ChatSc, MAX_WRITERS, MESSAGE_CAP, ownersForKeys } from './chat'
+import {
+  BARE_MULTISIG_LIMIT,
+  ChatSc,
+  createChatExpression,
+  MAX_WRITERS,
+  MESSAGE_CAP,
+  ownersForKeys,
+} from './chat'
 
 const alice = '02alice'
 const bob = '02bob'
@@ -31,6 +38,29 @@ describe('ChatSc', () => {
     expect(chat.writerKeys()).toEqual([alice])
     expect(chat._owners).toEqual([alice])
     expect(chat._readers).toEqual([alice])
+
+    const chosen = new ChatSc('room', alice, true)
+    expect(chosen._readers).toEqual([alice])
+    expect(chosen._owners).toEqual([alice])
+  })
+
+  it('leaves a public chat without readers', () => {
+    const chat = new ChatSc('room', alice, false)
+    expect(chat.channelName).toBe('room')
+    expect(chat.messages).toEqual([])
+    expect(chat.prev).toBeUndefined()
+    expect(chat._owners).toEqual([alice])
+    expect(chat._readers).toBeUndefined()
+    expect(chat.writerKeys()).toEqual([alice])
+  })
+
+  it('records public or private in the creation expression', () => {
+    expect(createChatExpression('room', alice, true)).toBe(
+      `new ChatSc(${JSON.stringify('room')}, ${JSON.stringify(alice)}, true)`,
+    )
+    expect(createChatExpression('say "hi"', alice, false)).toBe(
+      `new ChatSc(${JSON.stringify('say "hi"')}, ${JSON.stringify(alice)}, false)`,
+    )
   })
 
   it('links a segment to the previous revision', () => {
@@ -184,14 +214,7 @@ describe('ChatSc', () => {
   })
 
   it('invites on a public chat without starting a segment', () => {
-    class PublicChat extends ChatSc {
-      makePublic() {
-        this._readers = undefined
-      }
-    }
-
-    const chat = new PublicChat('room', alice)
-    chat.makePublic()
+    const chat = new ChatSc('room', alice, false)
     for (let i = chat.messages.length; i < MESSAGE_CAP; i += 1) chat.post(String(i))
     const next = chat.post('overflow')
     expect(next?.prev).toBe(chat._rev)
@@ -199,8 +222,7 @@ describe('ChatSc', () => {
     expect(next?._readers).toBeUndefined()
     expect(next?._owners).toEqual([alice])
 
-    const room = new PublicChat('room', alice)
-    room.makePublic()
+    const room = new ChatSc('room', alice, false)
     expect(room.invite(bob)).toBeUndefined()
     expect(room._owners).toEqual([alice, bob])
     expect(room._readers).toEqual([alice, bob])
@@ -236,14 +258,7 @@ describe('ChatSc', () => {
   })
 
   it('invites from an owner array when readers were not stored', () => {
-    class LegacyChat extends ChatSc {
-      makePublic() {
-        this._readers = undefined
-      }
-    }
-
-    const chat = new LegacyChat('room', alice)
-    chat.makePublic()
+    const chat = new ChatSc('room', alice, false)
     expect(chat.invite(bob)).toBeUndefined()
     expect(chat.writerKeys()).toEqual([alice, bob])
     expect(chat._owners).toEqual([alice, bob])

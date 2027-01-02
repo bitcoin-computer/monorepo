@@ -4,8 +4,9 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { Plus } from 'lucide-react'
 
 import { VITE_CHAT_MOD_SPEC } from '../constants/modSpecs'
-import { ChatSc } from '../contracts/chat'
-import { isDecryptionFailure, isListedChat, visibleChats } from '../lib/chat-access'
+import { ChatSc, createChatExpression } from '../contracts/chat'
+import { isDecryptionFailure, isListedChat, isPrivateChat, visibleChats } from '../lib/chat-access'
+import { ChatVisibilityField, PrivateChatMark, type ChatVisibility } from './ChatPrivacy'
 import { Chat } from './Chat'
 import {
   channelInitials,
@@ -27,27 +28,39 @@ const newChatModal = 'new-chat-modal'
 
 // Modal renders content(contentData) as a function, so the list registers a handler the form can call.
 let onChatCreated: ((chat: SmartContract<typeof ChatSc>) => void) | null = null
+let resetCreateForm: (() => void) | null = null
 
 function CreateNewChat() {
   const computer = useContext(ComputerContext)
   const [name, setName] = useState('')
+  const [visibility, setVisibility] = useState<ChatVisibility>('private')
   const [creating, setCreating] = useState(false)
   const { toast, showLoader } = UtilsContext.useUtilsComponents()
+
+  useEffect(() => {
+    resetCreateForm = () => {
+      setName('')
+      setVisibility('private')
+    }
+    return () => {
+      resetCreateForm = null
+    }
+  }, [])
 
   const onSubmit = async (e: React.SyntheticEvent) => {
     e.preventDefault()
     try {
       showLoader(true)
       setCreating(true)
-      // ChatSc sets _owners and _readers to the creator, so the chat starts private to them.
       const { tx, effect } = await computer.encode({
-        exp: `new ChatSc("${name}", "${computer.getPublicKey()}")`,
+        exp: createChatExpression(name, computer.getPublicKey(), visibility === 'private'),
         mod: VITE_CHAT_MOD_SPEC,
       })
       await computer.broadcast(tx)
       if (typeof effect.res === 'object' && effect.res && !Array.isArray(effect.res)) {
         const created = effect.res as SmartContract<typeof ChatSc>
         setName('')
+        setVisibility('private')
         Modal.hideModal(newChatModal)
         toast.success('You created a new chat')
         onChatCreated?.(created)
@@ -75,6 +88,7 @@ function CreateNewChat() {
           required
         />
       </div>
+      <ChatVisibilityField value={visibility} onChange={setVisibility} />
       <Button type="submit" disabled={creating || name.trim() === ''}>
         Create
       </Button>
@@ -119,8 +133,11 @@ function ConversationRow({
         />
         <ChatAvatar label={channelInitials(name)} />
         <span className="min-w-0 flex-1">
-          <span className="flex items-baseline gap-2">
-            <span className="truncate text-sm font-semibold text-foreground">{name}</span>
+          <span className="flex min-w-0 items-center gap-2">
+            <span className="flex min-w-0 items-center gap-1">
+              <span className="truncate text-sm font-semibold text-foreground">{name}</span>
+              {isPrivateChat(chat) ? <PrivateChatMark /> : null}
+            </span>
             {stamp ? (
               <time
                 className={cn(
@@ -298,6 +315,7 @@ export function Chats() {
   }, [chatId, chats, computer, navigate])
 
   const newChat = () => {
+    resetCreateForm?.()
     // Open on the next turn so this click is not treated as an outside press.
     window.setTimeout(() => Modal.showModal(newChatModal), 0)
   }

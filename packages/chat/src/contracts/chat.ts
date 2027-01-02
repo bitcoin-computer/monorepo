@@ -29,8 +29,10 @@ export type ChatSegmentState = {
  * object, so it has its own root. The first segment leaves `prev` unset.
  *
  * Writers are the keys in `_owners`. Readers are `_readers` when that list is
- * set. There is no second participant list. A stored `writers` array that
- * disagrees with `_owners` is a sync error.
+ * set. A new chat is private: `_readers` is the creator. Pass `false` to leave
+ * `_readers` unset, which keeps the chat public and its metadata in the clear.
+ * There is no second participant list and no stored visibility flag. A stored
+ * `writers` array that disagrees with `_owners` is a sync error.
  *
  * `_owners` is an array for 1–3 keys (bare multisig) and the ASM of a 1-of-n
  * P2SH redeem script from 4 through 15 keys (`OP_1 <keys> OP_n OP_CHECKMULTISIG`).
@@ -43,9 +45,13 @@ export class ChatSc extends Contract {
   _owners!: string | string[]
   _readers?: string[]
 
-  constructor(channelName: string, publicKey: string)
+  constructor(channelName: string, publicKey: string, isPrivate?: boolean)
   constructor(prev: string, state: ChatSegmentState)
-  constructor(channelNameOrPrev: string, publicKeyOrState: string | ChatSegmentState) {
+  constructor(
+    channelNameOrPrev: string,
+    publicKeyOrState: string | ChatSegmentState,
+    isPrivate?: boolean,
+  ) {
     if (publicKeyOrState !== null && typeof publicKeyOrState === 'object') {
       const state = publicKeyOrState
       const owners = state.owners
@@ -60,12 +66,19 @@ export class ChatSc extends Contract {
       return
     }
 
-    super({
+    const fields: {
+      messages: string[]
+      channelName: string
+      _owners: string[]
+      _readers?: string[]
+    } = {
       messages: [],
       channelName: channelNameOrPrev,
-      _readers: [publicKeyOrState],
       _owners: [publicKeyOrState],
-    })
+    }
+    // false leaves `_readers` unset. Omitted stays private, matching existing chats.
+    if (isPrivate !== false) fields._readers = [publicKeyOrState]
+    super(fields)
   }
 
   /**
@@ -187,6 +200,11 @@ export class ChatSc extends Contract {
     if (Array.isArray(legacy.writers)) delete legacy.writers
     this._owners = this.ownerValue(keys)
   }
+}
+
+/** First segment. `false` omits `_readers`, so the metadata stays in the clear. */
+export function createChatExpression(name: string, publicKey: string, isPrivate: boolean): string {
+  return `new ChatSc(${JSON.stringify(name)}, ${JSON.stringify(publicKey)}, ${isPrivate})`
 }
 
 /** Same owner script as `ChatSc.ownerValue`. The UI cannot call the method on a synced object. */

@@ -3,7 +3,8 @@ import { ComputerContext, Modal } from '@bitcoin-computer/components'
 import { Link } from 'react-router-dom'
 import { VITE_CHAT_MOD_SPEC } from '../constants/modSpecs'
 import { SmartContract } from '@bitcoin-computer/lib'
-import { ChatSc } from '../contracts/chat'
+import { ChatSc, createChatExpression } from '../contracts/chat'
+import { ChatVisibilityField, type ChatVisibility } from './ChatPrivacy'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -64,12 +65,13 @@ export default function Mint() {
   const [successRev, setSuccessRev] = useState('')
   const [errorMsg, setErrorMsg] = useState('')
   const [name, setName] = useState('')
+  const [visibility, setVisibility] = useState<ChatVisibility>('private')
 
   const onSubmit = async (e: React.SyntheticEvent) => {
     e.preventDefault()
     try {
       const { tx, effect } = await computer.encode({
-        exp: `new ChatSc("${name}", "${computer.getPublicKey()}")`,
+        exp: createChatExpression(name, computer.getPublicKey(), visibility === 'private'),
         mod: VITE_CHAT_MOD_SPEC,
       })
       await computer.broadcast(tx)
@@ -101,6 +103,7 @@ export default function Mint() {
             onChange={(e) => setName(e.target.value)}
           />
         </div>
+        <ChatVisibilityField value={visibility} onChange={setVisibility} name="mint-visibility" />
         <Button type="submit" className="w-fit">
           New Chat
         </Button>

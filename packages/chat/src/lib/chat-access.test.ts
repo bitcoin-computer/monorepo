@@ -2,6 +2,7 @@ import {
   canReadChat,
   isDecryptionFailure,
   isListedChat,
+  isPrivateChat,
   readerCount,
   visibleChats,
   writerKeys,
@@ -23,6 +24,13 @@ describe('chat access', () => {
     expect(canReadChat({ _readers: [bob] }, alice)).toBe(false)
     expect(canReadChat({ _owners: [alice] }, alice)).toBe(true)
     expect(canReadChat({ _owners: [bob] }, alice)).toBe(true)
+  })
+
+  it('treats a reader list as private and a missing list as public', () => {
+    expect(isPrivateChat({ _readers: [alice] })).toBe(true)
+    expect(isPrivateChat({ _readers: [] })).toBe(true)
+    expect(isPrivateChat({ _owners: [alice] })).toBe(false)
+    expect(isPrivateChat({})).toBe(false)
   })
 
   it('lists private chats for readers and legacy chats for owners', () => {
